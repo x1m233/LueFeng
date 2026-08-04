@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0a0f14" />
+  <title>一决钧浩</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #0a0f14; overscroll-behavior: none; }
+    /* 全局水印: 左下角版本/浏览器/系统，贯穿加载页到结算 (pointer-events:none 不挡触摸) */
+    #watermark {
+      position: fixed; left: 8px; bottom: 6px; z-index: 9999;
+      font-family: system-ui, sans-serif; font-size: 10px; letter-spacing: 0.5px;
+      color: rgba(255, 255, 255, 0.45);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+      pointer-events: none; white-space: nowrap;
+    }
+    #game {
+      width: 100vw; height: 100vh; height: 100dvh; display: block;
+      touch-action: none; -webkit-touch-callout: none;
+    }
+    /* 加载页 */
+    #loading {
+      position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+      color: #e0e0e0; font-family: system-ui, sans-serif; background: #0a0f14; z-index: 100;
+    }
+    #loading .title { font-size: 2.2rem; font-weight: bold; letter-spacing: 6px; color: #ffffff; }
+    #loading .sub { font-size: 0.9rem; color: #888888; }
+    #loading .status { font-size: 0.8rem; color: #556; }
+    #loading.hidden { display: none; }
+    /* 加载页强制全屏按钮 */
+    .fullscreen-btn {
+      margin-top: 24px; padding: 14px 52px; border: none;
+      background: #2e86de; color: #ffffff; font-size: 1.15rem; font-weight: bold;
+      letter-spacing: 4px; cursor: pointer;
+    }
+    .fullscreen-btn:active { background: #2471c4; }
+    .fullscreen-btn:disabled { background: #1c2530; color: #4a5560; cursor: default; }
+    /* 横屏提示: 竖屏时顶部横幅引导旋转 (不遮挡游戏)，横屏时隐藏 */
+    #rotate-tip {
+      position: fixed; top: 0; left: 0; right: 0; display: none;
+      align-items: center; justify-content: center;
+      padding: 10px 16px; color: #e0e0e0; font-family: system-ui, sans-serif; font-size: 0.95rem;
+      background: rgba(0, 0, 0, 0.75); z-index: 200; text-align: center;
+      transition: opacity 0.4s;
+    }
+    #rotate-tip.hidden { display: none !important; }
+    #rotate-tip .phone {
+      display: inline-block; width: 22px; height: 14px; border: 2px solid #999;
+      border-radius: 3px; margin-right: 8px; position: relative; top: 2px;
+      animation: rotate-hint 1.6s ease-in-out infinite;
+    }
+    @keyframes rotate-hint {
+      0%, 20% { transform: rotate(0deg); }
+      60%, 100% { transform: rotate(90deg); }
+    }
+    @media (orientation: portrait) and (pointer: coarse) {
+      #rotate-tip { display: flex; }
+    }
+    /* 通用遮罩层 (选人/结算) */
+    .overlay {
+      position: fixed; inset: 0; z-index: 150;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+      background: rgba(6, 10, 14, 0.92);
+      color: #e0e0e0; font-family: system-ui, sans-serif;
+    }
+    .overlay.hidden { display: none; }
+    .overlay .ov-title { font-size: 1.6rem; font-weight: bold; letter-spacing: 4px; color: #ffffff; }
+    .overlay .ov-sub { font-size: 0.85rem; color: #8899aa; margin-top: -10px; }
+    /* 选人卡片 */
+    #hero-select .cards { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; padding: 0 16px; }
+    .hero-card {
+      width: 150px; border: 2px solid #334455; border-radius: 12px; overflow: hidden;
+      background: #101820; cursor: pointer; transition: transform 0.15s, border-color 0.15s;
+    }
+    .hero-card:active { transform: scale(0.97); }
+    .hero-card .hc-avatar { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; background: #0a0f14; }
+    .hero-card .hc-name { font-size: 1.05rem; font-weight: bold; color: #ffffff; padding: 8px 10px 2px; }
+    .hero-card .hc-title { font-size: 0.72rem; color: #8899aa; padding: 0 10px 8px; }
+    .hero-card .hc-desc { font-size: 0.72rem; color: #ccd6e0; padding: 0 10px 10px; line-height: 1.4; }
+    /* 结算 */
+    #match-result .result { font-size: 2.4rem; font-weight: bold; letter-spacing: 6px; }
+    #match-result .result.win { color: #ffd24a; }
+    #match-result .result.lose { color: #6b7a8a; }
+    #match-result .score { font-size: 1.3rem; color: #e0e0e0; letter-spacing: 3px; }
+    .ov-btn {
+      margin-top: 6px; padding: 12px 44px; border: none;
+      background: #2e86de; color: #ffffff; font-size: 1.05rem; font-weight: bold;
+      cursor: pointer; letter-spacing: 2px;
+    }
+    .ov-btn:active { background: #2471c4; }
+    /* 在线匹配界面 */
+    #matchmaking .mm-status { font-size: 1.1rem; color: #ffd24a; letter-spacing: 3px; animation: mm-pulse 1.2s ease-in-out infinite; }
+    #matchmaking .mm-hint { font-size: 0.85rem; color: #8899aa; margin-top: -12px; letter-spacing: 2px; }
+    @keyframes mm-pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+    /* 游戏大厅 */
+    #lobby { align-items: flex-start; justify-content: flex-start; padding: 9vh 8vw; gap: 14px; }
+    #lobby .lobby-title {
+      font-size: 2.6rem; font-weight: bold; letter-spacing: 14px; color: #ffffff;
+    }
+    #lobby .lobby-sub { font-size: 0.85rem; color: #8899aa; margin-top: -6px; letter-spacing: 3px; }
+    #lobby .lobby-menu { display: flex; flex-direction: column; gap: 14px; width: min(260px, 78vw); margin-top: 18px; }
+    .lobby-btn {
+      min-height: 58px; padding: 14px 20px; border: none; border-radius: 0;
+      background: #1d2833; color: #e0e6ee; font-size: 1.12rem; font-weight: bold;
+      letter-spacing: 6px; cursor: pointer; text-align: center; position: relative;
+      clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 100%, 18px 100%);
+      transition: filter 0.12s, transform 0.12s;
+    }
+    .lobby-btn::before {
+      content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: #2e86de;
+    }
+    .lobby-btn:active { transform: translateY(1px); filter: brightness(1.25); }
+    .lobby-btn.primary { background: #2e86de; color: #ffffff; }
+    .lobby-btn.primary::before { background: #ffd24a; }
+    .lobby-btn:disabled { background: #151b22; color: #4a5560; cursor: not-allowed; }
+    .lobby-btn:disabled::before { background: #2a3542; }
+    .lb-badge {
+      position: absolute; top: 5px; right: 12px;
+      font-size: 0.6rem; letter-spacing: 1px; padding: 1px 6px;
+      background: #22303c; color: #7a8a9a; border-radius: 2px;
+    }
+    /* 竞技按钮统一基底: 斜切切角 + 左侧竞技色条 + 内框细线 + 按压缩放 */
+    .fullscreen-btn, .ov-btn, .set-btn, .set-tag, .lobby-btn {
+      position: relative; border-radius: 0;
+      clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 100%, 18px 100%);
+      transition: filter 0.12s, transform 0.12s;
+    }
+    .fullscreen-btn::before, .ov-btn::before, .set-btn::before, .set-tag::before, .lobby-btn::before {
+      content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: #2e86de;
+    }
+    .fullscreen-btn::after, .ov-btn::after, .set-btn::after, .set-tag::after, .lobby-btn::after {
+      content: ''; position: absolute; inset: 3px; pointer-events: none;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 100%, 16px 100%);
+    }
+    .fullscreen-btn:active, .ov-btn:active, .set-btn:active, .set-tag:active, .lobby-btn:active {
+      transform: translateY(1px); filter: brightness(1.25);
+    }
+    .fullscreen-btn::before { background: #ffd24a; }
+    .fullscreen-btn:disabled::before { background: #2a3542; }
+    /* 在线大厅首屏: 名称行 + 匹配/房间两个模式大按钮 */
+    #online-lobby { gap: 16px; }
+    #online-lobby .ol-name-row {
+      display: flex; align-items: center; gap: 8px; width: min(420px, 86vw);
+      background: rgba(255, 255, 255, 0.04); border: 1px solid #24303c; border-radius: 12px; padding: 10px 14px;
+    }
+    #online-lobby .ol-mode { display: flex; gap: 16px; width: min(420px, 86vw); }
+    #online-lobby .ol-mode .ol-mode-btn {
+      flex: 1; min-height: 100px; font-size: 1.5rem; letter-spacing: 10px;
+    }
+    /* 房间菜单: 左创建房间 / 右玩家列表, 充分利用屏幕 */
+    #room-menu { gap: 12px; }
+    #room-menu .rm-layout {
+      width: min(820px, 94vw); flex: 1; min-height: 0;
+      display: flex; gap: 14px;
+    }
+    #room-menu .rm-left {
+      width: 230px; flex-shrink: 0; display: flex; flex-direction: column; gap: 12px;
+      background: rgba(255, 255, 255, 0.04); border: 1px solid #24303c; border-radius: 12px; padding: 16px;
+    }
+    #room-menu .rm-left .lobby-btn { min-height: 56px; }
+    #room-menu .rm-right {
+      flex: 1; min-width: 0; display: flex; flex-direction: column;
+      background: rgba(255, 255, 255, 0.04); border: 1px solid #24303c; border-radius: 12px;
+      padding: 12px 14px; gap: 8px;
+    }
+    .ol-row, .ol-name-row { display: flex; align-items: center; gap: 8px; }
+    .ol-row .ol-label, .ol-name-row .ol-label { font-size: 0.85rem; color: #8899aa; flex-shrink: 0; }
+    .ol-row input, .ol-name-row input {
+      flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid #334455; border-radius: 6px;
+      background: #101820; color: #e0e0e0; font-size: 0.95rem; outline: none;
+      user-select: text; -webkit-user-select: text;
+    }
+    .ol-row input:focus, .ol-name-row input:focus { border-color: #2e86de; }
+    .ol-list-title { font-size: 0.8rem; color: #8899aa; display: flex; gap: 6px; align-items: center; }
+    .ol-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+    .ol-item {
+      display: flex; align-items: center; gap: 8px; padding: 7px 10px;
+      background: rgba(0, 0, 0, 0.24); border: 1px solid #24303c; border-radius: 8px;
+    }
+    .ol-item .ol-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #e0e6ee; font-size: 0.95rem; }
+    .ol-item .ol-state { font-size: 0.72rem; padding: 1px 8px; border-radius: 8px; flex-shrink: 0; }
+    .ol-state.s-idle { color: #4ade80; background: rgba(74, 222, 128, 0.12); }
+    .ol-state.s-queue { color: #ffd24a; background: rgba(255, 210, 74, 0.12); }
+    .ol-state.s-room { color: #4a9eff; background: rgba(74, 158, 255, 0.12); }
+    .ol-state.s-game { color: #ff5a5a; background: rgba(255, 90, 90, 0.12); }
+    .ol-item .ol-challenge { margin: 0; padding: 4px 14px; font-size: 0.8rem; flex-shrink: 0; }
+    /* 房间菜单分隔线 */
+    #room-menu .rm-divider { height: 1px; background: #24303c; margin: 2px 0; }
+    /* 房间等待 */
+    #room-waiting .rw-code { font-size: 3rem; font-weight: bold; letter-spacing: 8px; color: #ffd24a; }
+    #room-waiting .rw-status { font-size: 0.9rem; color: #8899aa; letter-spacing: 2px; }
+    /* 挑战弹窗 */
+    #challenge-dialog .cd-text { font-size: 1.05rem; color: #e0e0e0; max-width: 82vw; text-align: center; line-height: 1.6; }
+    #challenge-dialog .cd-row { display: flex; gap: 14px; }
+    /* 底部 toast 提示 */
+    #toast {
+      position: fixed; left: 50%; bottom: 12vh; transform: translateX(-50%) translateY(12px);
+      z-index: 400; max-width: 78vw; padding: 10px 20px;
+      background: rgba(10, 15, 20, 0.92); border: 1px solid #334455; border-radius: 8px;
+      color: #e0e6ee; font-family: system-ui, sans-serif; font-size: 0.92rem;
+      text-align: center; opacity: 0; pointer-events: none; transition: opacity 0.25s, transform 0.25s;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    /* 小按钮 (画质档位标签) 切角收窄, 已有边框不再重复内框线 */
+    .set-tag { clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 100%, 10px 100%); }
+    .set-tag::after { display: none; }
+    /* 设置界面: 左侧标签页 + 右侧内容，整体靠左，底部按钮分布到屏幕右侧 */
+    #settings { flex-direction: row; align-items: center; justify-content: flex-start; gap: 3vw; padding: 0 5vw; }
+    #settings .set-layout {
+      display: flex; width: auto; flex: 1; max-width: min(600px, 68vw);
+      height: min(420px, 72vh);
+      background: rgba(255, 255, 255, 0.04); border: 1px solid #24303c; border-radius: 12px; overflow: hidden;
+    }
+    #settings .set-side {
+      display: flex; flex-direction: column; gap: 12px; flex-shrink: 0;
+    }
+    #settings .set-side .ov-btn { width: min(200px, 22vw); margin-top: 0; }
+    #settings .set-tabs {
+      display: flex; flex-direction: column; width: 108px; flex-shrink: 0;
+      background: rgba(0, 0, 0, 0.28); padding: 10px 0;
+    }
+    #settings .set-tab {
+      padding: 15px 10px; border: none; background: transparent; color: #8899aa;
+      font-size: 1rem; font-weight: bold; cursor: pointer; text-align: center; letter-spacing: 3px;
+      position: relative; transition: color 0.15s, background 0.15s;
+    }
+    #settings .set-tab::before {
+      content: ''; position: absolute; left: 0; top: 50%; transform: translateY(-50%);
+      width: 4px; height: 0; background: #2e86de; transition: height 0.15s;
+    }
+    #settings .set-tab.active { color: #ffffff; background: rgba(46, 134, 222, 0.12); }
+    #settings .set-tab.active::before { height: 60%; }
+    #settings .set-body {
+      flex: 1; padding: 18px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;
+    }
+    #settings .set-page { display: flex; flex-direction: column; gap: 14px; }
+    #settings .set-page.hidden { display: none; }
+    .set-label { font-size: 0.85rem; color: #8899aa; margin-bottom: 8px; }
+    .set-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .set-row .set-name { font-size: 0.95rem; color: #d0d8e0; flex: 1; }
+    .set-row input[type="range"] { flex: 1; accent-color: #2e86de; min-width: 120px; }
+    .set-tag {
+      padding: 6px 18px; border: 2px solid #334455; background: transparent;
+      color: #8899aa; font-size: 0.95rem; font-weight: bold; cursor: pointer;
+    }
+    .set-tag.active { border-color: #2e86de; color: #ffffff; background: rgba(46, 134, 222, 0.15); }
+    .set-btn {
+      padding: 10px 0; border: none; background: #1c2530;
+      color: #d0d8e0; font-size: 0.95rem; font-weight: bold; cursor: pointer; letter-spacing: 2px;
+    }
+    .set-btn:active { background: #263140; }
+    .set-hint { font-size: 0.72rem; color: #556677; }
+    /* 版本更新日志: 左侧版本标签 + 右侧该版本详细内容 */
+    #changelog .cl-layout {
+      display: flex; width: min(600px, 94vw); height: min(420px, 72vh);
+      background: rgba(255, 255, 255, 0.04); border: 1px solid #24303c; border-radius: 12px; overflow: hidden;
+    }
+    #changelog .cl-tabs {
+      display: flex; flex-direction: column; width: 148px; flex-shrink: 0;
+      background: rgba(0, 0, 0, 0.28); overflow-y: auto; padding: 6px 0;
+    }
+    #changelog .cl-tab {
+      padding: 12px 10px; border: none; background: transparent; color: #8899aa;
+      font-size: 0.82rem; font-weight: bold; cursor: pointer; text-align: left;
+      position: relative; transition: color 0.15s, background 0.15s; line-height: 1.4;
+    }
+    #changelog .cl-tab .cl-tab-ver { color: #2e86de; margin-right: 5px; }
+    #changelog .cl-tab.active { color: #ffffff; background: rgba(46, 134, 222, 0.12); }
+    #changelog .cl-tab.active::before {
+      content: ''; position: absolute; left: 0; top: 50%; transform: translateY(-50%);
+      width: 4px; height: 60%; background: #2e86de;
+    }
+    #changelog .cl-tab.latest .cl-tab-ver { color: #ffd24a; }
+    #changelog .cl-body {
+      flex: 1; padding: 18px 18px; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    #changelog .cl-body-title { font-size: 1.15rem; font-weight: bold; color: #ffffff; letter-spacing: 1px; }
+    #changelog .cl-body-title .cl-ver-tag { color: #ffd24a; margin-right: 8px; }
+    #changelog .cl-body-list { display: flex; flex-direction: column; gap: 10px; }
+    #changelog .cl-body-item {
+      color: #c8d2dc; font-size: 0.92rem; line-height: 1.55;
+      padding-left: 16px; position: relative;
+    }
+    #changelog .cl-body-item::before {
+      content: ''; position: absolute; left: 2px; top: 9px;
+      width: 6px; height: 6px; background: #2e86de; transform: rotate(45deg);
+    }
+    /* 按键编辑场景顶部工具条 */
+    #layout-toolbar {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 250;
+      display: none; align-items: center; justify-content: center; gap: 12px;
+      padding: 10px; background: rgba(0, 0, 0, 0.7); color: #e0e0e0; font-family: system-ui, sans-serif;
+      font-size: 0.9rem;
+    }
+    #layout-toolbar .ov-btn { margin-top: 0; padding: 8px 26px; font-size: 0.95rem; }
+    /* 片头动画: 打开网页后的 LOGO 开场 (纯 CSS，点击开始进入选人) */
+    #intro {
+      position: fixed; inset: 0; z-index: 300;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+      background: #0a0f14; cursor: pointer; color: #e0e0e0; font-family: system-ui, sans-serif;
+    }
+    #intro.hidden { display: none; }
+    #intro .intro-title {
+      font-size: 3.2rem; font-weight: bold; letter-spacing: 12px; color: #ffffff;
+      opacity: 0;
+      animation: intro-title 2.4s ease forwards;
+    }
+    #intro .intro-start {
+      margin-top: 22px; padding: 12px 60px; border: 2px solid #4a5a6a; border-radius: 26px;
+      background: transparent; color: #ffffff; font-size: 1.15rem; font-weight: bold; letter-spacing: 6px;
+      opacity: 0; cursor: pointer;
+      animation: intro-start 0.6s ease 2.2s forwards;
+    }
+    #intro .intro-sub {
+      font-size: 0.85rem; letter-spacing: 3px; color: #778899;
+      opacity: 0;
+      animation: intro-sub 0.6s ease 2.4s forwards;
+    }
+    @keyframes intro-title {
+      0% { opacity: 0; transform: scale(1.5); letter-spacing: 26px; }
+      30% { opacity: 1; transform: scale(1); }
+      70% { opacity: 1; transform: scale(1); }
+      100% { opacity: 0; transform: scale(0.97); }
+    }
+    @keyframes intro-start {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes intro-sub {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+  <div id="watermark"></div>
+  <div id="loading">
+    <div class="title">一决钧浩</div>
+    <div class="sub">双人对决 · 先击杀 3 次获胜</div>
+    <div class="status" id="load-status">加载中…</div>
+    <button class="fullscreen-btn" id="btn-fullscreen">全屏进入</button>
+  </div>
+  <div id="rotate-tip" onclick="this.classList.add('hidden')">
+    <span class="phone"></span><span>请旋转手机至横屏获得最佳体验</span>
+  </div>
+  <canvas id="game"></canvas>
+  <!-- 片头动画: 打开网页先播 LOGO 开场，标题淡出后显示"点击开始" -->
+  <div id="intro" class="hidden">
+    <div class="intro-title">一决钧浩</div>
+    <div class="intro-start">点击开始</div>
+    <div class="intro-sub">双人对决 · 先击杀 3 次获胜</div>
+  </div>
+  <!-- 游戏大厅 -->
+  <div id="lobby" class="overlay hidden">
+    <div class="lobby-title">一决钧浩</div>
+    <div class="lobby-sub">双人对决 · 先击杀 3 次获胜</div>
+    <div class="lobby-menu">
+      <button class="lobby-btn primary" id="btn-ai-match">AI 对决</button>
+      <button class="lobby-btn" id="btn-online">真人在线</button>
+      <button class="lobby-btn" id="btn-open-settings">设置</button>
+    </div>
+  </div>
+  <!-- 设置界面: 左标签 + 右内容 -->
+  <div id="settings" class="overlay hidden">
+    <div class="set-layout">
+      <div class="set-tabs">
+        <button class="set-tab active" data-tab="quality">画质</button>
+        <button class="set-tab" data-tab="audio">声音</button>
+        <button class="set-tab" data-tab="hud">按键与HUD</button>
+      </div>
+      <div class="set-body">
+        <div class="set-page" data-page="quality">
+          <div class="set-label">画质档位</div>
+          <div class="set-row" id="quality-row">
+            <button class="set-tag" data-tier="low">低</button>
+            <button class="set-tag" data-tier="medium">中</button>
+            <button class="set-tag" data-tier="high">高</button>
+          </div>
+          <div class="set-hint">切换画质后重新进入对局生效</div>
+        </div>
+        <div class="set-page hidden" data-page="audio">
+          <div class="set-label">音量</div>
+          <div class="set-row">
+            <input type="range" id="vol-slider" min="0" max="100" value="80" />
+          </div>
+          <div class="set-row">
+            <span class="set-name">音效</span>
+            <button class="set-btn" id="btn-mute" style="flex:1">关闭</button>
+          </div>
+        </div>
+        <div class="set-page hidden" data-page="hud">
+          <div class="set-label">安全区 (按钮向屏幕中心内缩)</div>
+          <div class="set-row">
+            <input type="range" id="safe-slider" min="0" max="80" value="0" />
+          </div>
+          <div class="set-row">
+            <button class="set-btn" id="btn-edit-layout" style="flex:1">自定义按键位置</button>
+          </div>
+          <div class="set-hint">拖动按钮调整位置，保存后对局生效</div>
+        </div>
+      </div>
+    </div>
+    <div class="set-side">
+      <button class="ov-btn" id="btn-changelog" style="background:#1c2530">版本更新日志</button>
+      <button class="ov-btn" id="btn-settings-back">返回大厅</button>
+    </div>
+  </div>
+  <!-- 版本更新日志界面: 左版本标签 + 右详细内容 -->
+  <div id="changelog" class="overlay hidden">
+    <div class="ov-title">版本更新日志</div>
+    <div class="cl-layout">
+      <div class="cl-tabs" id="changelog-tabs"></div>
+      <div class="cl-body" id="changelog-body"></div>
+    </div>
+    <button class="ov-btn" id="btn-changelog-back">返回设置</button>
+  </div>
+  <!-- 按键编辑场景工具条 -->
+  <div id="layout-toolbar">
+    <span>拖动按钮调整位置</span>
+    <button class="ov-btn" id="btn-layout-save">保存</button>
+    <button class="ov-btn" id="btn-layout-cancel">取消</button>
+  </div>
+  <!-- 选人界面 (卡片由 main.ts 动态填充) -->
+  <div id="hero-select" class="overlay hidden">
+    <div class="ov-title">选择你的英雄</div>
+    <div class="ov-sub" id="select-sub">先击杀对方 3 次获胜</div>
+    <div class="cards" id="hero-cards"></div>
+    <button class="ov-btn" id="btn-select-back" style="background:#1c2530">返回大厅</button>
+  </div>
+  <!-- 在线大厅首屏: 名称 + 匹配/房间两个模式 -->
+  <div id="online-lobby" class="overlay hidden">
+    <div class="ov-title">在线大厅</div>
+    <div class="ol-name-row">
+      <span class="ol-label">我的名称</span>
+      <input id="ol-name" maxlength="12" placeholder="输入名称" />
+      <button class="ov-btn" id="btn-name-save" style="margin-top:0;padding:8px 16px;font-size:0.9rem">保存</button>
+    </div>
+    <div class="ol-mode">
+      <button class="lobby-btn primary ol-mode-btn" id="btn-ol-match">匹配</button>
+      <button class="lobby-btn ol-mode-btn" id="btn-ol-room">房间</button>
+    </div>
+    <button class="ov-btn" id="btn-ol-back" style="background:#1c2530">返回大厅</button>
+  </div>
+  <!-- 房间菜单: 左创建/加入房间, 右在线玩家列表 -->
+  <div id="room-menu" class="overlay hidden">
+    <div class="ov-title">房间对战</div>
+    <div class="rm-layout">
+      <div class="rm-left">
+        <div class="set-label">创建房间</div>
+        <button class="lobby-btn primary" id="btn-rm-create">创建房间</button>
+        <div class="rm-divider"></div>
+        <div class="set-label">加入房间</div>
+        <div class="ol-row">
+          <input id="rm-room-input" maxlength="4" placeholder="房间号" inputmode="numeric" />
+          <button class="ov-btn" id="btn-rm-join" style="margin-top:0;padding:8px 14px;font-size:0.9rem">加入</button>
+        </div>
+      </div>
+      <div class="rm-right">
+        <div class="ol-list-title">在线玩家 <span id="ol-count"></span></div>
+        <div class="ol-list" id="rm-player-list"></div>
+      </div>
+    </div>
+    <button class="ov-btn" id="btn-rm-back" style="background:#1c2530">返回在线大厅</button>
+  </div>
+  <!-- 房间等待 (房主等对手 / 挑战等待) -->
+  <div id="room-waiting" class="overlay hidden">
+    <div class="ov-title">等待中</div>
+    <div class="rw-code" id="rw-code"></div>
+    <div class="rw-status" id="rw-status"></div>
+    <button class="ov-btn" id="btn-rw-cancel" style="background:#1c2530">取消</button>
+  </div>
+  <!-- 挑战弹窗 (收到对战邀请) -->
+  <div id="challenge-dialog" class="overlay hidden">
+    <div class="ov-title">对战邀请</div>
+    <div class="cd-text" id="cd-text"></div>
+    <div class="cd-row">
+      <button class="ov-btn" id="btn-cd-accept">接受</button>
+      <button class="ov-btn" id="btn-cd-decline" style="background:#1c2530">拒绝</button>
+    </div>
+  </div>
+  <!-- 底部 toast 提示 -->
+  <div id="toast"></div>
+  <!-- 在线匹配界面 -->
+  <div id="matchmaking" class="overlay hidden">
+    <div class="ov-title">寻找对手</div>
+    <div class="mm-status" id="mm-status">正在匹配中…</div>
+    <div class="mm-hint" id="mm-hint"></div>
+    <button class="ov-btn" id="btn-mm-cancel">取消匹配</button>
+  </div>
+  <!-- 对局结算界面 -->
+  <div id="match-result" class="overlay hidden">
+    <div class="result" id="result-text"></div>
+    <div class="score" id="result-score"></div>
+    <button class="ov-btn" id="btn-rematch">再来一局</button>
+    <button class="ov-btn" id="btn-result-home" style="background:#1c2530">返回大厅</button>
+  </div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
