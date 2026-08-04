@@ -1,15 +1,24 @@
 apply plugin: 'com.android.application'
 
+// 配色包名后缀: gradle -PpaletteSuffix=a/b/c (空=默认A, 不加后缀)
+def paletteSuffix = project.hasProperty('paletteSuffix') ? project.getProperty('paletteSuffix') : ''
+def paletteLabel = paletteSuffix ? " ${paletteSuffix.toUpperCase()}" : ''
+
 android {
     namespace = "com.junhaopk.game"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "com.junhaopk.game"
+        if (paletteSuffix) {
+            applicationIdSuffix ".${paletteSuffix}"
+        }
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        // app_name 由 resValue 提供 (配合 paletteSuffix 显示 "一决钧浩 A/B/C")
+        resValue "string", "app_name", "一决钧浩${paletteLabel}"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61

@@ -4,6 +4,7 @@
 import { Container, Graphics, Sprite, Assets } from 'pixi.js';
 import type { Hero } from '@core/Hero';
 import type { Vec2 } from '@core/types';
+import { Theme } from '@ui/theme/Theme';
 
 export class HeroRenderer {
   readonly container: Container;
@@ -30,7 +31,7 @@ export class HeroRenderer {
   constructor(hero: Hero) {
     this.hero = hero;
     this.container = new Container();
-    this.teamColor = hero.team === 'blue' ? 0x4a9eff : 0xff5a5a;
+    this.teamColor = hero.team === 'blue' ? Theme.color.ally.pixi : Theme.color.enemy.pixi;
 
     // 身体: 圆形底座
     this.body = new Graphics();
@@ -43,7 +44,7 @@ export class HeroRenderer {
 
     // 血条背景
     this.hpBarBg = new Graphics();
-    this.hpBarBg.roundRect(-25, -38, 50, 5, 2).fill(0x333333);
+    this.hpBarBg.roundRect(-25, -38, 50, 5, 2).fill(Theme.color.hpBg.pixi);
     this.container.addChild(this.hpBarBg);
 
     // 血条
@@ -135,7 +136,7 @@ export class HeroRenderer {
     const ratio = this.hero.hpRatio;
     this.hpBar.clear();
     if (ratio > 0) {
-      const color = ratio > 0.5 ? 0x4ade80 : ratio > 0.25 ? 0xfacc15 : 0xef4444;
+      const color = ratio > 0.5 ? Theme.color.hpHigh.pixi : ratio > 0.25 ? Theme.color.hpMid.pixi : Theme.color.hpLow.pixi;
       this.hpBar.roundRect(-25, -38, 50 * ratio, 5, 2).fill(color);
     }
 
@@ -186,8 +187,8 @@ export class HeroRenderer {
     if (ultAiming) {
       const range = 220; // 与 Skills.ts 焚天烈焰一致
       this.ultRangeGfx.clear();
-      this.ultRangeGfx.circle(0, 0, range).fill({ color: 0xffd060, alpha: 0.06 });
-      this.ultRangeGfx.circle(0, 0, range).stroke({ width: 2, color: 0xffd060, alpha: 0.45 });
+      this.ultRangeGfx.circle(0, 0, range).fill({ color: Theme.color.score.pixi, alpha: 0.06 });
+      this.ultRangeGfx.circle(0, 0, range).stroke({ width: 2, color: Theme.color.score.pixi, alpha: 0.45 });
 
       const target = this.hero.attackTarget;
       if (target) {
@@ -201,9 +202,9 @@ export class HeroRenderer {
           const tx = ux * tip;
           const ty = uy * tip;
           this.ultDirGfx.clear();
-          this.ultDirGfx.moveTo(0, 0).lineTo(tx, ty).stroke({ width: 2, color: 0xffd060, alpha: 0.7 });
+          this.ultDirGfx.moveTo(0, 0).lineTo(tx, ty).stroke({ width: 2, color: Theme.color.score.pixi, alpha: 0.7 });
           // 目标锁定圈
-          this.ultDirGfx.circle(tx, ty, 26).stroke({ width: 2, color: 0xffd060, alpha: 0.85 });
+          this.ultDirGfx.circle(tx, ty, 26).stroke({ width: 2, color: Theme.color.score.pixi, alpha: 0.85 });
         }
       }
       this.ultRangeGfx.visible = true;

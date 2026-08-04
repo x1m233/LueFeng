@@ -1,6 +1,10 @@
-// 配色 Token 单一数据源 — 三套配色 A/B/C
+// 配色 Token 单一数据源 — 三套配色 A/B/C 运行时可切换
 // 设计依据: docs/ui-design-system.md
-// 注入方式: Vite 构建期 VITE_PALETTE 环境变量 → import.meta.env.VITE_PALETTE
+// 注入方式:
+//   构建: VITE_PALETTE 环境变量 (保留兼容, 单包构建默认值)
+//   运行: setPalette(key) 切换 + localStorage 持久化 ('yjh-palette')
+//   DOM: applyThemeToDOM() 重新注入 CSS 变量立即生效
+//   Canvas: 重进对局生效 (与画质切换一致)
 
 export type PaletteKey = 'A' | 'B' | 'C';
 
@@ -80,7 +84,7 @@ const A: PaletteColor = {
   borderHi: c('#475569'),
   neutral: c('#334155'),
   neutralHi: c('#475569'),
-  primary: c('#334155'),
+  primary: c('#3b82f6'),
   allyTint: c('#1e3a5a'),
   enemyTint: c('#4a1818'),
 };
@@ -107,11 +111,46 @@ const C: PaletteColor = {
 
 export const PALETTES: Record<PaletteKey, PaletteColor> = { A, B, C };
 
-const RAW_PALETTE = import.meta.env.VITE_PALETTE ?? 'A';
+const STORAGE_KEY = 'yjh-palette';
 const isValid = (k: string): k is PaletteKey => k === 'A' || k === 'B' || k === 'C';
-export const PALETTE_KEY: PaletteKey = isValid(RAW_PALETTE) ? RAW_PALETTE : 'A';
-if (!isValid(RAW_PALETTE)) {
-  console.warn(`[Theme] Invalid VITE_PALETTE="${RAW_PALETTE}", falling back to A`);
+
+/** 初始 key: localStorage > VITE_PALETTE > 'A' */
+function resolveInitialKey(): PaletteKey {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (saved && isValid(saved)) return saved;
+  const env = import.meta.env.VITE_PALETTE ?? 'A';
+  if (isValid(env)) return env;
+  console.warn(`[Theme] Invalid VITE_PALETTE="${env}", falling back to A`);
+  return 'A';
 }
 
-export const PALETTE: PaletteColor = PALETTES[PALETTE_KEY];
+/**
+ * 当前 PaletteKey (let 可变, 通过 getPaletteKey() 读取)
+ * setPalette 时同步更新
+ */
+let _paletteKey: PaletteKey = resolveInitialKey();
+
+/**
+ * PALETTE 固定引用, 属性可原地修改 (Object.assign)
+ * 这样所有持有 PALETTE 引用的模块 (Theme.color, 组件构造时存的引用) 都能看到新值
+ * 注意: 已创建的 PixiJS Graphics 不会自动重绘, 需重进对局或手动 redraw
+ */
+export const PALETTE: PaletteColor = { ...PALETTES[_paletteKey] };
+
+/** 读取当前 PaletteKey */
+export function getPaletteKey(): PaletteKey {
+  return _paletteKey;
+}
+
+/**
+ * 运行时切换配色 (设置界面调用)
+ * 原地更新 PALETTE 属性 + 持久化到 localStorage
+ * 调用方需再调 applyThemeToDOM() 让 DOM CSS 变量立即更新
+ * Canvas HUD 需重进对局生效 (与画质切换一致)
+ */
+export function setPalette(key: PaletteKey): void {
+  if (!isValid(key)) return;
+  Object.assign(PALETTE, PALETTES[key]);
+  _paletteKey = key;
+  localStorage.setItem(STORAGE_KEY, key);
+}

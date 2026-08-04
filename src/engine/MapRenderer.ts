@@ -5,6 +5,7 @@
 import { Container, Graphics } from 'pixi.js';
 import type { MapDef } from '@core/MapDef';
 import type { QualityConfig } from '@core/types';
+import { Theme } from '@ui/theme/Theme';
 
 export class MapRenderer {
   readonly container: Container;
@@ -27,9 +28,9 @@ export class MapRenderer {
     const margin = 60;
 
     // 深色底
-    this.bg.rect(0, 0, width, height).fill(0x101318);
+    this.bg.rect(0, 0, width, height).fill(Theme.color.bgBase.pixi);
     // 场地内区 (留边)
-    this.bg.rect(margin, margin, width - margin * 2, height - margin * 2).fill(0x1a1f24);
+    this.bg.rect(margin, margin, width - margin * 2, height - margin * 2).fill(Theme.color.bgSurface.pixi);
 
     // 画质分档: 非低画质加细微网格线 (场地感)
     if (this.quality.tier !== 'low') {
@@ -57,12 +58,12 @@ export class MapRenderer {
     g.moveTo(cx, cy);
     g.arc(cx, cy, arenaRadius, Math.PI / 2, Math.PI * 1.5);
     g.closePath();
-    g.fill(0x1c3a5a);
+    g.fill(Theme.color.allyTint.pixi);
     // 右半圆 (红)
     g.moveTo(cx, cy);
     g.arc(cx, cy, arenaRadius, -Math.PI / 2, Math.PI / 2);
     g.closePath();
-    g.fill(0x5a2a2a);
+    g.fill(Theme.color.enemyTint.pixi);
     // 徽记白色细环
     g.circle(cx, cy, arenaRadius).stroke({ width: 3, color: 0xffffff, alpha: 0.3 });
     // 徽记内辅助环
@@ -74,8 +75,8 @@ export class MapRenderer {
     g.moveTo(cx, cy + arenaRadius).lineTo(cx, height - margin).stroke({ width: 2, color: 0xffffff, alpha: 0.1 });
 
     // 左右出生点光圈 (蓝方左 / 红方右)
-    this.drawSpawnRing(this.mapDef.blueSpawn, 0x4a9eff);
-    this.drawSpawnRing(this.mapDef.redSpawn, 0xff5a5a);
+    this.drawSpawnRing(this.mapDef.blueSpawn, Theme.color.ally.pixi);
+    this.drawSpawnRing(this.mapDef.redSpawn, Theme.color.enemy.pixi);
   }
 
   private drawSpawnRing(pos: { x: number; y: number }, color: number): void {

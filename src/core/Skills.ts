@@ -64,7 +64,7 @@ export class SkillExecutor {
 
   private static executeWuxiaojun(index: number, hero: Hero, target: Hero | null, ctx: SkillContext, direction?: Vec2): boolean {
     switch (index) {
-      case 0: { // 烈焰冲锋: 向前冲刺 200px，路径上造成 80 伤害
+      case 0: { // 烈焰冲锋: 向前冲刺 200px，路径上造成 100 伤害
         const dashDist = 200;
         const dx = Math.cos(hero.facing) * dashDist;
         const dy = Math.sin(hero.facing) * dashDist;
@@ -75,7 +75,7 @@ export class SkillExecutor {
         if (target && target.isAlive) {
           const dist = Math.hypot(target.pos.x - hero.pos.x, target.pos.y - hero.pos.y);
           if (dist < 80) {
-            target.takeDamage(80);
+            target.takeDamage(100);
             this.applyBurn(target, 15, 3);
           }
         }
@@ -123,8 +123,8 @@ export class SkillExecutor {
           ctx.emitEffect({ type: 'burn', pos: { ...target.pos }, color: 0xff4400, team: hero.team, duration: 2 });
         }
 
-        this.applyBurn(target, 75, 2); // 75/秒 × 2秒 = 150
-        this.applySlow(target, 0.6, 2); // 减速 40%
+        this.applyBurn(target, 120, 2); // 120/秒 × 2秒 = 240
+        this.applySlow(target, 0.5, 2); // 减速 50% (仅目标)
         return true;
       }
       default:
@@ -148,13 +148,13 @@ export class SkillExecutor {
         ctx.emitEffect({ type: 'ground-slam', pos: { ...hero.pos }, radius, color: 0x8a5a30, team: hero.team, duration: 0.5 });
         return true;
       }
-      case 1: { // 坚韧护盾: 获得 200 护盾
-        hero.shield = 200;
+      case 1: { // 坚韧护盾: 获得 150 护盾
+        hero.shield = 150;
         ctx.emitEffect({ type: 'shield', pos: { ...hero.pos }, color: 0x60a060, team: hero.team, duration: 0.5 });
         return true;
       }
-      case 2: { // 大地回春: 持续治疗 40/s × 5s
-        hero._healOverTime = { perSecond: 40, remaining: 5 };
+      case 2: { // 大地回春: 持续治疗 30/s × 4s
+        hero._healOverTime = { perSecond: 30, remaining: 4 };
         ctx.emitEffect({ type: 'heal', pos: { ...hero.pos }, color: 0x40ff60, team: hero.team, duration: 5 });
         return true;
       }

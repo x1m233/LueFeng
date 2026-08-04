@@ -131,10 +131,11 @@ export class Hero {
         let dmg = this.stats.attackDamage;
         // 强化普攻
         if (this._empoweredAttack) {
-          dmg = Math.round(dmg * 1.5);
+          dmg = Math.round(dmg * 2.0);
           this._empoweredAttack = false;
         }
         this.attackTarget.takeDamage(dmg);
+        this.heal(this.stats.lifesteal);
         this.onAttack?.();
         this.attackCooldown = 1 / this.stats.attackSpeed;
       }

@@ -26,6 +26,7 @@ import type { PlayerInfo } from '@net/protocol';
 import { OnlineMatch } from '@engine/OnlineMatch';
 import type { QualityTier } from '@core/types';
 import type { HeroId } from '@core/types';
+import { Theme, applyThemeToDOM, setPalette, type PaletteKey } from '@ui/theme/Theme';
 
 /** 触屏设备检测 (手机/平板) */
 const IS_TOUCH = typeof window !== 'undefined' && matchMedia('(pointer: coarse)').matches;
@@ -91,7 +92,7 @@ function initWatermark(): void {
 /** 顶部英雄状态栏: 头像 + 名字 + 血条 */
 function createHeroStatus(hero: Hero): { container: Container; update: () => void } {
   const container = new Container();
-  const teamColor = hero.team === 'blue' ? 0x4a9eff : 0xff5a5a;
+  const teamColor = hero.team === 'blue' ? Theme.color.ally.pixi : Theme.color.enemy.pixi;
 
   // 头像圆
   const avatar = new Graphics();
@@ -109,7 +110,7 @@ function createHeroStatus(hero: Hero): { container: Container; update: () => voi
 
   // 血条
   const hpBg = new Graphics();
-  hpBg.roundRect(19, 4, 110, 8, 4).fill({ color: 0x111111, alpha: 0.8 });
+  hpBg.roundRect(19, 4, 110, 8, 4).fill({ color: Theme.color.hpBg.pixi, alpha: 0.8 });
   const hp = new Graphics();
 
   container.addChild(avatar, name, hpBg, hp);
@@ -118,7 +119,7 @@ function createHeroStatus(hero: Hero): { container: Container; update: () => voi
     const ratio = hero.hpRatio;
     hp.clear();
     if (ratio > 0) {
-      const color = ratio > 0.5 ? 0x4ade80 : ratio > 0.25 ? 0xfacc15 : 0xef4444;
+      const color = ratio > 0.5 ? Theme.color.hpHigh.pixi : ratio > 0.25 ? Theme.color.hpMid.pixi : Theme.color.hpLow.pixi;
       hp.roundRect(19, 4, 110 * ratio, 8, 4).fill(color);
     }
     container.alpha = hero.isAlive ? 1 : 0.4;
@@ -201,6 +202,21 @@ function setupSettings(): void {
       if (!t) return;
       setQualityTier(t as QualityTier);
       qualityRow.querySelectorAll<HTMLElement>('.set-tag').forEach((e) => e.classList.remove('active'));
+      el.classList.add('active');
+    });
+  });
+
+  // 主题配色 (运行时切换: DOM 立即生效, Canvas 重进对局生效)
+  const themeRow = document.getElementById('theme-row');
+  const currentPalette = Theme.paletteKey;
+  themeRow?.querySelectorAll<HTMLElement>('.set-tag').forEach((el) => {
+    const p = el.dataset.palette as PaletteKey | undefined;
+    el.classList.toggle('active', p === currentPalette);
+    el.addEventListener('click', () => {
+      if (!p) return;
+      setPalette(p);
+      applyThemeToDOM();
+      themeRow.querySelectorAll<HTMLElement>('.set-tag').forEach((e) => e.classList.remove('active'));
       el.classList.add('active');
     });
   });
@@ -776,6 +792,9 @@ function setupOnlineUi(): void {
 }
 
 async function main() {
+  // 注入主题 CSS 变量 (必须在任何 DOM UI 渲染前)
+  applyThemeToDOM();
+
   const canvas = document.getElementById('game') as HTMLCanvasElement;
   if (!canvas) throw new Error('canvas not found');
 
@@ -959,7 +978,7 @@ function startMatch(playerHeroId: HeroId) {
     SkillExecutor.markPassiveDirty(hero);
     if (dmg <= 0) return;
     const big = dmg >= 70; // 技能/强化普攻: 更重的反馈
-    spawnDamagePopup(hero.pos.x, hero.pos.y, dmg, hero.team === 'blue' ? 0xff6b6b : 0xffd24a, big);
+    spawnDamagePopup(hero.pos.x, hero.pos.y, dmg, hero.team === 'blue' ? Theme.color.danger.pixi : Theme.color.score.pixi, big);
     renderer.flash(); // 受击白闪
     sound.play('hit'); // 重低音受击
     camera.shake(big ? 6 : 3, big ? 0.14 : 0.1); // 镜头震动
@@ -1016,7 +1035,7 @@ function startMatch(playerHeroId: HeroId) {
 
   const countText = new Text({
     text: '',
-    style: { fontFamily: 'system-ui, sans-serif', fontSize: 96, fill: 0xffd24a, fontWeight: 'bold' },
+    style: { fontFamily: 'system-ui, sans-serif', fontSize: 96, fill: Theme.color.score.pixi, fontWeight: 'bold' },
   });
   countText.anchor.set(0.5);
   countText.x = gameApp.screen.width / 2;
@@ -1186,9 +1205,9 @@ function startMatch(playerHeroId: HeroId) {
           match.tick(playerHero, enemyHero, (e) => {
             sound.play('kill');
             if (e.killer === 'player') {
-              spawnKillToast(`击杀了 ${e.victim.def.name}！`, 0xffd24a);
+              spawnKillToast(`击杀了 ${e.victim.def.name}！`, Theme.color.score.pixi);
             } else {
-              spawnKillToast(`你被 ${e.killerHero.def.name} 击败了`, 0xff6b6b);
+              spawnKillToast(`你被 ${e.killerHero.def.name} 击败了`, Theme.color.danger.pixi);
             }
             scoreText.text = `${match.playerKills} : ${match.enemyKills}`;
           });

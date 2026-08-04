@@ -17,7 +17,8 @@
       "@core/*": ["src/core/*"],
       "@engine/*": ["src/engine/*"],
       "@config/*": ["src/config/*"],
-      "@net/*": ["src/net/*"]
+      "@net/*": ["src/net/*"],
+      "@ui/*": ["src/ui/*"]
     }
   },
   "include": ["src"]

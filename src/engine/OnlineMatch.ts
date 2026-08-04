@@ -15,6 +15,7 @@ import { sound } from './SoundManager';
 import type { HeroId, Team } from '@core/types';
 import type { SkillEffectData } from '@core/Skills';
 import type { HeroSnapshot, NetInput } from '@net/protocol';
+import { Theme } from '@ui/theme/Theme';
 
 /** 入场动画时长 — 与服务器 sim 的冻结时长对齐 */
 const INTRO_END = 3.1;
@@ -222,7 +223,7 @@ export class OnlineMatch {
         this.camera.shake(dmg >= 70 ? 5 : 2.5, 0.12);
         // 飘字生于渲染坐标, 与英雄视觉位置对齐
         const rp = mine ? this.renderMinePos : this.renderEnemyPos;
-        this.spawnPopup(rp.x, rp.y, dmg, mine ? 0xff6b6b : 0xffd24a, dmg >= 70);
+        this.spawnPopup(rp.x, rp.y, dmg, mine ? Theme.color.danger.pixi : Theme.color.score.pixi, dmg >= 70);
       }
     }
   }
@@ -236,7 +237,7 @@ export class OnlineMatch {
   /** 击杀提示 (服务器广播) */
   handleKill(killerSide: 'blue' | 'red', killerName: string, victimName: string): void {
     const mine = killerSide === this.mySide;
-    this.spawnToast(mine ? `击杀了 ${victimName}！` : `你被 ${killerName} 击败了`, mine ? 0xffd24a : 0xff6b6b);
+    this.spawnToast(mine ? `击杀了 ${victimName}！` : `你被 ${killerName} 击败了`, mine ? Theme.color.score.pixi : Theme.color.danger.pixi);
     sound.play('kill');
   }
 
@@ -259,7 +260,7 @@ export class OnlineMatch {
   /** 顶部英雄状态栏 (头像 + 名字 + 血条) — 与本地 AI 对局一致 */
   private buildStatus(hero: Hero): HeroStatus {
     const container = new Container();
-    const teamColor = hero.team === 'blue' ? 0x4a9eff : 0xff5a5a;
+    const teamColor = hero.team === 'blue' ? Theme.color.ally.pixi : Theme.color.enemy.pixi;
 
     const avatar = new Graphics();
     avatar.circle(0, 0, 13).fill({ color: teamColor, alpha: 0.95 });
@@ -274,7 +275,7 @@ export class OnlineMatch {
     name.anchor.set(0, 0.5);
 
     const hpBg = new Graphics();
-    hpBg.roundRect(19, 4, 110, 8, 4).fill({ color: 0x111111, alpha: 0.8 });
+    hpBg.roundRect(19, 4, 110, 8, 4).fill({ color: Theme.color.hpBg.pixi, alpha: 0.8 });
     const hp = new Graphics();
 
     container.addChild(avatar, name, hpBg, hp);
@@ -283,7 +284,7 @@ export class OnlineMatch {
       const ratio = hero.hpRatio;
       hp.clear();
       if (ratio > 0) {
-        const color = ratio > 0.5 ? 0x4ade80 : ratio > 0.25 ? 0xfacc15 : 0xef4444;
+        const color = ratio > 0.5 ? Theme.color.hpHigh.pixi : ratio > 0.25 ? Theme.color.hpMid.pixi : Theme.color.hpLow.pixi;
         hp.roundRect(19, 4, 110 * ratio, 8, 4).fill(color);
       }
       container.alpha = hero.isAlive ? 1 : 0.4;
@@ -357,7 +358,7 @@ export class OnlineMatch {
 
     this.countText = new Text({
       text: '',
-      style: { fontFamily: 'system-ui, sans-serif', fontSize: 96, fill: 0xffd24a, fontWeight: 'bold' },
+      style: { fontFamily: 'system-ui, sans-serif', fontSize: 96, fill: Theme.color.score.pixi, fontWeight: 'bold' },
     });
     this.countText.anchor.set(0.5);
     this.countText.zIndex = 500;

@@ -66,6 +66,7 @@ export interface HeroStats {
   attackRange: number;   // 像素
   attackSpeed: number;   // 每秒攻击次数
   armor: number;         // 伤害减免 (0~1)
+  lifesteal: number;     // 普攻命中回血量
 }
 
 /** 技能类型 */

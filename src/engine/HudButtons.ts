@@ -8,6 +8,7 @@ import type { InputManager, InputState } from './Input';
 import type { GameApp } from './GameApp';
 import type { SkillDef } from '@core/types';
 import { sound } from './SoundManager';
+import { Theme } from '@ui/theme/Theme';
 
 type SkillKey = keyof Pick<InputState, 'skill1' | 'skill2' | 'skillUlt'>;
 
@@ -106,7 +107,7 @@ export class HudButtons {
     const g = this.attackBg;
     g.clear();
     // 底: 深色半透明圆 + 边框 (按下时亮起)
-    g.circle(0, 0, r).fill({ color: this.attackPressed ? 0x2a2f3a : 0x1a1f2a, alpha: 0.85 });
+    g.circle(0, 0, r).fill({ color: this.attackPressed ? Theme.color.bgElevated.pixi : Theme.color.bgSurface.pixi, alpha: 0.85 });
     g.circle(0, 0, r).stroke({ width: 3, color: 0xffffff, alpha: this.attackPressed ? 0.95 : 0.55 });
 
     // 图标: 攻击箭头
@@ -166,11 +167,11 @@ export class HudButtons {
     const isUlt = btn.def.type === 'active-ultimate';
     const g = btn.bg;
     g.clear();
-    g.circle(0, 0, btn.radius).fill({ color: 0x1a1f2a, alpha: 0.85 });
+    g.circle(0, 0, btn.radius).fill({ color: Theme.color.bgSurface.pixi, alpha: 0.85 });
     // 大招金色边框，普通技能白色边框
     g.circle(0, 0, btn.radius).stroke({
       width: isUlt ? 3 : 2,
-      color: isUlt ? 0xffd060 : 0xffffff,
+      color: isUlt ? Theme.color.score.pixi : 0xffffff,
       alpha: 0.6,
     });
   }
@@ -239,8 +240,8 @@ export class HudButtons {
       this.container.addChild(c);
       return c;
     };
-    const settings = make('设置', 0x2e86de, () => this.onSettings?.());
-    const quit = make('退出', 0xd64545, () => this.onExit?.());
+    const settings = make('设置', Theme.color.primary.pixi, () => this.onSettings?.());
+    const quit = make('退出', Theme.color.enemy.pixi, () => this.onExit?.());
     this.funcBtns = [settings, quit];
   }
 
@@ -317,25 +318,25 @@ export class HudButtons {
     const r = 64 * this.scale;
 
     // 外环方向盘
-    g.circle(cx, cy, r).stroke({ width: 2, color: 0xffd060, alpha: 0.5 });
-    g.circle(cx, cy, r).fill({ color: 0xffd060, alpha: 0.06 });
+    g.circle(cx, cy, r).stroke({ width: 2, color: Theme.color.score.pixi, alpha: 0.5 });
+    g.circle(cx, cy, r).fill({ color: Theme.color.score.pixi, alpha: 0.06 });
     // 4 个方向标记点
     for (let i = 0; i < 4; i++) {
       const a = (Math.PI / 2) * i;
-      g.circle(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 3).fill({ color: 0xffd060, alpha: 0.5 });
+      g.circle(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 3).fill({ color: Theme.color.score.pixi, alpha: 0.5 });
     }
 
     if (dir) {
       const len = (r - 10) * this.scale;
       const tx = cx + dir.x * len;
       const ty = cy + dir.y * len;
-      g.moveTo(cx, cy).lineTo(tx, ty).stroke({ width: 3, color: 0xffd060, alpha: 0.9 });
+      g.moveTo(cx, cy).lineTo(tx, ty).stroke({ width: 3, color: Theme.color.score.pixi, alpha: 0.9 });
       // 箭头
       const ang = Math.atan2(dir.y, dir.x);
       const al = 11;
       g.moveTo(tx, ty).lineTo(tx + Math.cos(ang + 2.5) * al, ty + Math.sin(ang + 2.5) * al);
       g.moveTo(tx, ty).lineTo(tx + Math.cos(ang - 2.5) * al, ty + Math.sin(ang - 2.5) * al);
-      g.stroke({ width: 3, color: 0xffd060, alpha: 0.9 });
+      g.stroke({ width: 3, color: Theme.color.score.pixi, alpha: 0.9 });
     }
   }
 
