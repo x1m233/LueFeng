@@ -1,0 +1,135 @@
+// 在线对战协议 — 对齐 Rust 服务器 (rust/server/src/protocol.rs)
+// C2S: type=snake_case, 字段=camelCase; S2C: 同 (serde rename_all_fields)
+
+/** 英雄快照 (Rust HeroSnapshot camelCase) */
+export interface NetHeroSnap {
+  id: string;
+  name: string;
+  pos: { x: number; y: number };
+  facing: number;
+  hp: number;
+  maxHp: number;
+  state: 'alive' | 'dead';
+  shield: number;
+  shieldMax: number;
+  skillCooldowns: [number, number, number];
+  aimingUlt: boolean;
+  attackIntent: boolean;
+  empoweredAttack: boolean;
+  invincible: boolean;
+  invisible: boolean;
+  /** 攻击目标位置 (锁定目标; 2v2 目标锁定指示器数据源) */
+  attackTarget?: { x: number; y: number } | null;
+}
+
+/** 对局快照 (Rust GameSnapshot camelCase) */
+export interface NetGameSnap {
+  player: NetHeroSnap;
+  enemy: NetHeroSnap;
+  playerKills: number;
+  enemyKills: number;
+  timeLeft: number;
+  winner: 'player' | 'enemy' | 'draw' | null;
+  pickups: { pos: { x: number; y: number }; isSuper: boolean }[];
+}
+
+/** 2v2 全量快照 (Rust GameSnapshot2v2 camelCase) */
+export interface NetSnap2v2 {
+  heroes: NetHeroSnap[];          // 全局索引 0-3: [蓝0, 蓝1, 红0, 红1]
+  me: number;                     // 接收者自己的槽位
+  teamScores: [number, number];   // 队伍击杀 [蓝, 红]
+  totalDamage: [number, number];  // 队伍总伤害 [蓝, 红]
+  timeLeft: number;
+  winner: 'blue' | 'red' | 'draw' | null;
+  pickups: { pos: { x: number; y: number }; isSuper: boolean }[];
+}
+
+/** 房间成员信息 (room_update) */
+export interface NetRoomPlayer {
+  name: string;
+  heroId: string;
+  slot: number;
+}
+
+/** 2v2 对局成员信息 (match_start 全量) */
+export interface NetMatchHero {
+  playerId: number;
+  name: string;
+  heroId: string;
+  team: 'blue' | 'red';
+  slot: number;
+}
+
+/** 事件 (Rust GameEvent serde tag, kebab-case type) */
+export interface NetEvent {
+  type: 'skill' | 'pickup' | 'popup' | 'kill' | 'attack';
+  kind?: string;
+  pos?: { x: number; y: number };
+  radius?: number;
+  color?: number;
+  team?: 'blue' | 'red';
+  duration?: number;
+  direction?: { x: number; y: number };
+  dmg?: number;
+  heal?: boolean;
+  killerSide?: 'player' | 'enemy';
+  killerName?: string;
+  victimName?: string;
+  side?: 'player' | 'enemy';
+}
+
+/** 客户端 → 服务器 */
+export type C2S =
+  | { type: 'join'; name: string; playerId?: number | null; roomId?: string | null }
+  | { type: 'create_room'; mapId: string; heroId: string; mode?: '1v1' | '2v2' }
+  | { type: 'join_room'; roomId: string; heroId: string }
+  | { type: 'leave_room' }
+  | { type: 'queue'; heroId: string; mapId: string; mode?: '1v1' | '2v2' }
+  | { type: 'cancel_queue' }
+  | { type: 'input'; moveX: number; moveY: number; skill1: boolean; skill2: boolean; skillUlt: boolean; attack: boolean; switchTarget?: boolean }
+  | { type: 'ping'; seq: number };
+
+/** 在线玩家信息 (服务器玩家列表广播项; 与 Rust PlayerInfo 对齐) */
+export interface PlayerInfo {
+  id: number;
+  name: string;
+  /** 当前状态: idle=空闲 / queue=匹配中 / room=房间中 / game=对局中 */
+  state: 'idle' | 'queue' | 'room' | 'game';
+}
+
+/** 服务器 → 客户端 */
+export type S2C =
+  | { type: 'welcome'; playerId: number; name: string }
+  | { type: 'players_update'; players: PlayerInfo[] }
+  | { type: 'room_created'; roomId: string; mode: '1v1' | '2v2' }
+  | { type: 'room_joined'; roomId: string; playerIndex: number; mode: '1v1' | '2v2' }
+  | { type: 'room_update'; roomId: string; mode: '1v1' | '2v2'; players: NetRoomPlayer[] }
+  | { type: 'queueing' }
+  | { type: 'queue_cancelled' }
+  | { type: 'room_full' }
+  | { type: 'room_not_found' }
+  | { type: 'match_start'; mapId: string; mode: '1v1' | '2v2'; playerHeroId?: string; enemyHeroId?: string; enemyName?: string; heroes?: NetMatchHero[]; me?: number }
+  | { type: 'state'; mode: '1v1' | '2v2'; snapshot?: NetGameSnap; snap2v2?: NetSnap2v2; seq: number; events: NetEvent[] }
+  | { type: 'match_end'; mode: '1v1' | '2v2'; winner: string; playerKills?: number; enemyKills?: number; teamScores?: [number, number]; totalDamage?: [number, number]; kills?: number[] }
+  | { type: 'peer_left'; message: string; slot?: number }
+  | { type: 'ping'; seq: number }
+  | { type: 'pong'; seq: number }
+  | { type: 'error'; code: string; message: string };
+
+/** 服务器地址: 页面从哪加载就连哪的主机
+ *  本地开发 (vite, DEV): 连本机 5555 (Rust 服务器)
+ *  部署 (同端口托管): 页面端口即 WS 端口 (正式版 5555, Rust 同端口托管)
+ *  APK 原生 (Capacitor): location.host 是 localhost, 必须连公网正式服 124.221.0.97:5555
+ *  可用 localStorage yjh-server-url 强制覆盖 */
+export function serverUrl(): string {
+  const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('yjh-server-url') : null;
+  if (saved) return saved;
+  const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+  const isNative = !!cap?.isNativePlatform?.();
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  if (isNative) return `${proto}://124.221.0.97:5555/ws`;
+  if (import.meta.env.DEV) return `${proto}://${location.hostname || '127.0.0.1'}:5555/ws`;
+  // 部署: 同端口托管 — 页面来自哪个端口, WS 就连哪个端口 (正式版 5555)
+  const port = location.port || '80';
+  return `${proto}://${location.hostname || '127.0.0.1'}:${port}/ws`;
+}

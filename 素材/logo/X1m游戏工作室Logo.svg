@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800">
+  <defs>
+    <!-- Background gradient -->
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#07070a"/>
+      <stop offset="40%" stop-color="#0c0e16"/>
+      <stop offset="100%" stop-color="#121322"/>
+    </linearGradient>
+
+    <!-- Primary brand gradient -->
+    <linearGradient id="brandGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00f0ff"/>
+      <stop offset="55%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#ff2a8a"/>
+    </linearGradient>
+
+    <!-- Cyan glow gradient -->
+    <linearGradient id="cyanGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#00f0ff" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#00f0ff" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#00f0ff" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Magenta glow gradient -->
+    <linearGradient id="magentaGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ff2a8a" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#ff2a8a" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#ff2a8a" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Soft glow filter -->
+    <filter id="softGlow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="3" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <!-- Strong glow filter -->
+    <filter id="strongGlow" x="-100%" y="-100%" width="300%" height="300%">
+      <feGaussianBlur stdDeviation="10" result="blur1"/>
+      <feGaussianBlur stdDeviation="20" result="blur2"/>
+      <feMerge>
+        <feMergeNode in="blur2"/>
+        <feMergeNode in="blur1"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <!-- Inner shadow for depth -->
+    <filter id="innerShadow">
+      <feOffset dx="0" dy="2"/>
+      <feGaussianBlur stdDeviation="2" result="offset-blur"/>
+      <feComposite operator="out" in="SourceGraphic" in2="offset-blur" result="inverse"/>
+      <feFlood flood-color="#000000" flood-opacity="0.6" result="color"/>
+      <feComposite operator="in" in="color" in2="inverse" result="shadow"/>
+      <feComposite operator="over" in="shadow" in2="SourceGraphic"/>
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1200" height="800" fill="url(#bgGrad)"/>
+
+  <!-- Subtle grid pattern -->
+  <g stroke="#00f0ff" stroke-width="0.5" opacity="0.04">
+    <defs>
+      <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+        <path d="M 40 0 L 0 0 0 40" fill="none"/>
+      </pattern>
+    </defs>
+    <rect width="1200" height="800" fill="url(#grid)"/>
+  </g>
+
+  <!-- Circuit trace accents -->
+  <g stroke="#00f0ff" stroke-width="1.5" fill="none" opacity="0.12" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 80 120 L 80 80 L 140 80"/>
+    <circle cx="80" cy="80" r="4" fill="#00f0ff" stroke="none"/>
+    <path d="M 1120 120 L 1120 80 L 1060 80"/>
+    <circle cx="1120" cy="80" r="4" fill="#00f0ff" stroke="none"/>
+    <path d="M 80 680 L 80 720 L 140 720"/>
+    <circle cx="80" cy="720" r="4" fill="#00f0ff" stroke="none"/>
+    <path d="M 1120 680 L 1120 720 L 1060 720"/>
+    <circle cx="1120" cy="720" r="4" fill="#00f0ff" stroke="none"/>
+  </g>
+
+  <!-- Outer hexagon frame -->
+  <g transform="translate(600, 400)">
+    <path d="M 0 -340 L 294 -170 L 294 170 L 0 340 L -294 170 L -294 -170 Z" fill="none" stroke="#1a1d2e" stroke-width="2"/>
+    <path d="M 0 -300 L 260 -150 L 260 150 L 0 300 L -260 150 L -260 -150 Z" fill="none" stroke="#00f0ff" stroke-width="1.5" opacity="0.18" filter="url(#softGlow)"/>
+  </g>
+
+  <!-- Angled bracket frame -->
+  <g stroke="url(#brandGrad)" stroke-width="4" fill="none" stroke-linecap="round" filter="url(#softGlow)">
+    <path d="M 220 240 L 360 400 L 220 560"/>
+    <path d="M 980 240 L 840 400 L 980 560"/>
+  </g>
+
+  <!-- Top and bottom light bars -->
+  <g>
+    <rect x="320" y="150" width="560" height="2" fill="url(#cyanGrad)" opacity="0.7"/>
+    <rect x="320" y="648" width="560" height="2" fill="url(#magentaGrad)" opacity="0.7"/>
+  </g>
+
+  <!-- Main logo text X1m -->
+  <g transform="translate(600, 395)">
+    <text x="0" y="0" text-anchor="middle" dominant-baseline="middle"
+          font-family="Impact, 'Arial Black', 'Noto Sans SC', sans-serif"
+          font-size="190" font-weight="900" letter-spacing="12"
+          fill="url(#brandGrad)" filter="url(#strongGlow)"
+          style="font-style: italic;">X1m</text>
+    <text x="0" y="0" text-anchor="middle" dominant-baseline="middle"
+          font-family="Impact, 'Arial Black', 'Noto Sans SC', sans-serif"
+          font-size="190" font-weight="900" letter-spacing="12"
+          fill="url(#brandGrad)" stroke="#ffffff" stroke-width="1" stroke-opacity="0.3"
+          style="font-style: italic;">X1m</text>
+  </g>
+
+  <!-- Chinese subtitle -->
+  <text x="600" y="520" text-anchor="middle"
+        font-family="'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif"
+        font-size="54" font-weight="800" letter-spacing="20"
+        fill="#e8e9f0" filter="url(#softGlow)">游戏工作室</text>
+
+  <!-- Decorative separator line -->
+  <g transform="translate(600, 570)">
+    <line x1="-180" y1="0" x2="180" y2="0" stroke="url(#brandGrad)" stroke-width="2" opacity="0.6" filter="url(#softGlow)"/>
+    <circle cx="-180" cy="0" r="4" fill="#00f0ff"/>
+    <circle cx="180" cy="0" r="4" fill="#ff2a8a"/>
+  </g>
+
+  <!-- Small tagline -->
+  <text x="600" y="615" text-anchor="middle"
+        font-family="'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif"
+        font-size="16" font-weight="500" letter-spacing="6"
+        fill="#6b6f8a" text-transform="uppercase">ESPORTS · GAMING · STUDIO</text>
+
+  <!-- Corner accents -->
+  <g stroke="#00f0ff" stroke-width="2" fill="none" opacity="0.3" filter="url(#softGlow)">
+    <path d="M 40 40 L 40 100 L 100 100"/>
+    <path d="M 1160 40 L 1160 100 L 1100 100"/>
+    <path d="M 40 760 L 40 700 L 100 700"/>
+    <path d="M 1160 760 L 1160 700 L 1100 700"/>
+  </g>
+</svg>

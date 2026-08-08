@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>一决钧浩 — 三英雄技能 UI 设计副本 V3（王者意象 · 参考王者荣耀）</title>
+<style>
+  /* V3: 王者意象风 — 参考王者荣耀 (写实物象剪影/属性色彩映射/大招强化框/被动徽章) */
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #0f172a; color: #f1f5f9;
+    font-family: system-ui, -apple-system, sans-serif;
+    padding: 32px 28px 60px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page-head { max-width: 1080px; margin: 0 auto 8px; }
+  .page-head .v3-tag {
+    display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: 3px; color: #0f172a;
+    background: #fbbf24; padding: 3px 10px; margin-bottom: 12px;
+    clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%);
+  }
+  .page-head h1 { font-size: 26px; font-weight: 900; letter-spacing: 4px; color: #fff; }
+  .page-head h1 em { font-style: normal; color: #fbbf24; }
+  .page-head .sub { margin-top: 8px; font-size: 13px; color: #94a3b8; letter-spacing: 2px; }
+  .rules {
+    max-width: 1080px; margin: 18px auto 34px; display: flex; gap: 10px; flex-wrap: wrap;
+  }
+  .rule {
+    font-size: 12px; letter-spacing: 1px; color: #94a3b8;
+    border: 1px solid #334155; padding: 6px 12px;
+    clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+  }
+  .rule b { color: #f1f5f9; }
+
+  .hero-sec { max-width: 1080px; margin: 0 auto 30px; }
+  .hero-head { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+  .hero-head .h-tag {
+    font-size: 13px; font-weight: 800; letter-spacing: 2px; padding: 5px 14px; color: #fff;
+    clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+  }
+  .hero-head .h-name { font-size: 21px; font-weight: 900; letter-spacing: 3px; }
+  .hero-head .h-desc { font-size: 12px; color: #94a3b8; letter-spacing: 1px; }
+
+  .skill-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  @media (max-width: 860px) { .skill-row { grid-template-columns: repeat(2, 1fr); } }
+
+  .skill-card {
+    background: #1e293b; border: 1px solid #334155; padding: 16px 16px 14px; position: relative;
+    clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+  }
+  .skill-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; }
+  .skill-card.ult { border-color: #fbbf24; }
+  .skill-card .s-top { display: flex; align-items: center; gap: 12px; }
+  .skill-card .s-name { font-size: 15px; font-weight: 800; letter-spacing: 1px; color: #fff; }
+  .skill-card .s-key {
+    font-size: 10px; letter-spacing: 1px; padding: 2px 8px; color: #94a3b8;
+    border: 1px solid #475569;
+    clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 0 100%);
+  }
+  .skill-card .s-type { font-size: 10px; letter-spacing: 2px; color: #64748b; margin-top: 6px; }
+  .skill-card .s-note { font-size: 12px; color: #94a3b8; line-height: 1.55; margin-top: 8px; }
+
+  .s-forms { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
+  .hud-btn {
+    width: 64px; height: 64px; border-radius: 50%; flex-shrink: 0;
+    background: #273449; border: 2px solid #475569;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .hud-btn.ult { border-color: #fbbf24; border-width: 2px; }
+  .hud-btn svg { width: 42px; height: 42px; display: block; }
+  .icon-big { width: 64px; height: 64px; flex-shrink: 0; }
+  .icon-big svg { width: 100%; height: 100%; display: block; }
+  .forms-label { font-size: 10px; color: #64748b; letter-spacing: 2px; line-height: 1.8; }
+
+  .foot {
+    max-width: 1080px; margin: 10px auto 0; padding-top: 16px; border-top: 1px solid #334155;
+    font-size: 12px; color: #64748b; letter-spacing: 1px; line-height: 1.8;
+  }
+  .foot a { color: #94a3b8; }
+</style>
+</head>
+<body>
+
+<div class="page-head">
+  <div class="v3-tag">第三套 · 王者意象风</div>
+  <h1>参考 <em>王者荣耀</em> 的技能 UI 设计</h1>
+  <div class="sub">写实物象剪影 · 双色体积 · 属性色彩映射 · 大招强化框 · 被动徽章</div>
+</div>
+
+<div class="rules">
+  <div class="rule"><b>实物剪影</b>：每个技能一个"物件"（火/岩/盾/箭），一眼认出（王者意象法）</div>
+  <div class="rule"><b>双色体积</b>：主色 + 暗部面 + 高光点模拟体积，纯色硬边无渐变</div>
+  <div class="rule"><b>属性色映射</b>：攻击橙/防御绿/大招金（王者：火橙红、治疗十字）</div>
+  <div class="rule"><b>大招强化框</b>：八角金框，技能图标最大视觉权重</div>
+  <div class="rule"><b>被动徽章</b>：静态小徽章，与主动技能区分（王者 1+3+1 布局）</div>
+</div>
+
+<!-- ==================== 武小钧 · 烈焰 #ff6a00 ==================== -->
+<div class="hero-sec">
+  <div class="hero-head">
+    <div class="h-tag" style="background:#ff6a00">武小钧</div>
+    <div class="h-name">嗜血狂戈 · 爆发型</div>
+    <div class="h-desc">火系意象 · 攻击属性橙</div>
+  </div>
+  <div class="skill-row">
+
+    <!-- 1 掠影疾冲: 燃烧冲刺箭头 -->
+    <div class="skill-card" style="border-top:0">
+      <div class="s-top">
+        <div class="hud-btn">
+          <svg viewBox="0 0 48 48">
+            <polygon points="13,25 29,13 22,24 29,35 13,25" fill="#ff6a00"/>
+            <polygon points="13,25 22,24 29,35 18,32 13,25" fill="#c75a00"/>
+            <polygon points="6,15 10,15 8,19" fill="#ff6a00"/>
+            <polygon points="4,24 8,24 6,28" fill="#ff6a00"/>
+            <polygon points="6,33 10,33 8,37" fill="#ff6a00"/>
+          </svg>
+        </div>
+        <div>
+          <div class="s-name">掠影疾冲</div>
+          <div class="s-key">技能 1</div>
+        </div>
+      </div>
+      <div class="s-type">突进 · 位移</div>
+      <div class="s-note">燃烧箭头：主面 + 暗部面（体积）+ 尾部三片火舌。</div>
+      <div class="s-forms">
+        <div class="icon-big">
+          <svg viewBox="0 0 48 48">
+            <polygon points="13,25 29,13 22,24 29,35 13,25" fill="#ff6a00"/>
+            <polygon points="13,25 22,24 29,35 18,32 13,25" fill="#c75a00"/>
+            <polygon points="6,15 10,15 8,19" fill="#ff6a00"/>
+            <polygon points="4,24 8,24 6,28" fill="#ff6a00"/>
+            <polygon points="6,33 10,33 8,37" fill="#ff6a00"/>
+          </svg>
+        </div>
+        <div class="forms-label">左:对局按钮<br/>右:选人卡片</div>
+      </div>
+    </div>
+
+    <!-- 2 瞬锋淬势: 燃烧之剑 -->
+    <div class="skill-card" style="border-top:0">
+      <div class="s-top">
+        <div class="hud-btn">
+          <svg viewBox="0 0 48 48">
+            <polygon points="11,40 25,26 31,32 17,46" fill="#ff6a00"/>
+            <polygon points="17,46 31,32 27,36 23,46" fill="#c75a00"/>
+            <polygon points="25,16 28,9 31,19" fill="#ff6a00"/>
+            <polygon points="29,20 34,15 34,23" fill="#ff6a00"/>
+            <polygon points="32,25 38,22 36,29" fill="#ff6a00"/>
+          </svg>
+        </div>
+        <div>
+          <div class="s-name">瞬锋淬势</div>
+          <div class="s-key">技能 2</div>
+        </div>
+      </div>
+      <div class="s-type">强化普攻 · 灼烧</div>
+      <div class="s-note">燃烧之剑：斜剑身 + 暗部 + 剑尖三簇火焰。</div>
+      <div class="s-forms">
+        <div class="icon-big">
+          <svg viewBox="0 0 48 48">
+            <polygon points="11,40 25,26 31,32 17,46" fill="#ff6a00"/>
+            <polygon points="17,46 31,32 27,36 23,46" fill="#c75a00"/>
+            <polygon points="25,16 28,9 31,19" fill="#ff6a00"/>
+            <polygon points="29,20 34,15 34,23" fill="#ff6a00"/>
+            <polygon points="32,25 38,22 36,29" fill="#ff6a00"/>
+          </svg>
+        </div>
+        <div class="forms-label">左:对局按钮<br/>右:选人卡片</div>
+      </div>
+    </div>
+
+    <!-- 3 蚀骨羁敌: 大招 火球爆发 + 八角金框 -->
+    <div class="skill-card ult" style="border-top:0">
+      <div class="s-top">
+        <div class="hud-btn ult">
+          <svg viewBox="0 0 48 48">
+            <polygon points="24,4 33,9 41,16 44,26 40,36 32,42 24,44 16,42 8,36 4,26 7,16 15,9" fill="none" stroke="#fbbf24" stroke-width="1.5"/>
+            <circle cx="24" cy="23" r="8" fill="#ff6a00"/>
+            <circle cx="21" cy="20" r="3.5" fill="#ffd9a0"/>
+            <polygon points="24,13 27,19 21,19" fill="#c75a00"/>
+            <polygon points="24,33 27,27 21,27" fill="#c75a00"/>
+            <polygon points="14,23 20,20 20,26" fill="#c75a00"/>
+            <polygon points="34,23 28,20 28,26" fill="#c75a00"/>
+          </svg>
+        </div>
+        <div>
+          <div class="s-name">蚀骨羁敌</div>
+          <div class="s-key">大招</div>
+        </div>
+      </div>
+      <div class="s-type">范围爆发 · 灼烧减速</div>
+      <div class="s-note">八角金框（大招最重权重）+ 带高光与暗部的火球 + 四向火舌。</div>
+      <div class="s-forms">
+        <div class="icon-big">
+          <svg viewBox="0 0 48 48">
+            <polygon points="24,4 33,9 41,16 44,26 40,36 32,42 24,44 16,42 8,36 4,26 7,16 15,9" fill="none" stroke="#fbbf24" stroke-width="1.5"/>
+            <circle cx="24" cy="23" r="8" fill="#ff6a00"/>
+            <circle cx="21" cy="20" r="3.5" fill="#ffd9a0"/>
+            <polygon points="24,13 27,19 21,19" fill="#c75a00"/>
+            <polygon points="24,33 27,27 21,27" fill="#c75a00"/>
+            <polygon points="14,23 20,20 20,26" fill="#c75a00"/>
+            <polygon points="34,23 28,20 28,26" fill="#c75a00"/>
+          </svg>
+        </div>
+        <div class="forms-label">左:对局按钮<br/>右:选人卡片</div>
+      </div>
+    </div>
+
+    <!-- 4 噬血: 被动徽章 -->
+    <div class="skill-card" style="border-top:0">
+      <div class="s-top">
+        <div class="hud-btn">
+          <svg viewBox="0 0 48 48">
+            <polygon points="24,5 33,20 30,26 24,32 18,26 15,20" fill="#ff6a00"/>
+            <polygon points="24,5 33,20 24,32 24,20" fill="#c75a00"/>
+            <circle cx="22" cy="16" r="2.5" fill="#ffd9a0"/>
+            <line x1="13" y1="39" x2="35" y2="39" stroke="#ff6a00" stroke-width="2"/>
+          </svg>
+        </div>
+        <div>
+          <div class="s-name">噬血</div>
+          <div class="s-key">被动</div>
+        </div>
+      </div>
+      <div class="s-type">被动 · 血量越低攻击越高</div>
+      <div class="s-note">静态血滴徽章（王者被动徽章法），带高光体积感。</div>
+      <div class="s-forms">
+        <div class="icon-big">
+          <svg viewBox="0 0 48 48">
+            <polygon points="24,5 33,20 30,26 24,32 18,26 15,20" fill="#ff6a00"/>
+            <polygon points="24,5 33,20 24,32 24,20" fill="#c75a00"/>
+            <circle cx="22" cy="16" r="2.5" fill="#ffd9a0"/>
+            <line x1="13" y1="39" x2="35" y2="39" stroke="#ff6a00" stroke-width="2"/>
+          </svg>
+        </div>
+        <div class="forms-label">左:对局按钮<br/>右:选人卡片</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ==================== 张轩浩 · 大地 #60a060 ==================== -->
+<div class="hero-sec">
+  <div class="hero-head">
+    <div class="h-tag" style="background:#60a060">张轩浩</div>
+    <div class="h-name">磐石之盾 · 持续型</div>
+    <div class="h-desc">大地意象 · 防御属性绿</div>
+  </div>
+  <div class="skill-row">
+
+    <!-- 1 磐石重击: 岩块 -->
+    <div class="skill-card" style="border-top:0">
+      <div class="s-top">
+        <div class="hud-btn">
+          <svg viewBox="0 0 48 48">
+            <polygon points="24,7 37,19 24,32 11,19" fill="#60a060"/>
+            <polygon points="24,7 37,19 24,32 24,19" fill="#3f7a3f"/>
+            <polygon points="20,13 26,13 23,17" fill="#b0d8b0"/>
+            <line x1="24" y1="32" x2="24" y2="39" stroke="#3f7a3f" stroke-width="2.5"/>
+            <line x1="16" y1="34" x2="11" y2="40" stroke="#3f7a3f" stroke-width="2.5"/>
+            <line x1="32" y1="34" x2="37" y2="40" stroke="#3f7a3f" stroke-width="2.5"/>
+          </svg>
+        </div>
+        <div>
+          <div class="s-name">磐石重击</div>
+          <div class="s-key">技能 1</div>
+        </div>
+      </div>
+      <div class="s-type">范围伤害 · 减速</div>
+      <div class="s-note">岩块剪影：暗面 + 高光棱面（体积），底部三根裂缝。</div>
+      <div class="s-forms">
+        <div class="icon-big">
+          <svg viewBox="0 0 48 48">
+            <polygon points="24,7 37,19 24,32 11,19" fill="#60a060"/>
+            <polygon points="24,7 37,19 24,32 24,19" fill="#3f7a3f"/>
+            <polygon points="20,13 26,13 23,17" fill="#b0d8b0"/>
+            <line x1="24" y1="32" x2="24" y2="39" stroke="#3f7a3f" stroke-width="2.5"/>
+            <line x1="16" y1="34" x2="11" y2="40" stroke="#3f7a3f" stroke-width="2.5"/>
+            <line x1="32" y1="34" x2="37" y2="40" stroke="#3f7a3f" stroke-width="2.5"/>
+          </svg>
+        </div>
+        <div class="forms-label">左:对局按钮<br/>右:选人卡片</div>
+      </div>
+    </div>
+
+    <!-- 2 坚韧护盾: 盾牌 -->
+    <div class="skill-card" style="border-top:0">
+      <div class="s-top">
+        <div class="hud-btn">
+          <svg viewBox="0 0 48 48">
+            <polygon points="24,5 38,11 38,25 24,43 10,25 10,11" fill="#60a060"/>
+            <polygon points="24,5 38,11 38,25 24,43 24,11" fill="#3f7a3f"/>
+            <polygon points="24,13 33,17 33,25 24,35" fill="#4a8f4a"/>
+            <polygon points="21,26 28,21 26,24 31,24 24,31 27,26" fill="#b0d8b0"/>
+          </svg>
+        </div>
+        <div>
+          <div class="s-name">坚韧护盾</div>
+          <div class="s-key">技能 2</div>
+        </div>
+      </div>
+      <div class="s-type">护盾 · 加速 · 抗大招</div>
+      <div class="s-note">盾牌剪影：明暗双面 + 内层盾面 + 高光加速箭头。</div>
+      <div class="s-forms">
+        <div class="icon-big">
+          <svg viewBox="0 0 48 48">
+            <polygon points="24,5 38,11 38,25 24,43 10,25 10,11" fill="#60a060"/>
+            <polygon points="24,5 38,11 38,25 24,43 24,11" fill="#3f7a3f"/>
+            <polygon points="24,13 33,17 33,25 24,35" fill="#4a8f4a"/>
+            <polygon points="21,26 28,21 26,24 31,24 24,31 27,26" fill="#b0d8b0"/>
+          </svg>
+        </div>
+        <div class="forms-label">左:对局按钮<br/>右:选人卡片</div>
+      </div>
+    </div>
+
+    <!-- 3 大地回春: 大招 生命之花 + 八角金框 -->
+    <div class="skill-card ult" style="border-top:0">
+      <div class="s-top">
+        <div class="hud-btn ult">
+          <svg viewBox="0 0 48 48">
+            <polygon points="24,4 33,9 41,16 44,26 40,36 32,42 24,44 16,42 8,36 4,26 7,16 15,9" fill="none" stroke="#fbbf24" stroke-width="1.5"/>
+            <rect x="22" y="14" width="4" height="20" fill="#60a060"/>
+            <rect x="14" y="22" width="20" height="4" fill="#60a060"/>
+            <polygon points="32,8 35,12 32,16 29,12" fill="#4a8f4a"/>
+            <polygon points="16,32 19,36 16,40 13,36" fill="#4a8f4a"/>
+            <polygon points="16,8 19,12 16,16 13,12" fill="#4a8f4a"/>
+            <polygon points="32,32 35,36 32,40 29,36" fill="#4a8f4a"/>
+          </svg>
+        </div>
+        <div>
+          <div class="s-name">大地回春</div>
+          <div class="s-key">大招</div>
+        </div>
+      </div>
+      <div class="s-type">持续治疗</div>
+      <div class="s-note">八角金框 + 加粗生命十字 + 四向叶片 = 向四方回春。</div>
+      <div class="s-forms">
+        <div class="icon-big">
+          <svg viewBox="0 0 48 48">
+            <polygon points="24,4 33,9 41,16 44,26 40,36 32,42 24,44 16,42 8,36 4,26 7,16 15,9" fill="none" stroke="#fbbf24" stroke-width="1.5"/>
+            <rect x="22" y="14" width="4" height="20" fill="#60a060"/>
+            <rect x="14" y="22" width="20" height="4" fill="#60a060"/>
+            <polygon points="32,8 35,12 32,16 29,12" fill="#4a8f4a"/>
+            <polygon points="16,32 19,36 16,40 13,36" fill="#4a8f4a"/>
+            <polygon points="16,8 19,12 16,16 13,12" fill="#4a8f4a"/>
+            <polygon points="32,32 35,36 32,40 29,36" fill="#4a8f4a"/>
+          </svg>
+        </div>
+        <div class="forms-label">左:对局按钮<br/>右:选人卡片</div>
+      </div>
+    </div>
+
+    <!-- 4 不屈: 被动徽章 -->
+    <div class="skill-card" style="border-top:0">
+      <div class="s-top">
+        <div class="hud-btn">
+          <svg viewBox="0 0 48 48">
+            <polygon points="24,9 35,14 35,24 24,37 13,24 13,14" fill="none" stroke="#60a060" stroke-width="3"/>
+            <path d="M 35 22 A 9 9 0 1 1 25 31" stroke="#60a060" stroke-width="3" fill="none"/>
+            <polygon points="29,34 37,32 33,37" fill="#3f7a3f"/>
+          </svg>
+        </div>
+        <div>
+          <div class="s-name">不屈</div>
+          <div class="s-key">被动</div>
+        </div>
+      </div>
+      <div class="s-type">被动 · 受击减少技能冷却</div>
+      <div class="s-note">静态徽章：盾形线 + 循环回环 = 挨打转更快。</div>
+      <div class="s-forms">
+        <div class="icon-big">
+          <svg viewBox="0 0 48 48">
+            <polygon points="24,9 35,14 35,24 24,37 13,24 13,14" fill="none" stroke="#60a060" stroke-width="3"/>
+            <path d="M 35 22 A 9 9 0 1 1 25 31" stroke="#60a060" stroke-width="3" fill="none"/>
+            <polygon points="29,34 37,32 33,37" fill="#3f7a3f"/>
+          </svg>
+        </div>
+        <div class="forms-label">左:对局按钮<br/>右:选人卡片</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ==================== 胡宇帆 · 猎手 #ffc84a ==================== -->
+<div class="hero-sec">
+  <div class="hero-head">
+    <div class="h-tag" style="background:#ffc84a;color:#0f172a">胡宇帆</div>
+    <div class="h-name">追猎之瞳 · 射手型</div>
+    <div class="h-desc">远程意象 · 攻击属性金</div>
+  </div>
+  <div class="skill-row">
+
+    <!-- 1 击退弹: 弹头 -->
+    <div class="skill-card" style="border-top:0">
+      <div class="s-top">
+        <div class="hud-btn">
+          <svg viewBox="0 0 48 48">
+            <polygon points="10,24 22,14 22,34" fill="#ffc84a"/>
+            <polygon points="10,24 22,34 22,29 14,24" fill="#c78a1a"/>
+            <line x1="24" y1="16" x2="36" y2="11" stroke="#ffc84a" stroke-width="2.5"/>
+            <line x1="24" y1="24" x2="38" y2="24" stroke="#ffc84a" stroke-width="2.5"/>
+            <line x1="24" y1="32" x2="36" y2="37" stroke="#ffc84a" stroke-width="2.5"/>
+          </svg>
+        </div>
+        <div>
+          <div class="s-name">击退弹</div>
+          <div class="s-key">技能 1</div>
+        </div>
+      </div>
+      <div class="s-type">伤害 · 击退打断</div>
+      <div class="s-note">梭形弹头剪影（暗面体积）+ 右向三线冲击 = 一枪轰开。</div>
+      <div class="s-forms">
+        <div class="icon-big">
+          <svg viewBox="0 0 48 48">
+            <polygon points="10,24 22,14 22,34" fill="#ffc84a"/>
+            <polygon points="10,24 22,34 22,29 14,24" fill="#c78a1a"/>
+            <line x1="24" y1="16" x2="36" y2="11" stroke="#ffc84a" stroke-width="2.5"/>
+            <line x1="24" y1="24" x2="38" y2="24" stroke="#ffc84a" stroke-width="2.5"/>
+            <line x1="24" y1="32" x2="36" y2="37" stroke="#ffc84a" stroke-width="2.5"/>
+          </svg>
+        </div>
+        <div class="forms-label">左:对局按钮<br/>右:选人卡片</div>
+      </div>
+    </div>
+
+    <!-- 2 疾风骤雨: 三支箭 -->
+    <div class="skill-card" style="border-top:0">
+      <div class="s-top">
+        <div class="hud-btn">
+          <svg viewBox="0 0 48 48">
+            <line x1="9" y1="16" x2="34" y2="28" stroke="#ffc84a" stroke-width="2.5"/>
+            <polygon points="36,25 42,32 34,31" fill="#ffc84a"/>
+            <line x1="13" y1="20" x2="38" y2="32" stroke="#c78a1a" stroke-width="2.5"/>
+            <polygon points="40,29 46,36 38,35" fill="#c78a1a"/>
+            <line x1="17" y1="24" x2="40" y2="35" stroke="#ffd166" stroke-width="2.5"/>
+            <polygon points="42,32 47,39 40,38" fill="#ffd166"/>
+          </svg>
+        </div>
+        <div>
+          <div class="s-name">疾风骤雨</div>
+          <div class="s-key">技能 2</div>
+        </div>
+      </div>
+      <div class="s-type">攻速 · 移速爆发</div>
+      <div class="s-note">三支飞箭（深/中/浅三色纵深）= 箭雨压射。</div>
+      <div class="s-forms">
+        <div class="icon-big">
+          <svg viewBox="0 0 48 48">
+            <line x1="9" y1="16" x2="34" y2="28" stroke="#ffc84a" stroke-width="2.5"/>
+            <polygon points="36,25 42,32 34,31" fill="#ffc84a"/>
+            <line x1="13" y1="20" x2="38" y2="32" stroke="#c78a1a" stroke-width="2.5"/>
+            <polygon points="40,29 46,36 38,35" fill="#c78a1a"/>
+            <line x1="17" y1="24" x2="40" y2="35" stroke="#ffd166" stroke-width="2.5"/>
+            <polygon points="42,32 47,39 40,38" fill="#ffd166"/>
+          </svg>
+        </div>
+        <div class="forms-label">左:对局按钮<br/>右:选人卡片</div>
+      </div>
+    </div>
+
+    <!-- 3 致命狙击: 大招 狙击镜 + 八角金框 -->
+    <div class="skill-card ult" style="border-top:0">
+      <div class="s-top">
+        <div class="hud-btn ult">
+          <svg viewBox="0 0 48 48">
+            <polygon points="24,4 33,9 41,16 44,26 40,36 32,42 24,44 16,42 8,36 4,26 7,16 15,9" fill="none" stroke="#fbbf24" stroke-width="1.5"/>
+            <circle cx="22" cy="22" r="9" fill="#c78a1a"/>
+            <circle cx="22" cy="22" r="7" fill="#ffc84a"/>
+            <line x1="13" y1="22" x2="17" y2="22" stroke="#c78a1a" stroke-width="2"/>
+            <line x1="27" y1="22" x2="31" y2="22" stroke="#c78a1a" stroke-width="2"/>
+            <line x1="22" y1="13" x2="22" y2="17" stroke="#c78a1a" stroke-width="2"/>
+            <line x1="22" y1="27" x2="22" y2="31" stroke="#c78a1a" stroke-width="2"/>
+            <circle cx="22" cy="22" r="2.2" fill="#c78a1a"/>
+            <line x1="33" y1="36" x2="40" y2="42" stroke="#ffc84a" stroke-width="2.5"/>
+            <polygon points="38,37 43,44 36,43" fill="#ffc84a"/>
+          </svg>
+        </div>
+        <div>
+          <div class="s-name">致命狙击</div>
+          <div class="s-key">大招</div>
+        </div>
+      </div>
+      <div class="s-type">高额伤害 · 减速</div>
+      <div class="s-note">八角金框 + 狙击镜实物（暗面 + 亮面 + 刻度）+ 弹道。</div>
+      <div class="s-forms">
+        <div class="icon-big">
+          <svg viewBox="0 0 48 48">
+            <polygon points="24,4 33,9 41,16 44,26 40,36 32,42 24,44 16,42 8,36 4,26 7,16 15,9" fill="none" stroke="#fbbf24" stroke-width="1.5"/>
+            <circle cx="22" cy="22" r="9" fill="#c78a1a"/>
+            <circle cx="22" cy="22" r="7" fill="#ffc84a"/>
+            <line x1="13" y1="22" x2="17" y2="22" stroke="#c78a1a" stroke-width="2"/>
+            <line x1="27" y1="22" x2="31" y2="22" stroke="#c78a1a" stroke-width="2"/>
+            <line x1="22" y1="13" x2="22" y2="17" stroke="#c78a1a" stroke-width="2"/>
+            <line x1="22" y1="27" x2="22" y2="31" stroke="#c78a1a" stroke-width="2"/>
+            <circle cx="22" cy="22" r="2.2" fill="#c78a1a"/>
+            <line x1="33" y1="36" x2="40" y2="42" stroke="#ffc84a" stroke-width="2.5"/>
+            <polygon points="38,37 43,44 36,43" fill="#ffc84a"/>
+          </svg>
+        </div>
+        <div class="forms-label">左:对局按钮<br/>右:选人卡片</div>
+      </div>
+    </div>
+
+    <!-- 4 猎手本能: 被动徽章 -->
+    <div class="skill-card" style="border-top:0">
+      <div class="s-top">
+        <div class="hud-btn">
+          <svg viewBox="0 0 48 48">
+            <polygon points="24,6 39,24 24,42 9,24" fill="#c78a1a"/>
+            <polygon points="24,6 39,24 24,42 24,24" fill="#ffc84a"/>
+            <circle cx="24" cy="24" r="5" fill="#0f172a"/>
+            <circle cx="24" cy="24" r="2.5" fill="#ffc84a"/>
+          </svg>
+        </div>
+        <div>
+          <div class="s-name">猎手本能</div>
+          <div class="s-key">被动</div>
+        </div>
+      </div>
+      <div class="s-type">被动 · 命中后移速提升</div>
+      <div class="s-note">静态徽章：菱形之眼（明暗双面 + 瞳孔）= 猎手洞察。</div>
+      <div class="s-forms">
+        <div class="icon-big">
+          <svg viewBox="0 0 48 48">
+            <polygon points="24,6 39,24 24,42 9,24" fill="#c78a1a"/>
+            <polygon points="24,6 39,24 24,42 24,24" fill="#ffc84a"/>
+            <circle cx="24" cy="24" r="5" fill="#0f172a"/>
+            <circle cx="24" cy="24" r="2.5" fill="#ffc84a"/>
+          </svg>
+        </div>
+        <div class="forms-label">左:对局按钮<br/>右:选人卡片</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div class="foot">
+  <b>设计说明（参考王者荣耀技能 UI 特征）</b>：每个技能用写实"物件"剪影（火/岩/盾/箭/镜），一眼认出（王者意象法）；主色 + 暗部面 + 高光点构成双色体积，纯色硬边无渐变（守项目红线）；攻击属性橙、防御属性绿、治疗十字、大招金色强化框 + 被动静态徽章（王者 1+3+1 布局）。
+  <br/>参考来源：
+  <a href="https://www.oryoy.com/news/jie-mi-wang-zhe-rong-yao-ji-neng-ui-she-ji-tu-bei-hou-de-ao-mi-yu-chuang-yi-jie-xi.html">揭秘《王者荣耀》：技能 UI 设计图背后的奥秘与创意解析</a> ·
+  <a href="https://wenku.csdn.net/doc/7z24wxfusx">仿《英雄联盟》与《王者荣耀》风格的英雄技能 UI 设计资源包（属性映射/徽章/冷却规范）</a> ·
+  <a href="https://www.yangquanzs.com/article/7254.html">王者荣耀技能图标大小解析与实用技巧（64×64 统一规范）</a>
+  <br/>本页为设计副本，不参与游戏构建；确认后再集成到 HudButtons / 选人界面。
+</div>
+
+</body>
+</html>

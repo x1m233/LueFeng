@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <!-- app_name 由 build.gradle resValue 动态生成 (掠锋 / 掠锋 A/B/C) -->
+    <string name="title_activity_main">掠锋</string>
+    <string name="package_name">com.junhaopk.game</string>
+    <string name="custom_url_scheme">com.junhaopk.game</string>
+</resources>

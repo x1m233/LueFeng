@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <!-- Clean dark background gradient (no glow) -->
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#161a24"/>
+      <stop offset="45%" stop-color="#0d1017"/>
+      <stop offset="100%" stop-color="#090b10"/>
+    </linearGradient>
+
+    <!-- Panel accent gradients (solid, no glow) -->
+    <linearGradient id="bluePanel" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#3b82f6"/>
+      <stop offset="100%" stop-color="#2563a8"/>
+    </linearGradient>
+    <linearGradient id="redPanel" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ef4444"/>
+      <stop offset="100%" stop-color="#a83046"/>
+    </linearGradient>
+
+    <!-- Studio logo brand gradients (kept as-is from studio asset, no glow filters) -->
+    <linearGradient id="brandGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00f0ff"/>
+      <stop offset="55%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#ff2a8a"/>
+    </linearGradient>
+    <linearGradient id="cyanGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#00f0ff" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#00f0ff" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#00f0ff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="magentaGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ff2a8a" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#ff2a8a" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#ff2a8a" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Panel cut corners (upper-right 28px bevel) -->
+    <clipPath id="clipL">
+      <path d="M 60 300 L 424 300 L 452 328 L 452 880 L 60 880 Z"/>
+    </clipPath>
+    <clipPath id="clipR">
+      <path d="M 572 300 L 936 300 L 964 328 L 964 880 L 572 880 Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1024" height="1024" fill="url(#bgGrad)"/>
+
+  <!-- Thin top edge line -->
+  <line x1="0" y1="34" x2="1024" y2="34" stroke="#262c3a" stroke-width="2"/>
+
+  <!-- Main title 一决钧浩 -->
+  <g transform="translate(512, 134) skewX(-4)">
+    <text x="0" y="0" text-anchor="middle" dominant-baseline="middle"
+          font-family="'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif"
+          font-size="118" font-weight="900" letter-spacing="10"
+          fill="#f2f4f8">一决钧浩</text>
+  </g>
+
+  <!-- Sub line -->
+  <text x="512" y="212" text-anchor="middle"
+        font-family="'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif"
+        font-size="16" font-weight="600" letter-spacing="10"
+        fill="#8b93a3">YI JUE JUN HAO · 1V1</text>
+
+  <!-- Left panel base (武小钧) -->
+  <path d="M 60 300 L 424 300 L 452 328 L 452 880 L 60 880 Z" fill="url(#bluePanel)"/>
+  <path d="M 60 300 L 424 300 L 452 328 L 452 334 L 424 306 L 60 306 Z" fill="#ffffff" opacity="0.18"/>
+  <path d="M 60 872 L 452 872 L 452 880 L 60 880 Z" fill="#0d1017" opacity="0.35"/>
+
+  <!-- Right panel base (张轩浩) -->
+  <path d="M 572 300 L 936 300 L 964 328 L 964 880 L 572 880 Z" fill="url(#redPanel)"/>
+  <path d="M 572 300 L 936 300 L 964 328 L 964 334 L 936 306 L 572 306 Z" fill="#ffffff" opacity="0.18"/>
+  <path d="M 572 872 L 964 872 L 964 880 L 572 880 Z" fill="#0d1017" opacity="0.35"/>
+
+  <!-- Hero silhouettes (black, no glow) -->
+  <image href="assets/wuxiaojun-intro.png" x="60" y="300" width="392" height="580" preserveAspectRatio="xMidYMin slice" clip-path="url(#clipL)"/>
+  <image href="assets/zhangxuanhao-intro.png" x="572" y="300" width="392" height="580" preserveAspectRatio="xMidYMin slice" clip-path="url(#clipR)"/>
+
+  <!-- VS badge -->
+  <circle cx="512" cy="590" r="46" fill="#0d1017" stroke="#f2f4f8" stroke-width="2.5"/>
+  <text x="512" y="590" text-anchor="middle" dominant-baseline="middle"
+        font-family="'Noto Sans SC', 'Arial Black', sans-serif"
+        font-size="38" font-weight="900" letter-spacing="2"
+        fill="#f2f4f8">VS</text>
+
+  <!-- Bottom center divider -->
+  <line x1="352" y1="932" x2="672" y2="932" stroke="#2a3140" stroke-width="2"/>
+
+  <!-- Studio logo (bottom-right corner) -->
+  <g transform="translate(948, 944) scale(0.16)">
+    <!-- Outer hexagon frame -->
+    <g>
+      <path d="M 0 -360 L 312 -180 L 312 180 L 0 360 L -312 180 L -312 -180 Z" fill="none" stroke="#2a2e42" stroke-width="2" opacity="0.6"/>
+      <path d="M 0 -320 L 277 -160 L 277 160 L 0 320 L -277 160 L -277 -160 Z" fill="none" stroke="#00f0ff" stroke-width="2" opacity="0.35"/>
+    </g>
+
+    <!-- Angled bracket frame -->
+    <g stroke="url(#brandGrad)" stroke-width="5" fill="none" stroke-linecap="round">
+      <path d="M 180 320 L 300 500 L 180 680"/>
+      <path d="M 820 320 L 700 500 L 820 680"/>
+    </g>
+
+    <!-- Top and bottom light bars -->
+    <g>
+      <rect x="270" y="230" width="460" height="2" fill="url(#cyanGrad)" opacity="0.9"/>
+      <rect x="270" y="768" width="460" height="2" fill="url(#magentaGrad)" opacity="0.9"/>
+    </g>
+
+    <!-- Main logo text X1m -->
+    <g transform="translate(500, 480)">
+      <text x="0" y="0" text-anchor="middle" dominant-baseline="middle"
+            font-family="Impact, 'Arial Black', 'Noto Sans SC', sans-serif"
+            font-size="180" font-weight="900" letter-spacing="12"
+            fill="url(#brandGrad)"
+            style="font-style: italic;">X1m</text>
+      <text x="0" y="0" text-anchor="middle" dominant-baseline="middle"
+            font-family="Impact, 'Arial Black', 'Noto Sans SC', sans-serif"
+            font-size="180" font-weight="900" letter-spacing="12"
+            fill="url(#brandGrad)" stroke="#ffffff" stroke-width="1.5" stroke-opacity="0.4"
+            style="font-style: italic;">X1m</text>
+    </g>
+
+    <!-- Chinese subtitle -->
+    <text x="500" y="620" text-anchor="middle"
+          font-family="'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif"
+          font-size="50" font-weight="800" letter-spacing="18"
+          fill="#f0f0f5">游戏工作室</text>
+
+    <!-- Decorative separator line -->
+    <g transform="translate(500, 680)">
+      <line x1="-160" y1="0" x2="160" y2="0" stroke="url(#brandGrad)" stroke-width="2.5" opacity="0.8"/>
+      <circle cx="-160" cy="0" r="5" fill="#00f0ff"/>
+      <circle cx="160" cy="0" r="5" fill="#ff2a8a"/>
+    </g>
+  </g>
+</svg>

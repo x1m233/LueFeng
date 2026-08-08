@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <link rel="icon" href="data:," />
+  <title>片头动画副本 · 一决钧浩</title>
+  <!--
+    ============================================================
+    片头动画独立副本（v4.1 · 电影感黑场 · 无音效）
+    ------------------------------------------------------------
+    来源: 正式版 src/main.ts playIntro() + index.html #intro
+    此文件是自包含副本，正式版代码未被改动。
+    在此文件上自由修改，完成后交回，再合入正式版。
+
+    旧版备份: backup/index-v1-双英雄对峙-暗黑剪影.html
+              backup/index-v3.4-纯黑极简-红蓝眼立绘.html
+
+    —— 合回正式版时的 3 个注意事项 ——
+    1. 图片路径: 本副本用 "assets/…"（即 intro-copy/assets/ 目录, 黑脸立绘放这里）。
+       合回正式版时把 intro-copy/assets/ 下两张图复制到正式版 assets/（建议 assets/intro/）
+       并同步改 <img> 的 src 指向。
+    2. 点击接管: 副本内点击只做"退场动画 + 启动音 + 延迟隐藏"。
+       正式版 main.ts playIntro() 已另挂 click 处理（全屏+音频+进大厅），
+       两处监听并存互不冲突（正式版先隐藏，副本防重复检查会跳过）。
+       若不想保留副本的点击逻辑，删除 <script> 中 "intro.addEventListener('click', …)" 段即可。
+    3. 音效: 本副本**无音效**（已删除 WebAudio 合成模块）。
+       合回正式版后由 main.ts 的 sound.init() 正常接管，无冲突。
+
+    与正式版对应关系:
+      - <div id="intro"> 结构/样式 = 正式版 index.html #intro（本次整体升级）
+      - <script> 内的片头逻辑 = src/main.ts 的 playIntro() 触发阶段
+      注意: 正式版点击后还会 全屏 + 初始化音频 + 进入大厅，副本中已省略。
+    ============================================================
+  -->
+  <style>
+    /* 主题变量回退默认值 (Palette A) — 与正式版 index.html :root 一致 */
+    /* 副本修正: 正式版 --hp-bg 原为循环引用, 此处给固定值以便独立预览 */
+    :root {
+      --ally: #3b82f6; --ally-rgb: 59, 130, 246;
+      --enemy: #ef4444; --enemy-rgb: 239, 68, 68;
+      --score: #fbbf24; --score-rgb: 251, 191, 36;
+      --danger: #ef4444; --danger-rgb: 239, 68, 68;
+      --success: #22c55e; --success-rgb: 34, 197, 94;
+      --hp-high: #22c55e; --hp-high-rgb: 34, 197, 94;
+      --hp-mid: #facc15; --hp-mid-rgb: 250, 204, 21;
+      --hp-low: #ef4444; --hp-low-rgb: 239, 68, 68;
+      --hp-bg: #0a0f14; --hp-bg-rgb: 10, 15, 20;
+      --bg-base: #0f172a; --bg-base-rgb: 15, 23, 42;
+      --bg-surface: #1e293b; --bg-surface-rgb: 30, 41, 59;
+      --bg-elevated: #273449; --bg-elevated-rgb: 39, 52, 73;
+      --text-primary: #f1f5f9; --text-primary-rgb: 241, 245, 249;
+      --text-secondary: #94a3b8; --text-secondary-rgb: 148, 163, 184;
+      --text-muted: #64748b; --text-muted-rgb: 100, 116, 139;
+      --border: #334155; --border-rgb: 51, 65, 85;
+      --border-hi: #475569; --border-hi-rgb: 71, 85, 105;
+      --neutral: #334155; --neutral-rgb: 51, 65, 85;
+      --neutral-hi: #475569; --neutral-hi-rgb: 71, 85, 105;
+      --primary: #3b82f6; --primary-rgb: 59, 130, 246;
+      --ally-tint: #1e3a5a; --ally-tint-rgb: 30, 58, 90;
+      --enemy-tint: #4a1818; --enemy-tint-rgb: 74, 24, 24;
+      /* 片头风: 纯黑底 + 白色元素, 无彩色 */
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #000; overscroll-behavior: none; }
+
+    /* ============================================================
+       片头动画 v4 — 电影感黑场亮相（慢节奏）
+       节奏: 纯黑场(3s) → 黑暗中红/蓝眼微光先亮 → 双英雄缓缓浮现
+             → 名字逐字浮现 → LOGO 压轴 → 点击开始
+       ============================================================ */
+    #intro {
+      position: fixed; inset: 0; z-index: 300;
+      overflow: hidden; cursor: pointer;
+      background: #000;
+      color: var(--text-primary); font-family: system-ui, sans-serif;
+    }
+    #intro.hidden { display: none; }
+
+    /* 片头动画主体: 全屏按钮点击缓冲后才显示(显示时 CSS 动画从头开始) */
+    #intro-content {
+      position: absolute; inset: 0;
+      display: none;
+    }
+
+    /* ---------- 全屏入口层: 打开先显示, 点击按钮 → 全屏横屏 → 缓冲2s → 播片头 ---------- */
+    #intro-entry {
+      position: absolute; inset: 0; z-index: 80;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background:
+        radial-gradient(100% 80% at 50% 30%, #0a0f1e 0%, #04060c 55%, #000 100%);
+      text-align: center; padding: 0 24px;
+      transition: opacity .7s ease;
+    }
+    /* 加载完成: 入口层(小圆圈/LOGO/按钮)整体渐出, 露出下方黑幕 → 缓冲黑屏 */
+    #intro-entry.leaving { opacity: 0; pointer-events: none; }
+    .entry-logo {
+      font-size: clamp(2rem, 8vw, 4rem); font-weight: 900; letter-spacing: 10px;
+      color: #fff;
+      filter: drop-shadow(0 0 18px rgba(255,255,255,.4)) drop-shadow(0 6px 22px rgba(0,0,0,.8));
+    }
+    .entry-sub {
+      margin-top: 12px; font-size: clamp(.75rem, 1.7vw, .9rem);
+      letter-spacing: 4px; color: var(--text-muted);
+    }
+    .entry-btn {
+      margin-top: clamp(28px, 5vh, 44px);
+      padding: 15px clamp(48px, 9vw, 84px);
+      border: 1px solid rgba(255,255,255,.7);
+      background: rgba(255,255,255,.04);
+      color: #fff; font-size: clamp(1.05rem, 2.4vw, 1.3rem); font-weight: 800;
+      letter-spacing: 6px; cursor: pointer;
+      box-shadow: 0 0 26px rgba(255,255,255,.2), inset 0 0 18px rgba(255,255,255,.06);
+      transition: box-shadow .25s ease, background .25s ease, transform .15s ease;
+    }
+    .entry-btn:hover {
+      box-shadow: 0 0 44px rgba(255,255,255,.4), inset 0 0 24px rgba(255,255,255,.12);
+      background: rgba(255,255,255,.1);
+    }
+    .entry-btn:active { transform: scale(.97); }
+    /* 缓冲 2 秒: 按钮变 loading + 下方转圈 */
+    #intro-entry.buffering .entry-btn { opacity: .85; cursor: default; }
+    .entry-spinner {
+      display: none; margin-top: 18px; width: 26px; height: 26px;
+      border: 3px solid rgba(255,255,255,.2); border-top-color: #fff;
+      border-radius: 50%; animation: spin 1s linear infinite;
+    }
+    #intro-entry.buffering .entry-spinner { display: block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ---------- 背景层 ---------- */
+    #intro-bg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; }
+
+    /* 极淡的中心微光（几乎不可见, 只给画面一点深度） */
+    .bg-vignette {
+      position: absolute; inset: 0; z-index: 1; pointer-events: none;
+      background: radial-gradient(80% 60% at 50% 42%, rgba(255,255,255,.045) 0%, transparent 70%);
+      opacity: 0; animation: vignette-in 4s ease 2.5s forwards;
+    }
+    @keyframes vignette-in { to { opacity: 1; } }
+
+    /* ---------- 双英雄: 黑暗中浮现 ---------- */
+    .hero {
+      position: absolute; bottom: 0; z-index: 3;
+      width: 46%; height: 100%;
+      display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+      pointer-events: none;
+      /* 初始仅微光可见(发光眼先露), 之后缓慢浮现到全亮 */
+      opacity: .07;
+    }
+    .hero-ally  { left: 0;  animation: hero-reveal 3.6s cubic-bezier(.3,.05,.2,1) 3.0s forwards; }
+    .hero-enemy { right: 0; animation: hero-reveal 3.6s cubic-bezier(.3,.05,.2,1) 3.6s forwards; }
+    @keyframes hero-reveal {
+      0%   { opacity: .07; transform: translateY(14px); }
+      100% { opacity: 1;   transform: translateY(0); }
+    }
+
+    .hero-img {
+      display: block; width: 100%; height: min(74vh, 560px);
+      object-fit: contain; object-position: bottom center;
+      /* 下半部渐变消失遮罩: 脚部渐隐融入背景, 上半部分(人脸)保持清晰 */
+      -webkit-mask-image: linear-gradient(to top, transparent 0%, #000 45%);
+              mask-image: linear-gradient(to top, transparent 0%, #000 45%);
+    }
+    .hero.mirror .hero-img { transform: scaleX(-1); }
+
+    /* 立绘未就位时的剪影占位（图放入 assets/ 后自动消失） */
+    .hero-img.missing { visibility: hidden; }
+    .hero.img-missing::after {
+      content: '黑脸立绘待放入\nassets/…'; position: absolute; bottom: 0; left: 50%;
+      transform: translateX(-50%); width: 60%; height: min(60vh, 470px);
+      background: linear-gradient(180deg, rgba(30,30,32,.9) 0%, rgba(12,12,14,.9) 62%, rgba(4,4,5,.9) 100%);
+      border-radius: 50% 50% 0 0 / 42% 42% 0 0;
+      display: flex; align-items: flex-end; justify-content: center; padding-bottom: 14%;
+      color: rgba(148,163,184,.85); font-size: .68rem; letter-spacing: 2px;
+      text-align: center; white-space: pre-line; line-height: 1.7;
+      border: 1px dashed rgba(255,255,255,.3); box-shadow: inset 0 0 46px rgba(0,0,0,.7);
+    }
+    .hero-ally.img-missing::after { content: '黑脸立绘待放入\nassets/wuxiaojun-intro.png'; }
+    .hero-enemy.img-missing::after { content: '黑脸立绘待放入\nassets/zhangxuanhao-intro.png'; }
+    .hero.img-missing .hero-name, .hero.img-missing .hero-title { display: none; }
+
+    /* 英雄名牌: 名字 + 称号, 逐字浮现(JS 拆字, delay 在脚本里设置) */
+    .hero-name, .hero-title {
+      position: relative; z-index: 4; text-align: center;
+      font-weight: 800; text-shadow: 0 2px 16px rgba(0,0,0,.9);
+    }
+    .hero-name { font-size: clamp(1.05rem, 2.6vw, 1.6rem); letter-spacing: 6px; }
+    .hero-title {
+      margin: 6px 0 26px; font-size: clamp(.66rem, 1.5vw, .88rem);
+      letter-spacing: 5px; color: var(--text-secondary);
+      padding: 3px 14px; background: rgba(8,8,10,.5);
+      border-left: 1px solid rgba(255,255,255,.35);
+      border-right: 1px solid rgba(255,255,255,.35);
+    }
+    .char { display: inline-block; opacity: 0; animation: char-in .6s ease forwards; }
+    @keyframes char-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+    /* ---------- 中心: LOGO + 开始 ---------- */
+    .center {
+      position: absolute; left: 0; right: 0; top: 0; bottom: 0; z-index: 6;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; pointer-events: none;
+    }
+
+    .intro-title {
+      font-size: clamp(2.4rem, 9vw, 5.2rem); font-weight: 900;
+      letter-spacing: clamp(8px, 2.2vw, 20px); line-height: 1.15;
+      color: #ffffff;
+      filter: drop-shadow(0 0 18px rgba(255,255,255,.45)) drop-shadow(0 6px 24px rgba(0,0,0,.8));
+      opacity: 0;
+      animation: title-reveal 2.8s cubic-bezier(.2,.7,.25,1) 9.2s forwards;
+    }
+    /* 电影感: 从虚影中缓缓聚焦 */
+    @keyframes title-reveal {
+      0%   { opacity: 0; letter-spacing: clamp(14px, 4vw, 36px); filter: blur(10px) drop-shadow(0 0 18px rgba(255,255,255,.45)); }
+      60%  { opacity: 1; filter: blur(0) drop-shadow(0 0 30px rgba(255,255,255,.65)); }
+      100% { opacity: 1; letter-spacing: clamp(8px, 2.2vw, 20px); filter: blur(0) drop-shadow(0 0 18px rgba(255,255,255,.45)); }
+    }
+
+    .intro-start {
+      position: relative; margin-top: clamp(24px, 4.5vh, 42px);
+      padding: 13px clamp(46px, 8vw, 78px);
+      border: 1px solid rgba(255,255,255,.6);
+      background: rgba(255,255,255,.03);
+      color: #fff; font-size: clamp(1rem, 2.2vw, 1.2rem); font-weight: 700;
+      letter-spacing: 8px; text-indent: 8px; cursor: pointer;
+      box-shadow: 0 0 24px rgba(255,255,255,.15), inset 0 0 16px rgba(255,255,255,.05);
+      opacity: 0; transform: translateY(12px);
+      animation: start-in 1.2s ease 11.8s forwards;
+      transition: box-shadow .25s ease, background .25s ease;
+      pointer-events: auto;
+    }
+    .intro-start:hover {
+      box-shadow: 0 0 40px rgba(255,255,255,.35), inset 0 0 22px rgba(255,255,255,.1);
+      background: rgba(255,255,255,.08);
+    }
+    .intro-start:active { transform: translateY(1px) scale(.98); }
+    @keyframes start-in { to { opacity: 1; transform: translateY(0); } }
+
+    .intro-sub {
+      margin-top: 14px; font-size: clamp(.72rem, 1.6vw, .88rem);
+      letter-spacing: 4px; color: var(--text-muted);
+      opacity: 0; animation: sub-in .9s ease 12.4s forwards;
+    }
+    @keyframes sub-in { to { opacity: 1; } }
+
+    /* ---------- 开场黑幕（纯黑缓冲屏） ----------
+       delay 3s = 全黑缓冲时长; duration 2.5s = 渐隐时长
+       opacity 默认 0 (安全网): 动画若未启动则遮罩透明而非死黑;
+       animation-fill-mode: both 确保 delay 期间显示 0% 关键帧(opacity:1=黑) */
+    .fade-in {
+      position: absolute; inset: 0; z-index: 60;
+      background: #000; pointer-events: none;
+      opacity: 0;
+      animation: fade-in 2.5s ease 3s both;
+    }
+    @keyframes fade-in { 0% { opacity: 1; } 100% { opacity: 0; } }
+
+    /* 点击退场: 直接隐藏（无炫光）
+       正式版合回时由 main.ts playIntro() 接管 隐藏/全屏/进大厅 */
+
+    /* ---------- 移动端竖屏适配（片头主要在竖屏展示, 点击后才全屏横屏） ---------- */
+    @media (max-width: 700px) and (orientation: portrait) {
+      /* 立绘: 完整显示, 底部贴地 */
+      .hero { width: 46%; }
+      .hero-img { height: min(46vh, 430px); object-position: bottom center; }
+      .hero-title { margin-bottom: 14px; }
+      /* 中心内容整体上移, 让 LOGO/按钮 位于立绘上方, 互不遮挡 */
+      .center { justify-content: flex-start; padding-top: 10vh; }
+      .intro-title { font-size: clamp(2.1rem, 9.5vw, 3rem); letter-spacing: clamp(6px, 1.8vw, 12px); }
+      .intro-start { margin-top: clamp(30px, 6vh, 52px); }
+    }
+    /* 矮屏（横屏手机） */
+    @media (max-height: 480px) {
+      .hero-img { height: 64vh; }
+      .hero-title { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <!-- 片头动画 v4.4: 入口按钮 → 全屏横屏 → 缓冲2s → 电影感开场 -->
+  <div id="intro" class="hidden">
+    <!-- 全屏入口层（打开页面先显示） -->
+    <div id="intro-entry">
+      <div class="entry-logo">一决钧浩</div>
+      <div class="entry-sub">双人对决 · 先击杀 3 次获胜</div>
+      <button class="entry-btn" id="btn-fullscreen">点击全屏开始</button>
+      <div class="entry-spinner"></div>
+    </div>
+
+    <!-- 片头动画主体（点击全屏按钮, 缓冲 2 秒后显示, 动画从头开始） -->
+    <div id="intro-content">
+      <!-- 极淡白色微尘 + 中心微光 -->
+      <canvas id="intro-bg"></canvas>
+      <div class="bg-vignette"></div>
+
+      <!-- 左: 武小钧（蓝眼） -->
+      <div class="hero hero-ally">
+        <img class="hero-img" src="assets/wuxiaojun-intro.png" alt="武小钧" />
+        <div class="hero-name">武小钧</div>
+        <div class="hero-title">烈焰突袭</div>
+      </div>
+
+      <!-- 右: 张轩浩（红眼） -->
+      <div class="hero hero-enemy">
+        <img class="hero-img" src="assets/zhangxuanhao-intro.png" alt="张轩浩" />
+        <div class="hero-name">张轩浩</div>
+        <div class="hero-title">磐石之盾</div>
+      </div>
+
+      <!-- 中心: LOGO + 开始 -->
+      <div class="center">
+        <h1 class="intro-title">一决钧浩</h1>
+        <div class="intro-start">点击开始</div>
+        <div class="intro-sub">双人对决 · 先击杀 3 次获胜</div>
+      </div>
+
+      <!-- 纯黑开场遮罩（0.5s 全黑, 3s 内渐隐） -->
+      <div class="fade-in"></div>
+    </div>
+  </div>
+
+  <script>
+    'use strict';
+    /* ============================================================
+       副本片头脚本 v4.3（无音效 + 分段背景音乐 + 开场全屏）
+       组成: ① Canvas 极淡白尘  ② 名牌逐字浮现  ③ 背景音乐(分段流式)
+             ④ 开场全屏       ⑤ 点击处理
+       合回正式版时整体保留即可; ⑤ 与 main.ts playIntro() 的 click 并存。
+       ============================================================ */
+
+    /* ---------- ① Canvas 粒子: 极淡白色微尘（慢速飘动） ---------- */
+    (function particles() {
+      const canvas = document.getElementById('intro-bg');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      let W = 0, H = 0, DPR = 1;
+      const parts = [];
+      const WHITE = '255,255,255';
+
+      function resize() {
+        DPR = Math.min(2, window.devicePixelRatio || 1);
+        W = window.innerWidth; H = window.innerHeight;
+        canvas.width = W * DPR; canvas.height = H * DPR;
+        canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      }
+      window.addEventListener('resize', resize);
+      resize();
+
+      function spawnDust() {
+        parts.push({
+          x: Math.random() * W,
+          y: H + 10 + Math.random() * 40,
+          vx: (Math.random() - 0.5) * 0.12,
+          vy: -(0.1 + Math.random() * 0.3),      // 极慢上升
+          r: 0.5 + Math.random() * 1.4,
+          a: 0.05 + Math.random() * 0.12,         // 极淡
+          tw: Math.random() * Math.PI * 2,
+          tws: 0.01 + Math.random() * 0.03,
+          life: 1
+        });
+      }
+
+      const t0 = performance.now();
+      function frame(now) {
+        const t = (now - t0) / 1000;
+        ctx.clearRect(0, 0, W, H);
+        if (t > 2.5 && parts.length < 46 && Math.random() < 0.3) spawnDust();
+        for (let i = parts.length - 1; i >= 0; i--) {
+          const p = parts[i];
+          p.x += p.vx; p.y += p.vy; p.tw += p.tws; p.life -= 0.0015;
+          if (p.life <= 0 || p.y < -20) { parts.splice(i, 1); continue; }
+          const alpha = p.a * p.life * (0.6 + 0.4 * Math.sin(p.tw));
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(' + WHITE + ',' + alpha.toFixed(3) + ')';
+          ctx.fill();
+        }
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    })();
+
+    /* ---------- ② 名牌逐字浮现 ---------- */
+    document.addEventListener('DOMContentLoaded', () => {
+      // baseDelay 与 CSS 时间线对齐; gap 为每字间隔秒
+      const targets = [
+        { el: document.querySelector('.hero-ally .hero-name'),  base: 7.2, gap: 0.14 },
+        { el: document.querySelector('.hero-ally .hero-title'), base: 7.8, gap: 0.12 },
+        { el: document.querySelector('.hero-enemy .hero-name'), base: 7.6, gap: 0.14 },
+        { el: document.querySelector('.hero-enemy .hero-title'), base: 8.2, gap: 0.12 },
+      ];
+      targets.forEach(({ el, base, gap }) => {
+        if (!el) return;
+        const text = el.textContent.trim();
+        el.textContent = '';
+        [...text].forEach((ch, i) => {
+          const s = document.createElement('span');
+          s.className = 'char';
+          s.textContent = ch;
+          s.style.animationDelay = (base + i * gap).toFixed(2) + 's';
+          el.appendChild(s);
+        });
+      });
+    });
+
+    /* ---------- ③ 背景音乐: 分段流式播放（每段≤512KB, 共17段） ----------
+       源: JunHaoPKintro.mp3 (320kbps 双声道 5:49)
+       压缩: 192kbps 双声道 MP3 (音质损失小), 每段21秒≈500KB
+       切分命令(ffmpeg):
+         ffmpeg -i assets/JunHaoPKintro.mp3 -codec:a libmp3lame -b:a 192k -ac 2 \
+                -f segment -segment_time 21 -reset_timestamps 1 assets/bgm/bgm-%03d.mp3
+       段与段之间顺序播放, 并预加载下一段。 */
+    (function bgm() {
+      // 17 段: bgm/bgm-000.mp3 ~ bgm/bgm-016.mp3
+      const BGM_SEGMENTS = Array.from({ length: 17 }, (_, i) =>
+        'bgm/bgm-' + String(i).padStart(3, '0') + '.mp3');
+      if (!BGM_SEGMENTS.length) return;
+
+      let cur = null, nxt = null;
+
+      function playSeg(i) {
+        if (i < 0 || i >= BGM_SEGMENTS.length) return;
+        // 预加载下一段
+        if (i + 1 < BGM_SEGMENTS.length) {
+          nxt = new Audio('assets/' + BGM_SEGMENTS[i + 1]);
+          nxt.preload = 'auto';
+        }
+        cur = new Audio('assets/' + BGM_SEGMENTS[i]);
+        cur.preload = 'auto';
+        cur.play().catch(() => {});
+        cur.addEventListener('ended', () => playSeg(i + 1));
+      }
+      function start() {
+        try { playSeg(0); } catch (e) {}
+        // 返回 Promise: 首段音频可播放(loadeddata)时 resolve;
+        // 兜底 4s 超时也放行, 避免弱网下一直卡在加载小圆圈
+        return new Promise((resolve) => {
+          const seg = cur;
+          if (!seg || seg.readyState >= 3) { resolve(); return; }
+          const done = () => resolve();
+          seg.addEventListener('loadeddata', done, { once: true });
+          setTimeout(done, 4000);
+        });
+      }
+      function stop() {
+        if (cur) { cur.pause(); cur = null; }
+        if (nxt) { nxt.pause(); nxt = null; }
+      }
+
+      // 启动时机由全屏入口按钮控制(点击按钮后缓冲2秒再 start), 见 ④。
+      // 注意: 手机浏览器拦截带声音的自动播放, 但按钮点击是用户手势,
+      // 点击后调用 start() 可正常播放。
+      window.__introBgm = { start, stop };
+    })();
+
+    /* ---------- ④ 全屏入口: 点击按钮 → 强制全屏横屏 → 起播音乐 → 加载小圆圈 →
+        就绪后入口渐出 → 缓冲黑屏(开场黑幕) → 片头动画 ----------
+       流程: 打开页面显示入口层(竖屏) → 点"点击全屏开始" →
+             requestFullscreen + 横屏锁定 + 立即起播音乐(手势内) →
+             按钮 loading + 小圆圈转圈, 等首段音频 loadeddata(4s 兜底) →
+             入口层整体渐出(0.7s), 露出片头内容的开场黑幕(纯黑缓冲屏) →
+             黑幕渐隐, 英雄浮现… 动画从头开始。
+       正式版 main.ts 的 enterFullscreen() 在点击"开始"时调用, 与此并存无冲突
+       (已全屏时重复调用会被浏览器忽略)。
+       iOS iPhone Safari 不支持元素全屏, 需"添加到主屏幕"以全屏方式打开。 */
+    document.addEventListener('DOMContentLoaded', () => {
+      const entry = document.getElementById('intro-entry');
+      const content = document.getElementById('intro-content');
+      const btn = document.getElementById('btn-fullscreen');
+      if (!entry || !content || !btn) return;
+
+      btn.addEventListener('click', (e) => {
+        // 阻止冒泡到 #intro 的点击退场处理 (⑤), 否则会立即隐藏整个片头
+        e.stopPropagation();
+
+        // 1. 强制全屏 + 横屏锁定
+        const el = document.documentElement;
+        const req = el.requestFullscreen || el.webkitRequestFullscreen;
+        if (req) { try { req.call(el); } catch (e) {} }
+        try {
+          if (screen.orientation && screen.orientation.lock) {
+            // lock() 返回 promise, 不可用时异步 reject, 需 catch 防止 Uncaught 报错
+            screen.orientation.lock('landscape').catch(() => {});
+          }
+        } catch (e) {}
+
+        // 2. 立即起播音乐: 必须在用户手势(click)内调用 play(),
+        //    否则 setTimeout 内调用会被移动端自动播放策略静默拦截。
+        //    返回 Promise: 首段音频就绪时 resolve(含 4s 兜底)。
+        const ready = window.__introBgm ? window.__introBgm.start() : Promise.resolve();
+
+        // 3. 缓冲: 按钮 loading + 小圆圈转圈
+        entry.classList.add('buffering');
+        btn.textContent = '正在进入…';
+
+        // 4. 就绪后: 小圆圈/入口渐出 → 过渡到片头内容(开场黑幕盖住=缓冲黑屏)
+        ready.then(() => {
+          // 先显示片头内容: 其开场黑幕(.fade-in)盖住整个画面 → 纯黑缓冲屏
+          content.style.display = 'block';
+          void content.offsetWidth; // 强制 reflow, 确保黑幕等 CSS 动画从头播放
+          // 入口层(小圆圈/LOGO/按钮)渐出, 露出下方黑幕
+          entry.classList.add('leaving');
+          const hideEntry = () => { entry.style.display = 'none'; };
+          entry.addEventListener('transitionend', hideEntry, { once: true });
+          setTimeout(hideEntry, 900); // 兜底 (transition .7s)
+        });
+      });
+    });
+
+    /* ---------- ⑤ 点击处理: 退场动画 ---------- */
+    document.addEventListener('DOMContentLoaded', () => {
+      const intro = document.getElementById('intro');
+      intro.classList.remove('hidden');
+
+      // 黑脸立绘未就位时显示剪影占位（图放入 assets/ 后正常加载即消失）
+      document.querySelectorAll('.hero-img').forEach(img => {
+        img.addEventListener('error', () => img.closest('.hero')?.classList.add('img-missing'));
+      });
+
+      intro.addEventListener('click', () => {
+        if (intro.classList.contains('hidden')) return; // 防重复
+        // 入口阶段(全屏按钮)不响应退场: 由 ④ 的 stopPropagation 拦截,
+        // 此为双保险, 防止某些浏览器事件冒泡顺序差异导致误触
+        const entryEl = document.getElementById('intro-entry');
+        if (entryEl && entryEl.style.display !== 'none') return;
+        // 进入时停止片头背景音乐（正式版音效接管）
+        if (window.__introBgm) window.__introBgm.stop();
+        // 正式版合回时, main.ts playIntro() 会同时执行隐藏/全屏/进大厅
+        intro.classList.add('hidden');
+      });
+    });
+  </script>
+</body>
+</html>

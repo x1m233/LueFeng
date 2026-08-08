@@ -1,0 +1,320 @@
+/* ============================================================
+   片头动画 v4.4 — 电影感黑场亮相（慢节奏, 实装自 intro-copy）
+   节奏: 入口按钮 → 全屏横屏 → 缓冲黑屏 → 纯黑场 → 红/蓝眼微光先亮
+         → 双英雄剪影相遇于中心 → 碰撞(震屏/白闪/裂线) → 分开归位
+         → 恢复真人 → 标题逐字浮现 → 点击开始
+   v0.58 合入 intro-copy 测试版「对峙碰撞」戏, 修正三处:
+         - 裂线 scaleX 展开(仅 transform, 不触发 reflow)
+         - 剪影 opacity 分层交叉淡化(替代 filter, 低端机友好)
+         - 标题推后到碰撞静场后(留呼吸停顿)
+   v0.58b 时序改为: 黑幕结束后两人已在中心相遇, 碰撞冲击线出现后分开归位
+   ADR-0006: 本文件由 AI-4 开场动画域独占, 其他域只读
+   ============================================================ */
+#intro {
+  position: fixed; inset: 0; z-index: 300;
+  overflow: hidden; cursor: pointer;
+  background: #000;
+  color: var(--text-primary); font-family: system-ui, sans-serif;
+}
+#intro.hidden { display: none; }
+
+/* 片头动画主体: 全屏按钮点击缓冲后才显示(显示时 CSS 动画从头开始) */
+#intro-content {
+  position: absolute; inset: 0;
+  display: none;
+}
+
+/* ---------- 全屏入口层: 打开先显示, 点击按钮 → 全屏横屏 → 缓冲 → 播片头 ---------- */
+#intro-entry {
+  position: absolute; inset: 0; z-index: 80;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background:
+    radial-gradient(100% 80% at 50% 30%, #0a0f1e 0%, #04060c 55%, #000 100%);
+  text-align: center; padding: 0 24px;
+  transition: opacity .7s ease;
+}
+/* 加载完成: 入口层整体渐出, 露出下方黑幕 → 缓冲黑屏 */
+#intro-entry.leaving { opacity: 0; pointer-events: none; }
+.entry-logo {
+  font-size: clamp(2rem, 8vw, 4rem); font-weight: 900; letter-spacing: 10px;
+  color: #fff;
+  filter: drop-shadow(0 0 18px rgba(255,255,255,.4)) drop-shadow(0 6px 22px rgba(0,0,0,.8));
+  /* 轻微脉冲: 强化对决张力 (入口页常驻) */
+  animation: intro-pulse 2.6s ease-in-out 1.2s infinite;
+}
+/* 品牌主色: 锋字 (跟随当前主题) */
+.brand-blue { color: var(--primary); }
+/* 标题轻微脉冲: 1 → 1.02 呼吸式缩放 */
+@keyframes intro-pulse {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.02); }
+}
+.entry-sub {
+  margin-top: 12px; font-size: clamp(.75rem, 1.7vw, .9rem);
+  letter-spacing: 4px; color: var(--text-muted);
+}
+.entry-btn {
+  margin-top: clamp(28px, 5vh, 44px);
+  padding: 15px clamp(48px, 9vw, 84px);
+  border: 1px solid rgba(255,255,255,.7);
+  background: rgba(255,255,255,.04);
+  color: #fff; font-size: clamp(1.05rem, 2.4vw, 1.3rem); font-weight: 800;
+  letter-spacing: 6px; cursor: pointer;
+  box-shadow: 0 0 26px rgba(255,255,255,.2), inset 0 0 18px rgba(255,255,255,.06);
+  transition: box-shadow .25s ease, background .25s ease, transform .15s ease;
+}
+.entry-btn:hover {
+  box-shadow: 0 0 44px rgba(255,255,255,.4), inset 0 0 24px rgba(255,255,255,.12);
+  background: rgba(255,255,255,.1);
+}
+.entry-btn:active { transform: scale(.97); }
+/* 缓冲: 按钮变 loading + 下方转圈 */
+#intro-entry.buffering .entry-btn { opacity: .85; cursor: default; }
+.entry-spinner {
+  display: none; margin-top: 18px; width: 26px; height: 26px;
+  border: 3px solid rgba(255,255,255,.2); border-top-color: #fff;
+  border-radius: 50%; animation: spin 1s linear infinite;
+}
+#intro-entry.buffering .entry-spinner { display: block; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- 背景层 ---------- */
+#intro-bg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; }
+
+/* 极淡的中心微光 */
+.bg-vignette {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: radial-gradient(80% 60% at 50% 42%, rgba(255,255,255,.045) 0%, transparent 70%);
+  opacity: 0; animation: vignette-in 4s ease 2.5s forwards;
+}
+@keyframes vignette-in { to { opacity: 1; } }
+
+/* ---------- 工作室 Logo: 纯黑屏上显示、双人浮现前 (渐入渐出, 居中, 存在约3s) ---------- */
+.studio-logo {
+  position: absolute; inset: 0; z-index: 61;
+  display: flex; align-items: center; justify-content: center;
+  pointer-events: none;
+}
+.studio-logo img {
+  width: min(48vw, 420px); height: auto;
+  opacity: 0;
+  animation: studio-logo 3.4s ease 3.2s forwards;
+}
+@keyframes studio-logo {
+  0%   { opacity: 0; transform: scale(.92); }
+  12%  { opacity: 1; transform: scale(1); }
+  72%  { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.04); }
+}
+
+/* ---------- 双英雄: 黑暗中相遇剪影 → 碰撞冲击 → 分开归位 → 恢复真人 ----------
+   时序 (v0.58c): 黑幕渐隐时剪影已在中心相遇 6.2s → 碰撞 9.5s(震屏/白闪/裂线)
+   → 分开归位 9.9s + 标题同刻浮现 → 剪影淡出真人淡入 10.1s → 呼吸 11.4s
+   → 副标题 13.0s(标题聚焦完成后) → 开始 16.6s */
+.hero {
+  position: absolute; bottom: 0; z-index: 3;
+  width: 48%; height: 100%;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  padding-bottom: 15dvh; /* 立绘底部留空隙 */
+  pointer-events: none;
+  /* 初始仅微光可见(发光眼先露), 之后剪影浮现到全亮 */
+  opacity: .07;
+}
+.hero-ally  { left: 0;  animation: hero-reveal 1.4s ease-out 6.2s forwards; }
+.hero-enemy { right: 0; animation: hero-reveal 1.4s ease-out 6.4s forwards; }
+@keyframes hero-reveal {
+  0%   { opacity: .07; }
+  100% { opacity: 1; }
+}
+
+/* 立绘 + 发光眼叠加层: 三图同画布同坐标(4:5), 相同容器参数 → 1:1 像素级对齐
+   z-index 5 > 名牌字 4: 人脸显示优先级高于文字 */
+.hero-figure {
+  position: absolute; left: 0; right: 0; bottom: 6dvh; /* 整块立绘直接贴底 6dvh */
+  width: 100%;
+}
+/* 相遇剪影: 初始即向中心靠拢相撞(剪影重叠), 碰撞冲击后分开归位两侧 */
+.hero-ally .hero-figure  { transform: translateX(15vw); animation: ally-back .9s ease 9.9s forwards; }
+.hero-enemy .hero-figure { transform: translateX(-15vw); animation: enemy-back .9s ease 9.9s forwards; }
+@keyframes ally-back {
+  0%   { transform: translateX(15vw); }
+  100% { transform: translateX(0); }
+}
+@keyframes enemy-back {
+  0%   { transform: translateX(-15vw); }
+  100% { transform: translateX(0); }
+}
+/* 武小钧立绘整体上移一点, 人头更高 */
+.hero-ally .hero-figure { bottom: 13dvh; }
+
+/* 剪影层(对峙期) / 真人层(碰撞后) / 发光眼(全程): 三图同尺寸同构图
+   opacity 交叉淡化(仅 transform/opacity), 替代测试版 filter 剪影化, 低端机友好 */
+.hero-sil, .hero-img, .hero-eye {
+  display: block; width: 100%; height: min(88dvh, 900px);
+  object-fit: contain; object-position: center;
+  transform-origin: bottom center; /* 呼吸时脚不动, 头部微起伏 */
+}
+.hero-sil {
+  position: absolute; left: 0; top: 0;
+  opacity: 1;
+  animation: sil-out .9s ease 10.1s forwards;
+}
+.hero-img {
+  opacity: 0;
+  animation: hero-in .9s ease 10.1s forwards,
+             breathe 3.4s ease-in-out 11.4s infinite;
+}
+@keyframes sil-out { to { opacity: 0; } }
+@keyframes hero-in  { to { opacity: 1; } }
+/* 轻微动态: 真人就位后呼吸起伏 */
+@keyframes breathe {
+  0%, 100% { transform: scaleY(1); }
+  50%      { transform: scaleY(1.012); }
+}
+.hero.mirror .hero-sil, .hero.mirror .hero-img, .hero.mirror .hero-eye { transform: scaleX(-1); }
+
+/* 眼睛呼吸闪烁: 发光版全图在立绘上明灭, 黑影对峙期即亮起 */
+.hero-eye {
+  position: absolute; left: 0; top: 0;
+  pointer-events: none;
+  animation: eye-breath 3.2s ease-in-out infinite;
+}
+/* 两人同步闪烁: 暗(10%) → 最亮, 像睁眼凝视 */
+@keyframes eye-breath {
+  0%, 100% { opacity: .1; }
+  50%      { opacity: 1; }
+}
+/* 眼睛图未就位时隐藏, 不遮挡立绘 */
+.hero-eye.hidden-eye { display: none; }
+
+/* ---------- 碰撞瞬间: 震屏 + 白闪 + 中心裂线 (v0.58 合入测试版, 9.5s) ---------- */
+#intro-content { animation: shake .12s linear 9.5s; }
+@keyframes shake {
+  0%, 100% { transform: translate(0, 0); }
+  25%      { transform: translate(-2px, 1px); }
+  50%      { transform: translate(2px, -1px); }
+  75%      { transform: translate(-1px, -2px); }
+}
+.flash-overlay {
+  position: fixed; inset: 0; z-index: 62; background: #fff;
+  opacity: 0; pointer-events: none;
+  animation: flash .5s ease 9.5s;
+}
+@keyframes flash {
+  0%   { opacity: 0; }
+  8%   { opacity: .85; }
+  18%  { opacity: 0; }
+  100% { opacity: 0; }
+}
+/* 裂线: scaleX 展开(仅 transform), 替代测试版 width 动画避免 layout reflow */
+.impact-line {
+  position: fixed; left: 50%; top: 50%; z-index: 62;
+  width: 90vw; height: 1px; background: #fff;
+  transform: translate(-50%, -50%) scaleX(0); opacity: 0; pointer-events: none;
+  animation: impact-line .8s ease 9.5s;
+}
+@keyframes impact-line {
+  0%   { transform: translate(-50%, -50%) scaleX(0); opacity: 0; }
+  15%  { transform: translate(-50%, -50%) scaleX(.78); opacity: .9; }
+  60%  { transform: translate(-50%, -50%) scaleX(.94); opacity: .35; }
+  100% { transform: translate(-50%, -50%) scaleX(1); opacity: 0; }
+}
+
+/* 立绘未就位时的剪影占位（图放入 assets/intro/ 后自动消失） */
+.hero-img.missing { visibility: hidden; }
+.hero.img-missing::after {
+  content: '黑脸立绘待放入\nassets/intro/…'; position: absolute; bottom: 0; left: 50%;
+  transform: translateX(-50%); width: 60%; height: min(60vh, 470px);
+  background: linear-gradient(180deg, rgba(30,30,32,.9) 0%, rgba(12,12,14,.9) 62%, rgba(4,4,5,.9) 100%);
+  border-radius: 50% 50% 0 0 / 42% 42% 0 0;
+  display: flex; align-items: flex-end; justify-content: center; padding-bottom: 14%;
+  color: rgba(148,163,184,.85); font-size: .68rem; letter-spacing: 2px;
+  text-align: center; white-space: pre-line; line-height: 1.7;
+  border: 1px dashed rgba(255,255,255,.3); box-shadow: inset 0 0 46px rgba(0,0,0,.7);
+}
+.hero-ally.img-missing::after { content: '黑脸立绘待放入\nassets/intro/wuxiaojun-intro.webp'; }
+.hero-enemy.img-missing::after { content: '黑脸立绘待放入\nassets/intro/zhangxuanhao-intro.webp'; }
+
+/* ---------- 中心: LOGO + 开始 ----------
+   z 控制下移到各子元素: 标题 z2(人脸之下) / 按钮·副标题 z30(最上方) (同步 intro-copy) */
+.center {
+  position: absolute; left: 0; right: 0; top: 0; bottom: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; pointer-events: none;
+}
+/* 设置项: 开场大标题相对人脸位置 — 上方(默认)/下方 (v0.55.4) */
+#intro[data-tt="top"] .center { justify-content: flex-start; padding-top: 9vh; }
+#intro[data-tt="bottom"] .center { justify-content: flex-end; padding-bottom: 7vh; }
+
+.intro-title {
+  position: relative; z-index: 2; /* 在人脸之下 */
+  font-size: clamp(2.4rem, 9vw, 5.2rem); font-weight: 900;
+  letter-spacing: clamp(8px, 2.2vw, 20px); line-height: 1.15;
+  color: #ffffff;
+  filter: drop-shadow(0 0 18px rgba(255,255,255,.45)) drop-shadow(0 6px 24px rgba(0,0,0,.8));
+  opacity: 0;
+  animation: title-reveal 2.8s cubic-bezier(.2,.7,.25,1) 9.9s forwards,
+             intro-pulse 3.2s ease-in-out 12.5s infinite;
+}
+/* 电影感: 从虚影中缓缓聚焦 */
+@keyframes title-reveal {
+  0%   { opacity: 0; letter-spacing: clamp(14px, 4vw, 36px); filter: blur(10px) drop-shadow(0 0 18px rgba(255,255,255,.45)); }
+  60%  { opacity: 1; filter: blur(0) drop-shadow(0 0 30px rgba(255,255,255,.65)); }
+  100% { opacity: 1; letter-spacing: clamp(8px, 2.2vw, 20px); filter: blur(0) drop-shadow(0 0 18px rgba(255,255,255,.45)); }
+}
+
+.intro-start {
+  position: relative; z-index: 30; /* 图层最上方 */
+  margin-top: clamp(24px, 4.5vh, 42px);
+  padding: 13px clamp(46px, 8vw, 78px);
+  border: 1px solid rgba(255,255,255,.6);
+  background: rgba(255,255,255,.03);
+  color: #fff; font-size: clamp(1rem, 2.2vw, 1.2rem); font-weight: 700;
+  letter-spacing: 8px; text-indent: 8px; cursor: pointer;
+  box-shadow: 0 0 24px rgba(255,255,255,.15), inset 0 0 16px rgba(255,255,255,.05);
+  opacity: 0; transform: translateY(12px);
+  animation: start-in 1.2s ease 16.6s forwards;
+  transition: box-shadow .25s ease, background .25s ease;
+  pointer-events: auto;
+}
+.intro-start:hover {
+  box-shadow: 0 0 40px rgba(255,255,255,.35), inset 0 0 22px rgba(255,255,255,.1);
+  background: rgba(255,255,255,.08);
+}
+.intro-start:active { transform: translateY(1px) scale(.98); }
+@keyframes start-in { to { opacity: 1; transform: translateY(0); } }
+
+.intro-sub {
+  position: relative; z-index: 30; /* 图层最上方 */
+  margin-top: 14px; font-size: clamp(.72rem, 1.6vw, .88rem);
+  letter-spacing: 4px; color: var(--text-muted);
+  opacity: 0; animation: sub-in .9s ease 13.0s forwards;
+}
+@keyframes sub-in { to { opacity: 1; } }
+
+/* ---------- 开场黑幕（纯黑缓冲屏） ----------
+   delay 6s = 全黑时长(logo 在纯黑屏上显示); duration 2.5s = 渐隐时长 */
+.fade-in {
+  position: absolute; inset: 0; z-index: 60;
+  background: #000; pointer-events: none;
+  opacity: 0;
+  animation: fade-in 2.5s ease 6s both;
+}
+@keyframes fade-in { 0% { opacity: 1; } 100% { opacity: 0; } }
+
+/* ---------- 移动端竖屏适配（片头主要在竖屏展示, 点击后才全屏横屏） ---------- */
+@media (max-width: 700px) and (orientation: portrait) {
+  /* 立绘: 完整显示, 两侧留空隙 */
+  .hero { width: 48%; }
+  .hero-sil, .hero-img, .hero-eye { height: min(88dvh, 900px); object-position: center; }
+  .hero-figure { width: 100%; }
+  /* 标题垂直居中显示（与桌面一致, 不再被推到顶部） */
+  .center { justify-content: center; padding-top: 0; }
+  #intro[data-tt="bottom"] .center { justify-content: center; padding-top: 0; }
+  .intro-title { font-size: clamp(2.1rem, 9.5vw, 3rem); letter-spacing: clamp(6px, 1.8vw, 12px); }
+  .intro-start { margin-top: clamp(30px, 6vh, 52px); }
+}
+/* 矮屏（横屏手机） */
+@media (max-height: 480px) {
+  .hero-sil, .hero-img, .hero-eye { height: min(88dvh, 900px); }
+}

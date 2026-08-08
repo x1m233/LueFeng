@@ -1,0 +1,24 @@
+node_modules
+dist
+dist-single
+build
+apk
+deploy
+*.log
+.env
+.env.local
+.vscode
+.idea
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+tmp
+temp
+*.7z
+*.zip
+*.rar
+
+# 构建副本 / 临时
+/deploy-g60/
+chi_sim.traineddata
