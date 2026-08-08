@@ -657,24 +657,24 @@
     html:not(.ui-old) #lobby .lb-st .v { font-weight: 600; }
     html:not(.ui-old) #lobby .lb-h-name { font-weight: 600; }
     html:not(.ui-old) #lobby .lb-mode .m-name { font-weight: 600; }
-    /* v0.71.5/0.71.8: 大厅控件质感 (新版 UI 专属, 旧版保持原样) — 设置→主题→「界面质感」:
+    /* v0.71.5/0.71.8: 大厅控件质感 (新版+旧版 UI 通用, v0.73.1 旧版适配) — 设置→主题→「界面质感」:
        毛玻璃 html.glass(测试版, 较吃性能): 控件背景磨砂通透 (backdrop blur); 标准: 实色背景 (默认)
        顶部状态栏始终全透明; 模式卡: 未选=实色/磨砂底, 已选=主色高亮 */
-    html:not(.ui-old) #topbar, html:not(.ui-old) .lb-top { background: transparent; }
-    html:not(.ui-old).glass .lb-id,
-    html:not(.ui-old).glass .lb-id-btn,
-    html:not(.ui-old).glass .lb-online .os-tag,
-    html:not(.ui-old).glass .lb-diff-btn {
+    html.glass #topbar, html.glass .lb-top { background: transparent; }
+    html.glass .lb-id,
+    html.glass .lb-id-btn,
+    html.glass .lb-online .os-tag,
+    html.glass .lb-diff-btn {
       background: rgba(var(--bg-surface-rgb), 0.42);
       -webkit-backdrop-filter: blur(14px) saturate(150%);
       backdrop-filter: blur(14px) saturate(150%);
     }
-    html:not(.ui-old).glass .lb-mode {
+    html.glass .lb-mode {
       background: rgba(var(--bg-surface-rgb), 0.5);
       -webkit-backdrop-filter: blur(14px) saturate(150%);
       backdrop-filter: blur(14px) saturate(150%);
     }
-    html:not(.ui-old).glass .lb-mode.selected {
+    html.glass .lb-mode.selected {
       background: rgba(var(--primary-rgb), 0.38);
       border-color: var(--primary);
       box-shadow: inset 0 0 0 1px rgba(var(--primary-rgb), 0.6);

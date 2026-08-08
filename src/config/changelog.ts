@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.73.1';
+export const CURRENT_VERSION = '0.73.2';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,13 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.73.2',
+    title: '旧版大厅适配毛玻璃',
+    items: [
+      '旧版 UI 大厅也支持毛玻璃质感：设置 → 主题 → 界面质感 → 毛玻璃，新旧版大厅效果一致',
+    ],
+  },
   {
     version: '0.73.1',
     title: '设置新增「清除缓存」',
