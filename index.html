@@ -427,52 +427,224 @@
     }
     html:not(.ui-old) #map-select .ms2-actions { width: auto; align-self: auto; display: flex; gap: 10px; }
     html:not(.ui-old) #map-select .ms2-actions .lb-play-btn.ghost { flex: 0 0 auto; min-width: 78px; padding: 12px 14px; }
-    /* ===== 结算画面 v0.67: 三态分明 (胜金/败暗/平中性) + 大比分 + 结算原因 + 大按钮 ===== */
-    #match-result { background: rgba(var(--hp-bg-rgb), 0.96); }
-    #match-result .mr-card {
-      position: relative; width: min(460px, 88vw); display: flex; flex-direction: column; align-items: center;
-      gap: 10px; padding: 34px 40px 30px;
-      background: var(--bg-surface); border: 1px solid var(--border);
-      clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 0 100%);
-      overflow: hidden;
+    /* ===== 结算画面 (瓦风全屏重做): 左英雄立绘 + 右信息, 三态 胜主题/败暗/平中性, 一屏装下零滚动 ===== */
+    #match-result {
+      background: var(--bg-base); display: flex; flex-direction: row; align-items: stretch;
+      justify-content: stretch; gap: 0; padding: 0; overflow: hidden;
     }
-    /* 三态语义色条 (左) + 边框色: 胜金 / 败暗 / 平中性 */
-    #match-result .mr-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--text-secondary); }
-    #match-result.win .mr-card { border-color: var(--score); }
-    #match-result.win .mr-card::before { background: var(--score); }
-    #match-result.lose .mr-card { border-color: var(--border-hi); }
-    #match-result.lose .mr-card::before { background: var(--text-muted); }
-    #match-result .mr-tag {
-      font-size: clamp(34px, 6vh, 54px); font-weight: 900; letter-spacing: 10px;
-      text-indent: 10px; font-family: var(--font-heading); color: var(--text-secondary); line-height: 1;
+    /* 三态语义色 (随 #match-result.win/lose/draw) */
+    #match-result { --state-color: var(--text-secondary); --state-tint: color-mix(in srgb, var(--text-secondary) 7%, transparent); }
+    #match-result.win { --state-color: var(--primary); --state-tint: color-mix(in srgb, var(--primary) 8%, transparent); }
+    #match-result.lose { --state-color: var(--text-muted); --state-tint: color-mix(in srgb, var(--text-muted) 8%, transparent); }
+    #match-result.draw { --state-color: var(--text-secondary); --state-tint: color-mix(in srgb, var(--text-secondary) 8%, transparent); }
+    /* 战术背景: 淡斜纹 (随主题) */
+    #match-result {
+      background:
+        linear-gradient(180deg, rgba(4,7,14,.35), transparent 30%, transparent 70%, rgba(4,7,14,.5)),
+        repeating-linear-gradient(45deg, transparent 0 30px, color-mix(in srgb, var(--primary) 5%, transparent) 30px 31px),
+        var(--bg-base);
     }
-    #match-result.win .mr-tag { color: var(--score); }
-    #match-result.lose .mr-tag { color: var(--text-muted); }
-    #match-result.draw .mr-tag { color: var(--text-secondary); }
-    #match-result .mr-score {
-      font-family: var(--font-data); font-size: clamp(40px, 7vh, 64px); font-weight: 700;
-      letter-spacing: 6px; color: var(--text-primary); line-height: 1;
+    /* 战术框线 + 四角红标 */
+    #match-result .mr-frame { position: absolute; inset: 0; pointer-events: none; z-index: 20; }
+    #match-result .mr-frame::before, #match-result .mr-frame::after { content: ''; position: absolute; left: 22px; right: 22px; height: 2px; background: rgba(148,163,184,.16); }
+    #match-result .mr-frame::before { top: 16px; } #match-result .mr-frame::after { bottom: 16px; }
+    #match-result .mr-corner { position: absolute; width: 26px; height: 26px; border: 2px solid var(--primary); }
+    #match-result .mr-corner.tl { top: 10px; left: 10px; border-right: none; border-bottom: none; }
+    #match-result .mr-corner.tr { top: 10px; right: 10px; border-left: none; border-bottom: none; }
+    #match-result .mr-corner.bl { bottom: 10px; left: 10px; border-right: none; border-top: none; }
+    #match-result .mr-corner.br { bottom: 10px; right: 10px; border-left: none; border-top: none; }
+    /* 顶部/底部三态色带 (左展开) */
+    #match-result .mr-band { position: absolute; left: 0; right: 0; z-index: 10; background: var(--state-color); transform-origin: left center; animation: mrBand 480ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+    #match-result .mr-band.top { top: 0; height: 4px; }
+    #match-result .mr-band.bottom { bottom: 0; height: 12px; animation-delay: 120ms; }
+    @keyframes mrBand { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+    /* 右上模式徽标 */
+    #match-result .mr-mode {
+      position: absolute; top: calc(26px + env(safe-area-inset-top)); right: calc(30px + env(safe-area-inset-right)); z-index: 10;
+      font: 700 12px var(--font-data); letter-spacing: .3em; color: var(--text-muted);
+      border: 1px solid var(--border); padding: 6px 14px;
+      animation: mrSeq 320ms 100ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
-    #match-result .mr-reason { font-size: 0.85rem; color: var(--text-secondary); letter-spacing: 2px; }
-    /* 2v2 结算分支: 队伍比分 + 总伤害 + 个人击杀/MVP (仅 2v2 显示) */
-    #match-result .mr-2v2 { width: 100%; margin-top: 4px; display: flex; flex-direction: column; gap: 6px; }
-    #match-result .mr2-score { text-align: center; font-family: var(--font-data); font-size: clamp(22px, 4vh, 32px); font-weight: 700; letter-spacing: 3px; color: var(--text-primary); }
-    #match-result .mr2-damage { text-align: center; font-size: 0.74rem; color: var(--text-muted); letter-spacing: 1px; }
-    #match-result .mr2-kills { display: flex; flex-direction: column; gap: 5px; margin-top: 2px; }
-    #match-result .mr2-killrow {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      padding: 7px 12px; background: rgba(0,0,0,0.2); border: 1px solid var(--border);
-      clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+    #match-result .mr-mode::after { content: ' //'; color: var(--primary); }
+    /* 左区: 英雄立绘 (45° 斜切分界) */
+    #match-result .mr-hero { flex: 1; position: relative; min-width: 0; background: var(--state-tint); transition: background 300ms; animation: mrHero 520ms cubic-bezier(0.34, 1.42, 0.5, 1) 60ms both; }
+    #match-result .mr-hero::before { content: ''; position: absolute; right: 60px; top: 0; bottom: 0; width: 3px; background: var(--state-color); transition: background 300ms; }
+    #match-result .mr-hero .mr-heroes { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: flex-start; padding: 0 90px 26px 0; }
+    @keyframes mrHero { from { opacity: 0; transform: translateX(-60px); } to { opacity: 1; transform: none; } }
+    #match-result .mr-hero-big { height: 96%; max-width: 100%; position: relative; }
+    #match-result .mr-hero-big img { height: 100%; width: auto; max-width: 100%; object-fit: contain; object-position: bottom left; }
+    #match-result .mr-hero-big::after { content: ''; position: absolute; left: -6px; bottom: 64px; width: 18px; height: 18px; border: 2px solid var(--primary); border-right: none; border-top: none; }
+    #match-result .mr-hero-tag { position: absolute; left: 0; bottom: 0; padding: 10px 16px; background: rgba(10, 14, 20, .72); border-left: 3px solid var(--primary); }
+    #match-result .mr-hero-tag .ht-name { font: italic 900 26px/1.1 var(--font-heading); letter-spacing: .08em; color: var(--text-primary); }
+    #match-result .mr-hero-tag .ht-sub { font: 600 11px var(--font-data); letter-spacing: .3em; color: var(--text-muted); margin-top: 5px; }
+    #match-result .mr-hero-tag .ht-sub b { color: var(--primary); font-weight: 700; }
+    /* 2v2 立绘: 胜方错落叠放 + 败方角落 */
+    #match-result .mr-heroes-2v2 { position: relative; padding: 0; }
+    #match-result .mr-2v2hero-main { position: absolute; left: 0; bottom: 0; height: 94%; z-index: 3; animation: mrHero 520ms cubic-bezier(0.34, 1.42, 0.5, 1) 60ms both; }
+    #match-result .mr-2v2hero-main img { height: 100%; width: auto; max-width: 100%; object-fit: contain; object-position: bottom left; }
+    #match-result .mr-2v2hero-sub { position: absolute; right: 2%; bottom: 16%; height: 58%; z-index: 2; opacity: .88; filter: saturate(.82); animation: mrHero 520ms cubic-bezier(0.34, 1.42, 0.5, 1) 240ms both; }
+    #match-result .mr-2v2hero-sub img { height: 100%; width: auto; max-width: 100%; object-fit: contain; object-position: bottom center; }
+    #match-result .mr-2v2hero-mini { position: absolute; right: 0; bottom: 0; height: 24%; z-index: 1; display: flex; align-items: flex-end; gap: 12px; animation: mrSeq 420ms 360ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+    #match-result .mr-2v2hero-mini img { height: 100%; width: auto; max-width: 46%; object-fit: contain; object-position: bottom center; opacity: .45; filter: saturate(.35) brightness(.7); }
+    /* 右区: 信息 (右手操作优先) */
+    #match-result .mr-info { flex: 0 0 56%; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 7vh 4.5vw 9vh; }
+    #match-result .mr-verdict { font: 700 15px var(--font-data); letter-spacing: .42em; color: var(--state-color); animation: mrSeq 320ms 60ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+    #match-result .mr-verdict::before { content: '// '; color: var(--text-muted); }
+    #match-result .mr-tag { position: relative; margin-top: 6px; font: italic 900 clamp(52px, 11vh, 88px) var(--font-heading); letter-spacing: .1em; color: var(--state-color); text-shadow: 4px 4px 0 rgba(0, 0, 0, .5); animation: mrTag 460ms 120ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+    #match-result .mr-tag::after { content: ''; position: absolute; top: 0; bottom: 0; left: -30%; width: 26%; background: linear-gradient(105deg, transparent, rgba(255,255,255,.3), transparent); transform: skewX(-18deg); animation: mrShine 620ms 340ms ease-out both; }
+    @keyframes mrShine { from { transform: translateX(0) skewX(-18deg); } to { transform: translateX(620%) skewX(-18deg); } }
+    @keyframes mrTag { 0% { opacity: 0; transform: translateY(20px) scale(1.14); } 100% { opacity: 1; transform: none; } }
+    #match-result .mr-tag-line { width: 160px; height: 3px; margin-top: 12px; background: var(--state-color); animation: mrSeq 320ms 150ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+    /* 1v1 对阵 */
+    #match-result .mr-vs { display: flex; align-items: center; gap: 14px; margin-top: 24px; animation: mrSeq 320ms 210ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+    #match-result.win2v2 .mr-vs, #match-result[data-2v2="1"] .mr-vs { display: none; }
+    #match-result .mr-vs::before, #match-result .mr-vs::after { content: ''; align-self: center; width: 52px; height: 2px; background: var(--primary); opacity: .45; transform: scaleX(0); animation: mrSlash 420ms 340ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+    @keyframes mrSlash { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+    #match-result .mr-fighter { display: flex; align-items: center; gap: 10px; }
+    #match-result .mr-fighter .f-ava { width: 46px; height: 46px; overflow: hidden; border: 2px solid var(--border); }
+    #match-result .mr-fighter .f-ava img { width: 100%; height: 100%; object-fit: cover; }
+    #match-result .mr-fighter .f-meta { display: flex; flex-direction: column; gap: 2px; }
+    #match-result .mr-fighter .f-name { font: 800 15px var(--font-heading); letter-spacing: .06em; color: var(--text-primary); }
+    #match-result .mr-fighter .f-kills { font: 700 12px var(--font-data); letter-spacing: .06em; color: var(--text-muted); }
+    #match-result .mr-fighter.win-side .f-ava { border-color: var(--state-color); }
+    #match-result .mr-fighter.win-side .f-kills { color: var(--state-color); }
+    #match-result .mr-vsmark { width: 38px; height: 38px; flex-shrink: 0; display: grid; place-items: center; border: 1px solid var(--border); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); font: italic 700 13px var(--font-data); color: var(--primary); background: color-mix(in srgb, var(--primary) 10%, transparent); animation: mrVs 520ms 300ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+    @keyframes mrVs { 0% { opacity: 0; transform: rotate(-120deg) scale(.5); } 60% { transform: rotate(10deg) scale(1.1); } 100% { opacity: 1; transform: none; } }
+    /* 大比分 */
+    #match-result .mr-score { margin-top: 6px; font: 700 clamp(96px, 22vh, 200px) var(--font-data); line-height: 1; letter-spacing: .02em; color: var(--text-primary); animation: mrSeq 380ms 270ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+    #match-result .mr-score .colon { color: var(--primary); }
+    #match-result .mr-score.score-pulse { animation: mrScorePulse 340ms ease-out; }
+    @keyframes mrScorePulse { 0% { transform: scale(1); } 45% { transform: scale(1.1); } 100% { transform: scale(1); } }
+    /* 结算原因 */
+    #match-result .mr-reason { position: relative; align-self: flex-start; margin-top: 18px; padding: 10px 24px 10px 28px; background: rgba(10, 14, 20, .5); border: 1px solid var(--border); font: 600 14px var(--font-label); letter-spacing: .22em; color: var(--text-muted); animation: mrSeq 320ms 340ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+    #match-result .mr-reason::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--state-color); }
+    #match-result .mr-reason::after { content: ''; position: absolute; right: 10px; top: 10px; width: 8px; height: 8px; border: 1px solid var(--primary); border-left: none; border-bottom: none; }
+    /* 2v2 分支 */
+    #match-result .mr-2v2 { width: 100%; margin-top: 22px; display: flex; flex-direction: column; gap: 12px; }
+    #match-result .mr2-score { display: flex; gap: 12px; }
+    #match-result .mr2-team { flex: 1; display: flex; align-items: center; gap: 12px; padding: 12px 16px; clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%); }
+    #match-result .mr2-team .t-name { font: 800 15px var(--font-heading); letter-spacing: .24em; }
+    #match-result .mr2-team .t-pts { margin-left: auto; font: 700 32px var(--font-data); }
+    #match-result .mr2-team.blue { background: color-mix(in srgb, var(--ally) 8%, transparent); border: 1px solid color-mix(in srgb, var(--ally) 35%, transparent); }
+    #match-result .mr2-team.blue .t-name, #match-result .mr2-team.blue .t-pts { color: var(--ally); }
+    #match-result .mr2-team.red { background: color-mix(in srgb, var(--enemy) 10%, transparent); border: 1px solid color-mix(in srgb, var(--enemy) 55%, transparent); }
+    #match-result .mr2-team.red .t-name, #match-result .mr2-team.red .t-pts { color: var(--enemy); }
+    #match-result .mr2-team .t-win { font: 800 10px var(--font-data); letter-spacing: .2em; color: var(--ink, #0b1120); background: var(--state-color); padding: 4px 12px; clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%); }
+    #match-result .mr2-damage { display: flex; align-items: center; gap: 14px; padding: 10px 16px; border: 1px solid var(--border); background: rgba(10, 14, 20, .5); font: 600 12px var(--font-data); letter-spacing: .08em; color: var(--text-muted); }
+    #match-result .mr2-damage .d-bar { position: relative; flex: 1; height: 6px; background: rgba(0,0,0,.4); }
+    #match-result .mr2-damage .d-bar .d-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 58%; background: var(--primary); transform-origin: left; animation: mrFill 640ms 500ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+    @keyframes mrFill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+    #match-result .mr2-kills { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; margin-top: 2px; }
+    #match-result .mr2-killrow { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 6px 12px; background: rgba(10, 14, 20, .5); border: 1px solid var(--border); border-left: 3px solid var(--border); animation: mrSeq 280ms var(--dl, 0ms) cubic-bezier(0.22, 1, 0.36, 1) both; }
+    #match-result .mr2-killrow.blue { border-left-color: var(--ally); }
+    #match-result .mr2-killrow.red { border-left-color: var(--enemy); }
+    #match-result .mr2-killrow .k-ava { width: 30px; height: 30px; overflow: hidden; border: 1px solid var(--border); flex-shrink: 0; }
+    #match-result .mr2-killrow .k-ava img { width: 100%; height: 100%; object-fit: cover; }
+    #match-result .mr2-killrow .k-name { font: 800 12px var(--font-heading); color: var(--text-primary); letter-spacing: .04em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #match-result .mr2-killrow .k-team { font: 700 9px var(--font-data); letter-spacing: .16em; color: var(--text-muted); padding: 2px 8px; border: 1px solid var(--border); flex-shrink: 0; }
+    #match-result .mr2-killrow.blue .k-team { color: var(--ally); border-color: color-mix(in srgb, var(--ally) 45%, transparent); }
+    #match-result .mr2-killrow.red .k-team { color: var(--enemy); border-color: color-mix(in srgb, var(--enemy) 55%, transparent); }
+    #match-result .mr2-killrow .k-num { margin-left: auto; font: 700 15px var(--font-data); color: var(--text-primary); flex-shrink: 0; }
+    #match-result .mr2-killrow.mvp { border-color: var(--primary); }
+    #match-result .mr2-killrow.mvp .k-num { color: var(--primary); }
+    #match-result .mr2-killrow.mvp .k-mvp { position: relative; overflow: hidden; font: 800 10px var(--font-data); letter-spacing: .2em; color: var(--primary); border: 1px solid var(--primary); padding: 3px 10px; flex-shrink: 0; animation: mrMvp 380ms var(--dl, 0ms) cubic-bezier(0.22, 1, 0.36, 1) both; }
+    #match-result .mr2-killrow.mvp .k-mvp::after { content: ''; position: absolute; top: 0; bottom: 0; left: -40%; width: 36%; background: linear-gradient(105deg, transparent, color-mix(in srgb, var(--primary) 55%, transparent), transparent); transform: skewX(-18deg); animation: mrShine 540ms calc(var(--dl, 0ms) + 300ms) ease-out both; }
+    @keyframes mrMvp { 0% { opacity: 0; transform: scale(1.5); } 100% { opacity: 1; transform: none; } }
+    /* 操作按钮 */
+    #match-result .mr-actions { display: flex; gap: 14px; margin-top: 34px; animation: mrSeq 320ms 420ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+    #match-result .mr-btn { flex: 1; height: 58px; cursor: pointer; position: relative; font: 800 17px var(--font-heading); letter-spacing: .24em; clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 0 100%); transition: transform 100ms, filter 120ms; touch-action: manipulation; }
+    #match-result .mr-btn:active { transform: translateY(2px); filter: brightness(1.25); }
+    #match-result .mr-btn:hover { transform: translateY(-2px); }
+    #match-result .mr-btn.primary { background: var(--primary); color: var(--ink, #0b1120); border: none; }
+    #match-result .mr-btn.primary::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--text-primary); }
+    #match-result .mr-btn.ghost { background: transparent; color: var(--text-primary); border: 2px solid var(--border-hi); }
+    #match-result .mr-btn.ghost::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--text-muted); }
+    #match-result .mr-btn.ghost:hover { border-color: var(--primary); color: var(--primary); }
+    /* 胜利冲击震动 (一次性) */
+    #match-result.win .mr-info, #match-result.win2v2 .mr-info { animation: mrShake 400ms 620ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both; }
+    @keyframes mrShake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-7px); } 45% { transform: translateX(5px); } 70% { transform: translateX(-3px); } 90% { transform: translateX(1px); } }
+    @keyframes mrSeq { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+    /* 压缩档位: 中等矮屏 (≤640) — 轻压缩 + 藏原因条 */
+    @media (max-height: 640px) {
+      #match-result .mr-info { padding-top: 4vh; padding-bottom: 5vh; }
+      #match-result[data-2v2="1"] .mr-reason { display: none; }
+      #match-result .mr-tag { font-size: clamp(34px, 8vh, 56px); }
+      #match-result .mr-score { font-size: clamp(60px, 15vh, 110px); }
+      #match-result .mr-2v2 { margin-top: 12px; gap: 8px; }
     }
-    #match-result .mr2-killrow .k-name { font-size: 0.82rem; font-weight: 700; color: #ffffff; letter-spacing: 0.05em; }
-    #match-result .mr2-killrow .k-num { font-family: var(--font-data); font-size: 0.9rem; color: var(--text-secondary); }
-    #match-result .mr2-killrow.mvp { border-color: var(--score); }
-    #match-result .mr2-killrow.mvp .k-num { color: var(--score); }
-    #match-result .mr2-killrow.mvp::after { content: 'MVP'; font-size: 0.58rem; letter-spacing: 2px; color: var(--score); border: 1px solid var(--score); padding: 1px 7px; clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 0 100%); }
-    #match-result .mr-actions { width: 100%; margin-top: 14px; display: flex; gap: 12px; }
-    #match-result .mr-actions .lb-play-btn { flex: 1; margin-top: 0; padding: 15px 0; font-size: 1.05rem; }
-    #match-result .mr-actions .lb-play-btn.ghost { background: transparent; color: var(--primary); border: 2px solid var(--primary); }
-    #match-result .mr-actions .lb-play-btn.ghost:active { background: rgba(var(--primary-rgb), 0.15); }
+    /* 压缩档位: 手机横屏 (≤520) */
+    @media (max-height: 520px) {
+      #match-result .mr-hero { flex: 1.22 1 0; }
+      #match-result .mr-info { flex: 1 1 0; padding: 5vh 3.5vw 7vh; }
+      #match-result .mr-verdict { font-size: 11px; }
+      #match-result .mr-tag { font-size: clamp(30px, 7.5vh, 44px); letter-spacing: .06em; }
+      #match-result .mr-tag-line { width: 100px; height: 2px; margin-top: 6px; }
+      #match-result .mr-vs { margin-top: 12px; gap: 10px; }
+      #match-result .mr-fighter .f-ava { width: 34px; height: 34px; }
+      #match-result .mr-fighter .f-name { font-size: 13px; }
+      #match-result .mr-fighter .f-kills { font-size: 11px; }
+      #match-result .mr-vsmark { width: 28px; height: 28px; font-size: 11px; }
+      #match-result .mr-score { font-size: clamp(52px, 14vh, 80px); }
+      #match-result .mr-reason { margin-top: 10px; padding: 6px 18px 6px 22px; font-size: 11px; }
+      #match-result .mr-2v2 { margin-top: 10px; gap: 8px; }
+      #match-result .mr2-team { padding: 6px 10px; }
+      #match-result .mr2-team .t-name { font-size: 12px; letter-spacing: .14em; }
+      #match-result .mr2-team .t-pts { font-size: 18px; }
+      #match-result .mr2-team .t-win { padding: 3px 8px; font-size: 9px; }
+      #match-result .mr2-damage { padding: 4px 10px; font-size: 9px; gap: 10px; }
+      #match-result .mr2-damage .d-bar { height: 5px; }
+      #match-result .mr2-kills { grid-template-columns: repeat(2, 1fr); gap: 5px; }
+      #match-result .mr2-killrow { padding: 4px 8px; gap: 8px; }
+      #match-result .mr2-killrow .k-ava { width: 24px; height: 24px; }
+      #match-result .mr2-killrow .k-name { font-size: 11px; }
+      #match-result .mr2-killrow .k-team { display: none; }
+      #match-result .mr2-killrow .k-num { font-size: 13px; }
+      #match-result .mr-actions { margin-top: 16px; gap: 10px; }
+      #match-result .mr-btn { height: 46px; font-size: 14px; }
+      #match-result .mr-hero::before { right: 32px; width: 2px; }
+      #match-result .mr-hero .mr-heroes { padding: 0 56px 14px 0; }
+      #match-result .mr-hero-tag { padding: 6px 12px; }
+      #match-result .mr-hero-tag .ht-name { font-size: 17px; }
+      #match-result .mr-hero-tag .ht-sub { font-size: 9px; letter-spacing: .2em; }
+      #match-result .mr-2v2hero-main { height: 90%; }
+      #match-result .mr-2v2hero-sub { right: 1%; bottom: 12%; height: 52%; }
+      #match-result .mr-2v2hero-mini { height: 22%; gap: 8px; }
+    }
+    /* 压缩档位: 中矮屏 (≤380) — 藏原因条 + 收紧边距字号 */
+    @media (max-height: 380px) {
+      #match-result[data-2v2="1"] .mr-reason { display: none; }
+      #match-result .mr-info { padding-top: 2vh; padding-bottom: 3vh; }
+      #match-result .mr-score { font-size: clamp(28px, 8vh, 36px); }
+      #match-result .mr-tag { font-size: clamp(16px, 4.5vh, 22px); }
+    }
+    /* 压缩档位: 超矮屏 (≤300) — 触控优先, 藏次要 */
+    @media (max-height: 300px) {
+      #match-result .mr-info { padding-top: 2vh; padding-bottom: 3vh; }
+      #match-result .mr-verdict { display: none; }
+      #match-result .mr-tag-line { display: none; }
+      #match-result .mr-score { font-size: clamp(30px, 8.5vh, 40px); }
+      #match-result .mr-tag { font-size: clamp(18px, 4.8vh, 24px); }
+      #match-result[data-2v2="1"] .mr-reason { display: none; }
+      #match-result .mr-vs { margin-top: 6px; gap: 8px; }
+      #match-result .mr-fighter .f-ava { width: 26px; height: 26px; }
+      #match-result .mr-vsmark { width: 24px; height: 24px; font-size: 10px; }
+      #match-result .mr-reason { margin-top: 6px; padding: 4px 14px 4px 18px; font-size: 10px; }
+      #match-result .mr-actions { margin-top: 8px; }
+      #match-result .mr-btn { height: 44px; font-size: 12px; }
+      #match-result .mr-2v2 { margin-top: 6px; gap: 6px; }
+      #match-result .mr2-damage { display: none; }
+      #match-result .mr2-team { padding: 4px 8px; gap: 6px; }
+      #match-result .mr2-team .t-pts { font-size: 15px; }
+      #match-result .mr2-team .t-name { font-size: 10px; }
+      #match-result .mr2-kills { gap: 4px; }
+      #match-result .mr2-killrow { padding: 2px 6px; gap: 6px; }
+      #match-result .mr2-killrow .k-ava { width: 18px; height: 18px; }
+      #match-result .mr2-killrow .k-name { font-size: 10px; }
+      #match-result .mr2-killrow .k-num { font-size: 12px; }
+      #match-result .mr-hero-tag { padding: 5px 10px; }
+      #match-result .mr-hero-tag .ht-name { font-size: 14px; }
+      #match-result .mr-hero-tag .ht-sub { font-size: 8px; }
+    }
     /* ===== 对方掉线遮罩: 提示等待重连 + 可主动返回大厅 (按钮逻辑由集成者接线) ===== */
     #peer-drop { background: rgba(var(--hp-bg-rgb), 0.96); z-index: 300; }
     #peer-drop .pd-card {
@@ -1498,20 +1670,38 @@
   <!-- 底部 toast 提示 -->
   <div id="toast"></div>
   <!-- 对局结算界面 v0.67: 三态 (胜金/败暗/平中性) + 大比分 + 结算原因 + 大按钮 -->
-  <div id="match-result" class="overlay hidden">
-    <div class="mr-card">
+  <div id="match-result" class="overlay hidden" data-2v2="0">
+    <div class="mr-frame">
+      <span class="mr-corner tl"></span><span class="mr-corner tr"></span>
+      <span class="mr-corner bl"></span><span class="mr-corner br"></span>
+    </div>
+    <div class="mr-band top"></div>
+    <div class="mr-band bottom"></div>
+    <span class="mr-mode" id="mrMode">1V1</span>
+    <!-- 左区: 英雄立绘 (胜方错落 / 1v1 单英雄 + 铭牌) -->
+    <div class="mr-hero">
+      <div class="mr-heroes" id="mrHeroes"></div>
+    </div>
+    <!-- 右区: 信息 (右手操作优先) -->
+    <div class="mr-info">
+      <div class="mr-verdict" id="mrVerdict"></div>
       <div class="mr-tag" id="result-tag"></div>
+      <div class="mr-tag-line"></div>
+      <div class="mr-vs" id="mrVs"></div>
       <div class="mr-score" id="result-score"></div>
       <div class="mr-reason" id="result-reason"></div>
       <!-- 2v2 结算分支: 队伍比分 + 总伤害 + 个人击杀 (仅 2v2 显示) -->
       <div class="mr-2v2 hidden" id="mr2v2">
-        <div class="mr2-score" id="mr2-teamscore">蓝 0 : 0 红</div>
-        <div class="mr2-damage" id="mr2-damage">总伤害 · 蓝 0 : 0 红</div>
+        <div class="mr2-score">
+          <div class="mr2-team blue"><span class="t-name">蓝 队</span><span class="t-win" id="mr2-winflag">胜</span><span class="t-pts" id="mr2-teamscore">0</span></div>
+          <div class="mr2-team red"><span class="t-name">红 队</span><span class="t-pts" id="mr2-teamscore-red">0</span></div>
+        </div>
+        <div class="mr2-damage" id="mr2-damage"></div>
         <div class="mr2-kills" id="mr2-kills"></div>
       </div>
       <div class="mr-actions">
-        <button class="lb-play-btn" id="btn-rematch">再来一局</button>
-        <button class="lb-play-btn ghost" id="btn-result-home">返回大厅</button>
+        <button class="mr-btn primary" id="btn-rematch">再来一局</button>
+        <button class="mr-btn ghost" id="btn-result-home">返回大厅</button>
       </div>
     </div>
   </div>

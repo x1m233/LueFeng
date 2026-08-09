@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>掠锋 · 结算界面 Demo（全屏沉浸版）</title>
+<style>
+/* ============================================================
+   掠锋 对局结算界面 Demo — 全屏沉浸版（仅横屏）
+   布局: 左侧信息区 + 右侧英雄大立绘区, 45° 斜切分界 (硬边语言)
+   三态: 胜金 / 败暗 / 平中性
+   ============================================================ */
+
+:root {
+  --bg-base: #0f172a; --bg-surface: #1e293b; --bg-elevated: #273449;
+  --text-primary: #f1f5f9; --text-secondary: #94a3b8; --text-muted: #64748b;
+  --border: #334155; --border-hi: #475569;
+  --primary: #3b82f6;
+  --score: #fbbf24;
+  --enemy: #ef4444;
+  --ink: #0b1120;
+  --hp-bg: #0a0f14;
+  --state-color: #fbbf24;
+  --state-tint: rgba(251, 191, 36, .06);
+  --font-data: 'Fira Code', 'SF Mono', Consolas, monospace;
+  --font-label: system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  overflow: hidden; background: var(--hp-bg);
+  font-family: var(--font-label); color: var(--text-primary);
+  user-select: none; -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ==================== 全屏场景 (横屏铺满) ==================== */
+.scene {
+  position: fixed; inset: 0;
+  display: flex;
+  background: var(--bg-base);
+}
+/* 顶部三态色带 */
+.scene .top-band {
+  position: absolute; top: 0; left: 0; right: 0; height: 5px; z-index: 10;
+  background: var(--state-color);
+  transition: background 300ms;
+}
+/* 底部三态色带 (更厚, 压轴) */
+.scene .bottom-band {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 10px; z-index: 10;
+  background: var(--state-color);
+  transition: background 300ms;
+}
+/* 右上角模式徽标 */
+.mr-mode {
+  position: absolute; top: 22px; right: 28px; z-index: 10;
+  font: 700 11px var(--font-data); letter-spacing: .26em; color: var(--text-muted);
+  border: 1px solid var(--border); padding: 5px 12px;
+  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%);
+  animation: seqIn 320ms 100ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ==================== 右区: 信息 (右手操作优先) ==================== */
+.panel-info {
+  flex: 0 0 56%; min-width: 0; order: 1;
+  display: flex; flex-direction: column; justify-content: center;
+  padding: 7vh 4.5vw 9vh;
+  gap: 0;
+}
+/* 胜负标签 */
+.mr-tag {
+  font: 700 clamp(52px, 11vh, 88px) var(--font-label);
+  letter-spacing: .4em; text-indent: .4em;
+  color: var(--state-color);
+  animation: seqIn 320ms 80ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.mr-tag-line {
+  width: 150px; height: 4px; margin-top: 10px;
+  background: var(--state-color);
+  animation: seqIn 320ms 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* 对阵小结 (1v1) */
+.mr-vs {
+  display: flex; align-items: center; gap: 14px; margin-top: 26px;
+  animation: seqIn 320ms 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.fighter { display: flex; align-items: center; gap: 10px; }
+.fighter .f-ava {
+  width: 44px; height: 44px; overflow: hidden;
+  background: rgba(0,0,0,.3); border: 2px solid var(--border-hi);
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%);
+}
+.fighter .f-ava img { width: 100%; height: 100%; object-fit: cover; }
+.fighter .f-meta { display: flex; flex-direction: column; gap: 2px; }
+.fighter .f-name { font: 700 14px var(--font-label); letter-spacing: .08em; color: var(--text-primary); }
+.fighter .f-kills { font: 700 12px var(--font-data); color: var(--text-muted); }
+.fighter.win-side .f-ava { border-color: var(--state-color); }
+.fighter.win-side .f-kills { color: var(--score); }
+.vs-mark {
+  width: 36px; height: 36px; flex-shrink: 0;
+  display: grid; place-items: center;
+  background: rgba(0,0,0,.35); border: 1px solid var(--border-hi);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  font: 700 13px var(--font-data); color: var(--score);
+}
+
+/* 大比分 (核心) */
+.mr-score {
+  margin-top: 8px;
+  font: 700 clamp(96px, 22vh, 200px) var(--font-data);
+  line-height: 1; letter-spacing: .01em;
+  color: var(--state-color);
+  animation: seqIn 380ms 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.mr-score .colon { color: var(--text-muted); }
+
+/* 结算原因 */
+.mr-reason {
+  position: relative; align-self: flex-start; margin-top: 18px;
+  padding: 10px 22px 10px 26px;
+  background: rgba(0,0,0,.28); border: 1px solid var(--border);
+  font: 600 14px var(--font-label); letter-spacing: .2em; color: var(--text-secondary);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+  animation: seqIn 320ms 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.mr-reason::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px;
+  background: var(--state-color);
+}
+
+/* ==================== 2v2 左区分支 ==================== */
+.mr2 { display: none; width: 100%; margin-top: 22px; flex-direction: column; gap: 12px; }
+body[data-state="win2v2"] .mr2 { display: flex; animation: seqIn 320ms 260ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.mr2-score { display: flex; gap: 12px; }
+.mr2-team {
+  flex: 1; display: flex; align-items: center; gap: 10px;
+  padding: 12px 16px; border: 1px solid var(--border);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+}
+.mr2-team .t-name { font: 700 14px var(--font-label); letter-spacing: .2em; }
+.mr2-team .t-pts { margin-left: auto; font: 700 30px var(--font-data); }
+.mr2-team.blue { border-color: var(--primary); background: rgba(59,130,246,.09); }
+.mr2-team.blue .t-name, .mr2-team.blue .t-pts { color: var(--primary); }
+.mr2-team.red { border-color: var(--enemy); background: rgba(239,68,68,.07); }
+.mr2-team.red .t-name, .mr2-team.red .t-pts { color: var(--enemy); }
+.mr2-team .t-win {
+  font: 700 10px var(--font-data); letter-spacing: .14em; color: var(--ink);
+  background: var(--score); padding: 4px 10px;
+  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%);
+}
+.mr2-dmg {
+  display: flex; align-items: center; gap: 14px;
+  padding: 10px 16px; border: 1px solid var(--border); background: rgba(0,0,0,.22);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+  font: 600 12px var(--font-data); letter-spacing: .08em; color: var(--text-secondary);
+}
+.mr2-dmg .d-bar { position: relative; flex: 1; height: 9px; background: rgba(0,0,0,.4); border: 1px solid var(--border); }
+.mr2-dmg .d-bar .d-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 58%; background: var(--primary); }
+.mr2-kills { display: flex; flex-direction: column; gap: 6px; }
+.killrow {
+  display: flex; align-items: center; gap: 10px;
+  padding: 7px 14px; background: rgba(0,0,0,.22); border: 1px solid var(--border);
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%);
+  animation: seqIn 280ms var(--dl, 0ms) cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.killrow .k-ava { width: 32px; height: 32px; overflow: hidden; border: 1px solid var(--border-hi); clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%); flex-shrink: 0; }
+.killrow .k-ava img { width: 100%; height: 100%; object-fit: cover; }
+.killrow .k-name { font: 700 13px var(--font-label); color: var(--text-primary); letter-spacing: .05em; }
+.killrow .k-team { font: 600 9px var(--font-data); color: var(--text-muted); letter-spacing: .1em; padding: 2px 8px; border: 1px solid var(--border); }
+.killrow.blue .k-team { color: var(--primary); border-color: var(--primary); }
+.killrow.red .k-team { color: var(--enemy); border-color: var(--enemy); }
+.killrow .k-num { margin-left: auto; font: 700 15px var(--font-data); color: var(--text-secondary); }
+.killrow.mvp { border-color: var(--score); }
+.killrow.mvp .k-num { color: var(--score); }
+.killrow.mvp .k-mvp {
+  font: 700 9px var(--font-data); letter-spacing: .14em; color: var(--score);
+  border: 1px solid var(--score); padding: 3px 9px;
+  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%);
+}
+
+/* 操作按钮 */
+.mr-actions {
+  display: flex; gap: 14px; margin-top: 34px;
+  animation: seqIn 320ms 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.mr-btn {
+  flex: 1; height: 56px; cursor: pointer; position: relative;
+  font: 700 16px var(--font-label); letter-spacing: .18em;
+  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 0 100%);
+  transition: transform 100ms, filter 120ms;
+  touch-action: manipulation;
+}
+.mr-btn:active { transform: translateY(2px); filter: brightness(1.2); }
+.mr-btn.primary { background: var(--primary); color: var(--ink); border: 1px solid var(--primary); }
+.mr-btn.primary::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--score); }
+.mr-btn.ghost { background: transparent; color: var(--text-primary); border: 2px solid var(--border-hi); }
+.mr-btn.ghost::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--text-muted); }
+.mr-btn.ghost:hover { border-color: var(--primary); color: var(--primary); }
+
+/* ==================== 左区: 英雄大立绘 (45° 斜切分界, 镜像) ==================== */
+.panel-hero {
+  flex: 1; position: relative; min-width: 0; order: 0;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 72px) 100%, 0 100%);
+  background: var(--state-tint);
+  transition: background 300ms;
+  animation: heroIn 460ms 60ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes heroIn { from { opacity: 0; transform: translateX(-60px); } to { opacity: 1; transform: none; } }
+/* 斜切分界竖条 (硬边分隔, 右缘) */
+.panel-hero::before {
+  content: ''; position: absolute; right: 60px; top: 0; bottom: 0; width: 5px;
+  background: var(--state-color);
+  transition: background 300ms;
+}
+.panel-hero .heroes {
+  position: absolute; inset: 0;
+  display: flex; align-items: flex-end; justify-content: flex-start;
+  padding: 0 90px 20px 0;
+}
+/* 1v1: 单英雄大立绘 */
+.hero-big { height: 96%; max-width: 100%; }
+.hero-big img { height: 100%; width: auto; max-width: 100%; object-fit: contain; object-position: bottom left; }
+/* 2v2: 上下两队立绘 */
+.heroes-2v2 { flex-direction: column; justify-content: space-between; gap: 8px; padding-bottom: 16px; }
+.hero-row { display: flex; align-items: flex-end; justify-content: flex-start; gap: 14px; width: 100%; }
+.hero-row .h-wrap { position: relative; display: flex; flex-direction: column; align-items: center; }
+.hero-row .h-wrap img { height: 100%; width: auto; max-width: 100%; object-fit: contain; object-position: bottom left; }
+.hero-row.blue-row { height: 46%; }
+.hero-row.red-row { height: 40%; opacity: .82; filter: saturate(.75) brightness(.8); }
+.hero-row .h-tag {
+  position: absolute; top: 4px; right: 4px;
+  font: 700 9px var(--font-data); letter-spacing: .16em;
+  padding: 3px 8px;
+  clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 0 100%);
+}
+.hero-row.blue-row .h-tag { background: rgba(59,130,246,.85); color: #fff; }
+.hero-row.red-row .h-tag { background: rgba(239,68,68,.75); color: #fff; }
+
+/* ==================== 演示切换器 (验收用) ==================== */
+.demo-bar {
+  position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 60;
+  display: flex; gap: 8px; padding: 6px;
+  background: rgba(10, 15, 20, .94); border: 1px solid var(--border);
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
+}
+.demo-bar .db-tip {
+  display: flex; align-items: center; padding: 0 10px;
+  font: 600 10px var(--font-data); letter-spacing: .18em; color: var(--text-muted);
+}
+.demo-bar button {
+  height: 34px; padding: 0 14px; cursor: pointer;
+  border: 1px solid var(--border); background: transparent;
+  color: var(--text-secondary); font: 700 12px var(--font-label); letter-spacing: .1em;
+  transition: border-color 140ms, color 140ms, background 140ms;
+}
+.demo-bar button:hover { border-color: var(--border-hi); color: var(--text-primary); }
+.demo-bar button.active { border-color: var(--primary); background: rgba(59,130,246,.14); color: #ffffff; }
+
+/* ==================== 竖屏提示 (游戏无竖屏) ==================== */
+.rotate-tip {
+  position: fixed; inset: 0; z-index: 100;
+  display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  background: var(--hp-bg);
+}
+.rotate-tip .rt-icon {
+  width: 72px; height: 72px; border: 3px solid var(--text-secondary);
+  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 0 100%);
+  display: grid; place-items: center;
+  font: 700 26px var(--font-data); color: var(--text-secondary);
+  animation: rtSwing 1.6s ease-in-out infinite;
+}
+@keyframes rtSwing { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(90deg); } }
+.rotate-tip .rt-text { font: 700 16px var(--font-label); letter-spacing: .3em; color: var(--text-primary); }
+@media (orientation: portrait) {
+  .rotate-tip { display: flex; }
+  .demo-bar { display: none; }
+}
+
+/* ==================== 矮屏横屏 (真机 430×236 档) ==================== */
+@media (max-height: 420px) {
+  .panel-info { padding: 5vh 3.5vw 7vh; }
+  .mr-tag { font-size: clamp(30px, 7vh, 42px); letter-spacing: .3em; text-indent: .3em; }
+  .mr-tag-line { width: 90px; height: 3px; margin-top: 5px; }
+  .mr-vs { margin-top: 12px; gap: 10px; }
+  .fighter .f-ava { width: 32px; height: 32px; }
+  .fighter .f-name { font-size: 12px; }
+  .fighter .f-kills { font-size: 11px; }
+  .vs-mark { width: 28px; height: 28px; font-size: 11px; }
+  .mr-score { font-size: clamp(56px, 14vh, 88px); }
+  .mr-reason { margin-top: 10px; padding: 6px 16px 6px 20px; font-size: 11px; }
+  .mr2 { margin-top: 10px; gap: 8px; }
+  .mr2-team { padding: 8px 12px; }
+  .mr2-team .t-pts { font-size: 20px; }
+  .mr2-dmg { padding: 6px 12px; font-size: 10px; }
+  .killrow { padding: 4px 10px; }
+  .killrow .k-ava { width: 26px; height: 26px; }
+  .mr-actions { margin-top: 16px; gap: 10px; }
+  .mr-btn { height: 40px; font-size: 13px; }
+  .panel-hero { clip-path: polygon(0 0, 100% 0, calc(100% - 40px) 100%, 0 100%); }
+  .panel-hero::before { right: 32px; width: 4px; }
+  .panel-hero .heroes { padding: 0 56px 12px 0; }
+  .hero-row.blue-row { height: 44%; }
+  .hero-row.red-row { height: 36%; }
+}
+
+/* ---------- 入场 (一次性) ---------- */
+@keyframes seqIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+</style>
+</head>
+<body data-state="win">
+
+<!-- 演示切换器 (验收用) -->
+<div class="demo-bar">
+  <span class="db-tip">验收 · 切换状态</span>
+  <button class="active" data-state="win">1v1 胜利</button>
+  <button data-state="lose">1v1 失败</button>
+  <button data-state="draw">1v1 平局</button>
+  <button data-state="win2v2">2v2 胜利</button>
+</div>
+
+<!-- 竖屏提示 (游戏仅横屏) -->
+<div class="rotate-tip">
+  <div class="rt-icon">↻</div>
+  <div class="rt-text">请旋转至横屏</div>
+</div>
+
+<!-- ==================== 全屏结算场景 ==================== -->
+<div class="scene">
+  <div class="top-band"></div>
+  <div class="bottom-band"></div>
+  <span class="mr-mode" id="mrMode">1V1</span>
+
+  <!-- 左区: 英雄大立绘 (45° 斜切分界) -->
+  <div class="panel-hero">
+    <div class="heroes" id="heroes"></div>
+  </div>
+
+  <!-- 右区: 信息 (右手操作优先) -->
+  <div class="panel-info">
+    <div class="mr-tag" id="mrTag">胜 利</div>
+    <div class="mr-tag-line"></div>
+    <div class="mr-vs" id="mrVs"></div>
+    <div class="mr-score" id="mrScore"></div>
+    <div class="mr-reason" id="mrReason"></div>
+    <div class="mr2" id="mr2v2"></div>
+    <div class="mr-actions">
+      <button class="mr-btn primary" id="btnRematch">再来一局</button>
+      <button class="mr-btn ghost" id="btnHome">返回大厅</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ==================== 演示数据 ==================== */
+const HERO = {
+  wuxiaojun:   { name: '武小钧', team: 'blue' },
+  zhangxuanhao:{ name: '张轩浩', team: 'blue' },
+  huyufan:     { name: '胡宇帆', team: 'red' },
+  wanghaozhe:  { name: '王浩哲', team: 'red' },
+};
+const AVA = (k) => `../../../../public/assets/heroes/${k}-avatar.webp`;
+const POR = (k) => `../../../../public/assets/heroes/${k}-portrait.webp`;
+
+const STATES = {
+  win: {
+    tag: '胜 利', mode: '1V1',
+    fighters: [
+      { key: 'wuxiaojun', kills: 3, win: true },
+      { key: 'zhangxuanhao', kills: 0, win: false },
+    ],
+    score: [3, 0], reason: '先 3 杀获胜',
+    hero: { key: 'wuxiaojun' },   // 右区大立绘: 胜利方
+  },
+  lose: {
+    tag: '失 败', mode: '1V1',
+    fighters: [
+      { key: 'huyufan', kills: 0, win: false },
+      { key: 'wanghaozhe', kills: 3, win: true },
+    ],
+    score: [0, 3], reason: '对方先 3 杀',
+    hero: { key: 'wanghaozhe' },  // 右区大立绘: 对方(胜者)
+  },
+  draw: {
+    tag: '平 局', mode: '1V1',
+    fighters: [
+      { key: 'wuxiaojun', kills: 2, win: false },
+      { key: 'wanghaozhe', kills: 2, win: false },
+    ],
+    score: [2, 2], reason: '时间到 · 平局',
+    hero: { key: 'wuxiaojun' },
+  },
+  win2v2: {
+    tag: '胜 利', mode: '2V2',
+    fighters: [
+      { key: 'wuxiaojun', kills: 6, win: true },
+      { key: 'zhangxuanhao', kills: 4, win: true },
+    ],
+    score: [10, 7], reason: '蓝队 10 分制获胜',
+    team: { blue: 10, red: 7 },
+    dmg: { blue: 12840, red: 9420 },
+    kills: [
+      { key: 'wuxiaojun', kills: 6, mvp: true },
+      { key: 'wanghaozhe', kills: 5, mvp: false },
+      { key: 'zhangxuanhao', kills: 4, mvp: false },
+      { key: 'huyufan', kills: 2, mvp: false },
+    ],
+    heroes2v2: { blue: ['wuxiaojun', 'zhangxuanhao'], red: ['huyufan', 'wanghaozhe'] },
+  },
+};
+
+const STATE_COLOR = { win: '#fbbf24', lose: '#64748b', draw: '#94a3b8', win2v2: '#fbbf24' };
+const STATE_TINT  = { win: 'rgba(251,191,36,.055)', lose: 'rgba(100,116,139,.05)', draw: 'rgba(148,163,184,.05)', win2v2: 'rgba(251,191,36,.055)' };
+
+const $ = (s) => document.querySelector(s);
+
+function renderVs(s) {
+  $('#mrVs').innerHTML = s.fighters.map((f, i) => `
+    <div class="fighter ${f.win ? 'win-side' : ''}">
+      <div class="f-ava"><img src="${AVA(f.key)}" alt=""></div>
+      <div class="f-meta">
+        <span class="f-name">${HERO[f.key].name}</span>
+        <span class="f-kills">击杀 ${f.kills}</span>
+      </div>
+    </div>
+    ${i === 0 ? '<div class="vs-mark">VS</div>' : ''}
+  `).join('');
+}
+
+function renderHeroes(s) {
+  const wrap = $('#heroes');
+  if (s.heroes2v2) {
+    wrap.className = 'heroes heroes-2v2';
+    wrap.innerHTML = `
+      <div class="hero-row blue-row">
+        ${s.heroes2v2.blue.map((k) => `<div class="h-wrap"><span class="h-tag">蓝</span><img src="${POR(k)}" alt=""></div>`).join('')}
+      </div>
+      <div class="hero-row red-row">
+        ${s.heroes2v2.red.map((k) => `<div class="h-wrap"><span class="h-tag">红</span><img src="${POR(k)}" alt=""></div>`).join('')}
+      </div>
+    `;
+  } else {
+    wrap.className = 'heroes';
+    wrap.innerHTML = `<div class="hero-big"><img src="${POR(s.hero.key)}" alt=""></div>`;
+  }
+}
+
+function render2v2(s) {
+  $('#mr2v2').innerHTML = `
+    <div class="mr2-score">
+      <div class="mr2-team blue"><span class="t-name">蓝 队</span><span class="t-win">胜</span><span class="t-pts">${s.team.blue}</span></div>
+      <div class="mr2-team red"><span class="t-name">红 队</span><span class="t-pts">${s.team.red}</span></div>
+    </div>
+    <div class="mr2-dmg">
+      <span>蓝 ${s.dmg.blue.toLocaleString()}</span>
+      <div class="d-bar"><div class="d-fill" style="width:${Math.round(s.dmg.blue / (s.dmg.blue + s.dmg.red) * 100)}%"></div></div>
+      <span>${s.dmg.red.toLocaleString()} 红</span>
+    </div>
+    <div class="mr2-kills">
+      ${s.kills.map((k, i) => `
+        <div class="killrow ${HERO[k.key].team} ${k.mvp ? 'mvp' : ''}" style="--dl:${280 + i * 60}ms">
+          <div class="k-ava"><img src="${AVA(k.key)}" alt=""></div>
+          <span class="k-name">${HERO[k.key].name}</span>
+          <span class="k-team">${HERO[k.key].team === 'blue' ? '蓝' : '红'}</span>
+          <span class="k-num">${k.kills}</span>
+          ${k.mvp ? '<span class="k-mvp">MVP</span>' : ''}
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+function applyState(state) {
+  const s = STATES[state];
+  document.body.dataset.state = state;
+  const root = document.documentElement;
+  root.style.setProperty('--state-color', STATE_COLOR[state]);
+  root.style.setProperty('--state-tint', STATE_TINT[state]);
+
+  $('#mrMode').textContent = s.mode;
+  $('#mrTag').textContent = s.tag;
+  $('#mrScore').innerHTML = `${s.score[0]}<span class="colon"> : </span>${s.score[1]}`;
+  $('#mrReason').textContent = s.reason;
+  renderVs(s);
+  renderHeroes(s);
+  if (state === 'win2v2') render2v2(s);
+
+  // 重播入场动画 (一次性)
+  const scene = document.querySelector('.scene');
+  scene.querySelectorAll('.panel-info > *, .panel-hero').forEach((el) => {
+    el.style.animation = 'none';
+    void el.offsetWidth;
+    el.style.animation = '';
+  });
+}
+
+document.querySelectorAll('.demo-bar button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.demo-bar button').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    applyState(btn.dataset.state);
+  });
+});
+
+applyState('win');
+
+$('#btnRematch').addEventListener('click', () => { $('#mrReason').textContent = '（Demo）再来一局 · 即将重开对局'; });
+$('#btnHome').addEventListener('click', () => { $('#mrReason').textContent = '（Demo）返回大厅 · 设置已保留'; });
+</script>
+</body>
+</html>

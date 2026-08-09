@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.84.0';
+export const CURRENT_VERSION = '0.85.0';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,17 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.85.0',
+    title: '结算界面全面重做（全屏沉浸）',
+    items: [
+      '全新全屏结算界面：左侧英雄立绘（胜者登场 / 2v2 胜方错落叠放）、右侧大比分与操作按钮，横屏沉浸式布局',
+      '胜负三态更鲜明：胜利用主题色（电竞蓝 / 无畏红），失败暗色、平局中性',
+      '2v2 结算升级：双方 4 名英雄击杀排行榜（头像 + 队伍色标 + 全局 MVP 高亮）、队伍比分卡、总伤害对比条',
+      '结算动效：胜负标题扫光、比分滚动跳字、英雄立绘弹性登场、伤害条填充、胜利震动，均为一次性演出不耗电',
+      '手机横屏优化：击杀榜自适应网格，任何屏幕比例都一屏完整显示、不滚动',
+    ],
+  },
   {
     version: '0.84.0',
     title: '修复 3 杀不结算',

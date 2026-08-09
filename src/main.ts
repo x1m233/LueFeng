@@ -309,6 +309,96 @@ export function build2v2Hud(
  *  数据源契约 match_end (mode:'2v2'): winner(blue/red/draw) + teamScores + totalDamage + kills[4]
  *  胜负按 me 队伍转 win/lose/draw; 实施工单收到 match_end 后调用
  *  (export: 作为实施工单接入点) */
+/* ==================== 结算界面 (瓦风全屏): 辅助函数 ==================== */
+const NAME_TO_HERO_ID: Record<string, HeroId> = (() => {
+  const m: Record<string, HeroId> = {};
+  for (const k of Object.keys(HEROES) as HeroId[]) m[HEROES[k].name] = k;
+  return m;
+})();
+const ROLE_LABEL: Record<string, string> = { burst: '爆发型', sustain: '持续型', marksman: '射手型', assassin: '刺客型' };
+
+/** 重播结算入场动画 (一次性, 非热路径允许重动效) */
+function playResultAnim(): void {
+  const wrap = document.getElementById('match-result');
+  if (!wrap) return;
+  wrap.querySelectorAll('.mr-band, .mr-mode, .mr-hero, .mr-info > *, .mr-vs, .mr2-damage, .mr2-kills').forEach((el) => {
+    const e = el as HTMLElement;
+    e.style.animation = 'none';
+    void e.offsetWidth;
+    e.style.animation = '';
+  });
+}
+/** 比分跳字 (一次性) */
+function animateScoreText(el: HTMLElement, a: number, b: number, dur = 620, onDone?: () => void): void {
+  const t0 = performance.now();
+  const ease = (t: number) => 1 - Math.pow(1 - t, 3);
+  const frame = (now: number) => {
+    const p = Math.min(1, (now - t0) / dur);
+    const e = ease(p);
+    el.innerHTML = `${Math.round(a * e)}<span class="colon"> : </span>${Math.round(b * e)}`;
+    if (p < 1) requestAnimationFrame(frame);
+    else onDone?.();
+  };
+  requestAnimationFrame(frame);
+}
+function pulseScoreEl(el: HTMLElement): void {
+  el.classList.remove('score-pulse');
+  void el.offsetWidth;
+  el.classList.add('score-pulse');
+}
+function animateNum(el: HTMLElement, target: number, dur = 480): void {
+  const t0 = performance.now();
+  const ease = (t: number) => 1 - Math.pow(1 - t, 3);
+  const frame = (now: number) => {
+    const p = Math.min(1, (now - t0) / dur);
+    el.textContent = String(Math.round(target * ease(p)));
+    if (p < 1) requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
+/** 1v1 对阵渲染 */
+function render1v1Vs(pKey: HeroId, eKey: HeroId, pKills: number, eKills: number, state: 'win' | 'lose' | 'draw'): void {
+  const vs = document.getElementById('mrVs');
+  if (!vs) return;
+  const pd = HEROES[pKey];
+  const ed = HEROES[eKey];
+  vs.innerHTML =
+    `<div class="mr-fighter ${state === 'win' ? 'win-side' : ''}">` +
+    `<div class="f-ava"><img src="${pd.avatar}" alt=""></div>` +
+    `<div class="f-meta"><span class="f-name">${pd.name}</span><span class="f-kills">击杀 ${pKills}</span></div></div>` +
+    `<div class="mr-vsmark">VS</div>` +
+    `<div class="mr-fighter ${state === 'lose' ? 'win-side' : ''}">` +
+    `<div class="f-ava"><img src="${ed.avatar}" alt=""></div>` +
+    `<div class="f-meta"><span class="f-name">${ed.name}</span><span class="f-kills">击杀 ${eKills}</span></div></div>`;
+}
+/** 1v1 大立绘 + 铭牌 */
+function render1v1Hero(key: HeroId): void {
+  const wrap = document.getElementById('mrHeroes');
+  if (!wrap) return;
+  const def = HEROES[key];
+  wrap.className = 'mr-heroes';
+  wrap.innerHTML =
+    `<div class="mr-hero-big"><img src="${def.portrait}" alt="">` +
+    `<div class="mr-hero-tag"><div class="ht-name">${def.name}</div>` +
+    `<div class="ht-sub">${def.title} · <b>${ROLE_LABEL[def.role] ?? ''}</b></div></div></div>`;
+}
+/** 2v2 立绘: 胜方错落叠放 + 败方角落 */
+function render2v2Heroes(heroNames: string[], winner: 'blue' | 'red' | 'draw'): void {
+  const wrap = document.getElementById('mrHeroes');
+  if (!wrap) return;
+  const entries = heroNames.map((n, i) => ({ key: (NAME_TO_HERO_ID[n] ?? 'wuxiaojun') as HeroId, team: i < 2 ? 'blue' : 'red' }));
+  const winTeam: 'blue' | 'red' = winner === 'red' ? 'red' : 'blue';
+  const winnerKeys = entries.filter((e) => e.team === winTeam).map((e) => e.key);
+  const loserKeys = entries.filter((e) => e.team !== winTeam).map((e) => e.key);
+  wrap.className = 'mr-heroes mr-heroes-2v2';
+  wrap.innerHTML =
+    `<div class="mr-2v2hero-main"><img src="${HEROES[winnerKeys[0]].portrait}" alt=""></div>` +
+    `<div class="mr-2v2hero-sub"><img src="${HEROES[winnerKeys[1] ?? winnerKeys[0]].portrait}" alt=""></div>` +
+    `<div class="mr-2v2hero-mini">${loserKeys.map((k) => `<img src="${HEROES[k].portrait}" alt="">`).join('')}</div>`;
+}
+
+/** 2v2 结算: 队伍比分 + 总伤害 + 个人击杀 (四人 + 全局 MVP) + 胜方立绘错落 */
 export function showResult2v2(data: {
   myTeam: 'blue' | 'red';
   winner: 'blue' | 'red' | 'draw';
@@ -319,40 +409,73 @@ export function showResult2v2(data: {
   reason?: string;
 }): void {
   matchEnded = true;
+  const wrap = document.getElementById('match-result');
+  if (!wrap) return;
   const isDraw = data.winner === 'draw';
   const won = data.winner === data.myTeam;
-  const tagEl = document.getElementById('result-tag');
-  if (tagEl) tagEl.textContent = isDraw ? '平 局' : won ? '胜 利' : '失 败';
+  wrap.dataset['2v2'] = '1';
+  wrap.className = 'overlay hidden ' + (isDraw ? 'draw' : won ? 'win' : 'lose');
+  // 模式/英文小标/标题/原因
+  const mode = document.getElementById('mrMode');
+  if (mode) mode.textContent = '2V2';
+  const verdict = document.getElementById('mrVerdict');
+  if (verdict) verdict.textContent = '// ' + (isDraw ? 'DRAW' : won ? 'VICTORY' : 'DEFEAT');
+  const tag = document.getElementById('result-tag');
+  if (tag) tag.textContent = isDraw ? '平 局' : won ? '胜 利' : '失 败';
+  const reason = document.getElementById('result-reason');
+  if (reason) reason.textContent = data.reason ?? (isDraw ? '平局收场' : won ? '先得 10 分获胜' : '对方先得 10 分');
+  // 大比分跳字
   const scoreEl = document.getElementById('result-score');
-  if (scoreEl) scoreEl.textContent = `${data.teamScores[0]} : ${data.teamScores[1]}`;
-  const reasonEl = document.getElementById('result-reason');
-  if (reasonEl) {
-    reasonEl.textContent = data.reason ?? (isDraw ? '平局收场'
-      : won ? '先得 10 分获胜' : '对方先得 10 分');
-  }
-  const mr2 = document.getElementById('mr2v2');
-  if (mr2) mr2.classList.remove('hidden');
-  const ts = document.getElementById('mr2-teamscore');
-  if (ts) ts.textContent = `蓝 ${data.teamScores[0]} : ${data.teamScores[1]} 红`;
+  if (scoreEl) animateScoreText(scoreEl, data.teamScores[0], data.teamScores[1], 620, () => pulseScoreEl(scoreEl));
+  // 队伍比分卡 + 胜标
+  const tBlue = document.getElementById('mr2-teamscore');
+  const tRed = document.getElementById('mr2-teamscore-red');
+  const winFlag = document.getElementById('mr2-winflag');
+  if (winFlag) winFlag.style.display = isDraw || data.winner === 'red' ? 'none' : '';
+  // 总伤害条
   const dm = document.getElementById('mr2-damage');
-  if (dm) dm.textContent = `总伤害 · 蓝 ${Math.round(data.totalDamage[0])} : ${Math.round(data.totalDamage[1])} 红`;
+  if (dm) {
+    const total = data.totalDamage[0] + data.totalDamage[1];
+    const pct = total > 0 ? Math.round((data.totalDamage[0] / total) * 100) : 50;
+    dm.innerHTML =
+      `<span>蓝 ${Math.round(data.totalDamage[0]).toLocaleString()}</span>` +
+      `<div class="d-bar"><div class="d-fill" style="width:${pct}%"></div></div>` +
+      `<span>${Math.round(data.totalDamage[1]).toLocaleString()} 红</span>`;
+  }
+  // 击杀列表: 4 人, 全局 MVP
   const killsEl = document.getElementById('mr2-kills');
   if (killsEl) {
+    const entries = data.kills.map((n, slot) => ({
+      slot, n, team: (slot < 2 ? 'blue' : 'red') as 'blue' | 'red',
+      key: (NAME_TO_HERO_ID[data.heroNames[slot]] ?? 'wuxiaojun') as HeroId,
+    }));
+    const mvpSlot = entries.reduce((a, b) => (b.n > a.n ? b : a)).slot;
     killsEl.innerHTML = '';
-    const mySlots = data.myTeam === 'blue' ? [0, 1] : [2, 3];
-    const myKills = mySlots.map((slot) => ({ slot, n: data.kills[slot] ?? 0 }));
-    const mvp = myKills.reduce((a, b) => (b.n > a.n ? b : a), myKills[0]);
-    for (const k of myKills) {
+    entries.forEach((k, i) => {
       const row = document.createElement('div');
-      row.className = 'mr2-killrow' + (k.slot === mvp?.slot && k.n > 0 ? ' mvp' : '');
+      row.className = `mr2-killrow ${k.team}` + (k.slot === mvpSlot && k.n > 0 ? ' mvp' : '');
+      row.style.setProperty('--dl', `${280 + i * 60}ms`);
+      const def = HEROES[k.key];
       row.innerHTML =
-        `<span class="k-name">${data.heroNames[k.slot] ?? `玩家${k.slot + 1}`}</span>` +
-        `<span class="k-num">${k.n} 击杀</span>`;
+        `<span class="k-ava"><img src="${def.avatar}" alt=""></span>` +
+        `<span class="k-name">${data.heroNames[k.slot] ?? def.name}</span>` +
+        `<span class="k-team">${k.team === 'blue' ? '蓝' : '红'}</span>` +
+        `<span class="k-num">${k.n}</span>` +
+        (k.slot === mvpSlot && k.n > 0 ? '<span class="k-mvp">MVP</span>' : '');
       killsEl.appendChild(row);
-    }
+    });
+    setTimeout(() => {
+      if (tBlue) animateNum(tBlue, data.teamScores[0]);
+      if (tRed) animateNum(tRed, data.teamScores[1]);
+    }, 380);
   }
-  const wrap = document.getElementById('match-result');
-  if (wrap) wrap.className = 'overlay hidden ' + (isDraw ? 'draw' : won ? 'win' : 'lose');
+  // 立绘: 胜方错落
+  render2v2Heroes(data.heroNames, data.winner);
+  // 隐藏 1v1 对阵
+  const vs = document.getElementById('mrVs');
+  if (vs) vs.innerHTML = '';
+  document.getElementById('mr2v2')?.classList.remove('hidden');
+  playResultAnim();
   showOverlay('match-result', true);
 }
 
@@ -2207,26 +2330,37 @@ async function startMatch(playerHeroId: HeroId, mapId: MapId = 'standard', mode:
     },
   );
 
-  // 10. 胜负结算: 出现胜者后停止循环并弹出结算界面 (v0.67: 三态分明 胜金/败暗/平中性 + 大比分 + 结算原因)
+  // 10. 胜负结算: 出现胜者后停止循环并弹出结算界面 (瓦风全屏: 左立绘 + 右信息, 三态 胜主题/败暗/平中性)
   const showResult = (): void => {
     currentLoop?.stop();
     matchEnded = true; // v0.66: 结算后对方离开不再弹掉线遮罩 (防卡死)
+    const wrap = document.getElementById('match-result');
+    if (!wrap) return;
     // 1v1 结算不显示 2v2 分支 (防残留)
     document.getElementById('mr2v2')?.classList.add('hidden');
+    wrap.dataset['2v2'] = '0';
     const isDraw = sim.winner === 'draw';
     const won = sim.winner === 'player';
+    wrap.className = 'overlay hidden ' + (isDraw ? 'draw' : won ? 'win' : 'lose');
+    const mode = document.getElementById('mrMode');
+    if (mode) mode.textContent = '1V1';
+    const verdict = document.getElementById('mrVerdict');
+    if (verdict) verdict.textContent = '// ' + (isDraw ? 'DRAW' : won ? 'VICTORY' : 'DEFEAT');
     const tagEl = document.getElementById('result-tag');
     if (tagEl) tagEl.textContent = isDraw ? '平 局' : won ? '胜 利' : '失 败';
     const scoreEl = document.getElementById('result-score');
-    if (scoreEl) scoreEl.textContent = `${sim.playerKills} : ${sim.enemyKills}`;
+    if (scoreEl) animateScoreText(scoreEl, sim.playerKills, sim.enemyKills, 620, () => pulseScoreEl(scoreEl));
     const reasonEl = document.getElementById('result-reason');
     if (reasonEl) {
       reasonEl.textContent = isDraw ? '时间到 · 平局收场'
         : won ? '先击杀 3 次获胜'
         : '被先击杀 3 次';
     }
-    const wrap = document.getElementById('match-result');
-    if (wrap) wrap.className = 'overlay hidden ' + (isDraw ? 'draw' : won ? 'win' : 'lose');
+    // 对阵 + 立绘 (胜者大立绘, 平局=玩家)
+    const enemyHeroId = (sim as unknown as { enemyHeroId: HeroId }).enemyHeroId;
+    render1v1Vs(playerHeroId, enemyHeroId, sim.playerKills, sim.enemyKills, isDraw ? 'draw' : won ? 'win' : 'lose');
+    render1v1Hero(isDraw ? playerHeroId : won ? playerHeroId : enemyHeroId);
+    playResultAnim();
     showOverlay('match-result', true);
   };
 
