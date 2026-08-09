@@ -1,4 +1,4 @@
-// 掠锋 — 在线对战服务器入口 (TS 权威, 主开发线 game-60)
+// 掠锋 — 在线对战服务器入口 (TS 权威, 主开发线 game-主线)
 // 职责: 托管 dist 静态文件 + WebSocket 网关 (匹配/对局)
 // v0.73.0 转正: 5560 测试服 → 5555 正式服 (替代 Rust), 静态响应 no-store + gzip
 import { createServer } from 'node:http';
