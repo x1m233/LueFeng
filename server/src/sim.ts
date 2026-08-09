@@ -8,7 +8,7 @@ import { Hero, type DamageKind } from '../../src/core/Hero';
 import { SkillExecutor } from '../../src/core/Skills';
 import type { SkillContext, SkillEffectData } from '../../src/core/Skills';
 import { Match, TIME_LIMIT } from '../../src/core/Match';
-import { createStandardMap, createRingArenaMap, clampRingPosition } from '../../src/core/MapDef';
+import { createStandardMap, createRingArenaMap, createEpochRiftMap, clampRingPosition } from '../../src/core/MapDef';
 import type { MapId, MapDef } from '../../src/core/MapDef';
 import { PickupManager, HEAL_AMOUNT, SUPER_HEAL_AMOUNT } from '../../src/core/Pickups';
 import type { PickupEffectData } from '../../src/core/Pickups';
@@ -144,7 +144,7 @@ export class MatchSim {
   private graceRemaining = 0;
 
   constructor(heroBlue: HeroId, heroRed: HeroId, mapId: MapId = 'standard') {
-    this.map = mapId === 'ring' ? createRingArenaMap() : createStandardMap();
+    this.map = mapId === 'ring' ? createRingArenaMap() : mapId === 'epoch' ? createEpochRiftMap() : createStandardMap();
     this.blue = new Hero(HEROES[heroBlue], 'blue', this.map.blueSpawn);
     this.red = new Hero(HEROES[heroRed], 'red', this.map.redSpawn);
 
@@ -306,7 +306,7 @@ export class TeamSim {
   private graceRemaining = 0;
 
   constructor(heroIds: [HeroId, HeroId, HeroId, HeroId], mapId: MapId = 'standard') {
-    this.map = mapId === 'ring' ? createRingArenaMap() : createStandardMap();
+    this.map = mapId === 'ring' ? createRingArenaMap() : mapId === 'epoch' ? createEpochRiftMap() : createStandardMap();
     const teams: ('blue' | 'red')[] = ['blue', 'blue', 'red', 'red'];
     // 出生点: 同队并排, 蓝左红右 (对齐 Rust TeamSession::new spawns)
     const spawns = [

@@ -3,7 +3,7 @@
 # 5556 已让位给 Rust 权威服务器 (game-copy, 独立部署到 C:\yjh\), 本脚本不再处理.
 # Usage: powershell -NoProfile -ExecutionPolicy Bypass -File deploy-server.ps1
 $ErrorActionPreference = 'Continue'
-$G = 'E:\掠锋\game-封存'
+$G = 'E:\掠锋\game-主线'
 $RH = 'Administrator@124.221.0.97'
 $RDP = 'C:/wwwroot/junhaoPK.com/server'
 

@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.73.2';
+export const CURRENT_VERSION = '0.74.0';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,15 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.74.0',
+    title: '新地图：时光裂隙',
+    items: [
+      '第三张地图「时光裂隙」上线：远古遗迹 / 时间裂隙 / 赛博都市三时代交错战场',
+      '中央时间水晶提供超级回复，三区对称血包鼓励游走与争夺',
+      '选地图界面新增卡片，支持预览与选择',
+    ],
+  },
   {
     version: '0.73.2',
     title: '旧版大厅适配毛玻璃',

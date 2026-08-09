@@ -6,7 +6,7 @@
 // 边界：只读使用 Theme 配色与 QualityConfig，不修改任何共享模块。
 
 import { Application, Container, Rectangle } from 'pixi.js';
-import { createStandardMap, createRingArenaMap, type MapDef } from '@core/MapDef';
+import { createStandardMap, createRingArenaMap, createEpochRiftMap, type MapDef } from '@core/MapDef';
 import { MapRenderer } from '@engine/MapRenderer';
 import { getQualityConfig, setQualityTier } from '@engine/QualityTier';
 import { setPalette, getPaletteKey, PALETTE_NAMES, type PaletteKey } from '@ui/theme/palette';
@@ -30,6 +30,7 @@ let views: MapView[] = [];
 const DEFS: { id: string; def: MapDef }[] = [
   { id: 'standard', def: createStandardMap() },
   { id: 'ring', def: createRingArenaMap() },
+  { id: 'epoch', def: createEpochRiftMap() },
 ];
 
 async function init(): Promise<void> {
@@ -70,6 +71,7 @@ async function init(): Promise<void> {
 
   document.getElementById('btn-export-standard')!.addEventListener('click', () => exportPNG(views[0]));
   document.getElementById('btn-export-ring')!.addEventListener('click', () => exportPNG(views[1]));
+  document.getElementById('btn-export-epoch')!.addEventListener('click', () => exportPNG(views[2]));
 
   window.addEventListener('resize', layout);
   layout();

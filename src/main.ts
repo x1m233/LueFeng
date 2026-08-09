@@ -7,7 +7,7 @@ import { GameApp } from '@engine/GameApp';
 import { InputManager, createEmptyInput } from '@engine/Input';
 import { FixedTimestepLoop } from '@core/GameLoop';
 import { checkVersionAndRefresh } from '@core/versionCheck';
-import { createStandardMap, createRingArenaMap, type MapId } from '@core/MapDef';
+import { createStandardMap, createRingArenaMap, createEpochRiftMap, type MapId } from '@core/MapDef';
 import { MapRenderer } from '@engine/MapRenderer';
 import { Camera } from '@engine/Camera';
 import { Hero } from '@core/Hero';
@@ -1438,7 +1438,7 @@ async function startMatch2v2(mapId: MapId, info: NetMatchStart): Promise<void> {
   const myTeam: 'blue' | 'red' = meIndex < 2 ? 'blue' : 'red';
 
   // 1. 地图 + 摄像机
-  const mapDef = mapId === 'ring' ? createRingArenaMap() : createStandardMap();
+  const mapDef = mapId === 'ring' ? createRingArenaMap() : mapId === 'epoch' ? createEpochRiftMap() : createStandardMap();
   const mapRenderer = new MapRenderer(mapDef, gameApp.quality);
   gameApp.world.addChild(mapRenderer.container);
   const camera = new Camera(gameApp.screen, mapDef.width, mapDef.height);
@@ -1768,7 +1768,7 @@ async function startMatch(playerHeroId: HeroId, mapId: MapId = 'standard', mode:
   const safe = Number(localStorage.getItem('yjh-safe-offset')) || 0;
 
   // 2. 地图
-  const mapDef = mapId === 'ring' ? createRingArenaMap() : createStandardMap();
+  const mapDef = mapId === 'ring' ? createRingArenaMap() : mapId === 'epoch' ? createEpochRiftMap() : createStandardMap();
   const mapRenderer = new MapRenderer(mapDef, gameApp.quality);
   gameApp.world.addChild(mapRenderer.container);
 

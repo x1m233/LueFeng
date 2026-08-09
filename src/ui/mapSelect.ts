@@ -49,6 +49,14 @@ export function initMapSelect(cb: MapSelectCallbacks): void {
       label: '环形',
       tags: ['环形跑道', '中央岛屿', '超级血包'],
     },
+    {
+      id: 'epoch',
+      name: '时光裂隙',
+      desc: '远古遗迹 / 时间裂隙 / 赛博都市三时代交错，中央时间水晶提供超级回复',
+      cls: 'map-epoch',
+      label: '三时代',
+      tags: ['三区交错', '固定血包', '时间水晶'],
+    },
   ];
 
   const preview = document.getElementById('ms2-preview');

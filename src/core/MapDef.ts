@@ -4,7 +4,7 @@
 
 import type { Vec2 } from './types';
 
-export type MapId = 'standard' | 'ring';
+export type MapId = 'standard' | 'ring' | 'epoch';
 
 export interface BridgeRect {
   x: number; y: number; w: number; h: number;
@@ -131,6 +131,39 @@ export function createRingArenaMap(): MapDef {
       superPickup,
       cornerPickups,
     },
+  };
+}
+
+/** 创建第三张地图：时光裂隙 Epoch Rift（v0.74.0）
+ *  三时代交错：左 1/3 远古遗迹 / 中 1/3 时间裂隙 / 右 1/3 赛博都市。
+ *  纯开放矩形场地（无墙/无环形约束，ring 参数 undefined），
+ *  6 普通 + 1 中央超级固定血包，鼓励三区游走与裂隙争夺。 */
+export function createEpochRiftMap(): MapDef {
+  const width = 3000;
+  const height = 1700;
+  const cx = width / 2;   // 1500
+  const cy = height / 2;  // 850
+  // 三区对称固定血包：蓝侧 2 + 裂隙中轴上下 2 + 红侧 2 + 中央超级（时间水晶）
+  const pickupSpawns: Vec2[] = [
+    { x: 420, y: cy - 300 },      // 远古区（蓝侧）上
+    { x: 420, y: cy + 300 },      // 远古区（蓝侧）下
+    { x: cx, y: cy - 500 },       // 裂隙区中轴上（支援争夺）
+    { x: cx, y: cy + 500 },       // 裂隙区中轴下
+    { x: width - 420, y: cy - 300 },  // 赛博区（红侧）上
+    { x: width - 420, y: cy + 300 },  // 赛博区（红侧）下
+    { x: cx, y: cy },             // 中央时间水晶（超级）
+  ];
+  return {
+    id: 'epoch',
+    name: '时光裂隙',
+    description: '三时代交错战场：远古 / 裂隙 / 赛博，中央时间水晶提供超级回复',
+    width, height,
+    center: { x: cx, y: cy },
+    arenaRadius: 360,   // 中央裂隙徽记（比 standard 320 更大）
+    blueSpawn: { x: 450, y: cy },
+    redSpawn: { x: width - 450, y: cy },
+    pickupSpawns,
+    superPickupIndex: 6,
   };
 }
 

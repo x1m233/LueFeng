@@ -100,7 +100,7 @@ export class Matchmaking {
       return;
     }
     this.leaveRoomIfAny(p.id);
-    this.createRoomFor(p, mapId === 'ring' ? 'ring' : 'standard', hero, mode === '2v2' ? '2v2' : '1v1');
+    this.createRoomFor(p, mapId === 'ring' ? 'ring' : mapId === 'epoch' ? 'epoch' : 'standard', hero, mode === '2v2' ? '2v2' : '1v1');
   }
 
   /** 加入房间 (槽位按 mode 交替; 满员即开局) */
@@ -160,7 +160,7 @@ export class Matchmaking {
     this.queue.push({
       playerId: p.id,
       heroId: hero,
-      mapId: mapId === 'ring' ? 'ring' : 'standard',
+      mapId: mapId === 'ring' ? 'ring' : mapId === 'epoch' ? 'epoch' : 'standard',
       mode: mode === '2v2' ? '2v2' : '1v1',
     });
     this.send(ws, { type: 'queueing' });

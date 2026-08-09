@@ -10,7 +10,7 @@ import { SkillExecutor } from './Skills';
 import type { SkillEffectData } from './Skills';
 import { PickupManager, HEAL_AMOUNT, SUPER_HEAL_AMOUNT } from './Pickups';
 import { Match } from './Match';
-import { createStandardMap, createRingArenaMap, clampRingPosition } from './MapDef';
+import { createStandardMap, createRingArenaMap, createEpochRiftMap, clampRingPosition } from './MapDef';
 import type { MapDef } from './MapDef';
 import type { MapId } from './MapDef';
 import type { HeroId } from './types';
@@ -47,7 +47,7 @@ export class TSMatch {
 
   constructor(opts: TSMatchOptions, player: Hero) {
     this.player = player;
-    this.map = opts.mapId === 'ring' ? createRingArenaMap() : createStandardMap();
+    this.map = opts.mapId === 'ring' ? createRingArenaMap() : opts.mapId === 'epoch' ? createEpochRiftMap() : createStandardMap();
     this.enemyHeroId = randomEnemyHeroId(opts.playerId);
     this.enemy = new Hero(HEROES[this.enemyHeroId], 'red', this.map.redSpawn);
     this.ai = new SimpleAI(this.enemy, this.player, opts.difficulty);
