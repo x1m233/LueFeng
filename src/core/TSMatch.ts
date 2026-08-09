@@ -129,6 +129,11 @@ export class TSMatch {
       clampObstacles(this.map, hero.pos);
     }
 
+    // v0.83.0 修复: 死亡复活 (此前只递减 respawnTimer 无人调用 respawn — AI/玩家死后永不复活)
+    // 对齐服务器 sim.ts 逻辑: 倒计时归零 → 回出生点满血复活
+    if (this.player.state === 'dead' && this.player.respawnTimer <= 0) this.player.respawn(this.map.blueSpawn);
+    if (this.enemy.state === 'dead' && this.enemy.respawnTimer <= 0) this.enemy.respawn(this.map.redSpawn);
+
     // 血包系统 (拾取 → 治疗特效 + 绿色飘字)
     this.pickupMgr.tick([this.player, this.enemy], (hero, eff) => {
       this.pending.push({

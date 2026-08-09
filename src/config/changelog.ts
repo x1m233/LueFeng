@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.82.0';
+export const CURRENT_VERSION = '0.83.0';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,14 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.83.0',
+    title: '修复复活问题',
+    items: [
+      '修复单机对局：英雄被击杀后现在会正常复活（5 秒后回出生点满血）',
+      '此前 AI 与玩家死后不会复活，本次已修复',
+    ],
+  },
   {
     version: '0.82.0',
     title: '细节修复与精简',
