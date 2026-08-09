@@ -576,7 +576,12 @@ function initBgm(): void {
 
     // ② 专属音乐关: 开场曲延续 — 从开场界面一路播到大厅不停, 进对局才 stop (0.68 旧行为)
     if (!lobbyBgmOn) {
+      const wasStopped = !started; // v0.87.1: 对局结束回结算 — 起播需渐入
       start(); // 幂等: 在播保持, 已停(对局结束回大厅)从头重播
+      if (wasStopped) {
+        const seg = cur ?? bgmFull;
+        if (seg) { seg.volume = 0; rampTo(seg, bgmVol, 72); } // 72×25ms=1.8s 渐入 (≤2s)
+      }
       return;
     }
 
@@ -603,7 +608,7 @@ function initBgm(): void {
       const startPromise = streaming ? startLobbySeg(0, true) : playLobbyFull();
       startPromise.then((ok2) => {
         if (!ok2 || !lobbyCur || gen !== bgmGen) return;
-        const steps = 40;
+        const steps = 36; // v0.87.1: 渐入 1.8s (≤2s)
         let s = 0;
         fadeTimer = setInterval(() => {
           s++;

@@ -450,6 +450,7 @@ export function playFinisher(opts: {
   };
   // 全屏脉冲 (一次性色闪 0.8s, 胜=瓦红 / 败=暗灰)
   sound.play('hit'); sound.play('skill'); // v0.87.0: 冻结段终结冲击 (重低频 + 下滑)
+  resumeLobbyBgm(); // v0.87.1: 大厅音乐从终结那一刻切入 (已停时从头重播 + 1.8s 渐入)
   const pulse = document.getElementById('finisher-pulse');
   if (pulse) {
     pulse.className = 'finisher-pulse ' + (opts.won ? 'win' : 'lose');
