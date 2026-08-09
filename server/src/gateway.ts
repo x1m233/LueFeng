@@ -14,6 +14,7 @@ export function setupGateway(wss: WebSocketServer, mm: Matchmaking): void {
       try {
         msg = JSON.parse(String(raw)) as C2S;
       } catch {
+        console.warn('[gateway] 忽略无法解析的消息', String(raw).slice(0, 120));
         return;
       }
       // 任何消息都记为活跃 (失联/断线判定基准)

@@ -7,6 +7,7 @@
 
 import type { Hero } from './Hero';
 import type { InputState } from '@engine/Input';
+import { ALL_HERO_IDS } from './types';
 import type { HeroId } from './types';
 import {
   distanceBand,
@@ -25,7 +26,7 @@ export interface PickupInfo {
 
 /** 随机选择 AI 对手英雄 (四英雄随机, 且不等于玩家所选) */
 export function randomEnemyHeroId(playerId: HeroId): HeroId {
-  const others = (['wuxiaojun', 'zhangxuanhao', 'huyufan', 'wanghaozhe'] as HeroId[]).filter((id) => id !== playerId);
+  const others = ALL_HERO_IDS.filter((id) => id !== playerId);
   return others[Math.floor(Math.random() * others.length)];
 }
 

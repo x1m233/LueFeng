@@ -116,10 +116,14 @@ export type S2C =
   | { type: 'pong'; seq: number }
   | { type: 'error'; code: string; message: string };
 
+/** 服务器地址配置 (v0.78.0 收敛 — 公网正式服, 改服务器地址时只动这里) */
+export const SERVER_HOST = '124.221.0.97';
+export const SERVER_PORT = 5555;
+
 /** 服务器地址: 页面从哪加载就连哪的主机
  *  本地开发 (vite, DEV): 连本机 5555 (TS 服务器)
- *  部署 (同端口托管): 页面端口即 WS 端口 (正式版 5555, Rust 同端口托管)
- *  APK 原生 (Capacitor): location.host 是 localhost, 必须连公网正式服 124.221.0.97:5555
+ *  部署 (同端口托管): 页面端口即 WS 端口 (正式版 5555)
+ *  APK 原生 (Capacitor): location.host 是 localhost, 必须连公网正式服
  *  可用 localStorage yjh-server-url 强制覆盖 */
 export function serverUrl(): string {
   const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('yjh-server-url') : null;
@@ -127,8 +131,8 @@ export function serverUrl(): string {
   const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
   const isNative = !!cap?.isNativePlatform?.();
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  if (isNative) return `${proto}://124.221.0.97:5555/ws`;
-  if (import.meta.env.DEV) return `${proto}://${location.hostname || '127.0.0.1'}:5555/ws`;
+  if (isNative) return `${proto}://${SERVER_HOST}:${SERVER_PORT}/ws`;
+  if (import.meta.env.DEV) return `${proto}://${location.hostname || '127.0.0.1'}:${SERVER_PORT}/ws`;
   // 部署: 同端口托管 — 页面来自哪个端口, WS 就连哪个端口 (正式版 5555)
   const port = location.port || '80';
   return `${proto}://${location.hostname || '127.0.0.1'}:${port}/ws`;

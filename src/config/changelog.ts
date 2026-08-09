@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.78.0';
+export const CURRENT_VERSION = '0.79.0';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,14 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.79.0',
+    title: '后台精简优化',
+    items: [
+      '精简历史遗留的测试入口与重复代码，包体更小、加载更快',
+      '服务器地址与地图/英雄清单统一管理，为后续新内容铺路',
+    ],
+  },
   {
     version: '0.78.0',
     title: '设置界面精简',

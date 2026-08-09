@@ -5,6 +5,7 @@
 
 import type { Hero } from '@core/Hero';
 import type { HeroId } from '@core/types';
+import { normalizeMapId } from '@core/MapDef';
 import { WsClient } from './WsClient';
 import { serverUrl, type NetEvent, type NetGameSnap, type NetHeroSnap, type NetRoomPlayer, type NetSnap2v2, type PlayerInfo, type S2C } from './protocol';
 
@@ -301,7 +302,7 @@ export class NetMatch {
       case 'match_start': {
         this.mode = msg.mode === '2v2' ? '2v2' : '1v1';
         const info: NetMatchStart = {
-          mapId: msg.mapId === 'ring' ? 'ring' : msg.mapId === 'epoch' ? 'epoch' : 'standard',
+          mapId: normalizeMapId(msg.mapId),
           mode: this.mode,
           playerHeroId: msg.playerHeroId as HeroId,
           enemyHeroId: msg.enemyHeroId as HeroId,

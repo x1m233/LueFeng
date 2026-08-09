@@ -3,7 +3,9 @@
 // 后台任务: 1s 失联扫描 (对局 6s 判掉线 → 立即判负) + 10s 服务器 ping
 import { WebSocket } from 'ws';
 import { Room, type RoomPlayer } from './room';
+import { ALL_HERO_IDS } from '../../src/core/types';
 import type { HeroId } from '../../src/core/types';
+import { normalizeMapId } from '../../src/core/MapDef';
 import type { MapId } from '../../src/core/MapDef';
 import type { C2S, PlayerInfo, S2C } from '../../src/net/protocol';
 
@@ -32,8 +34,6 @@ interface Queued {
   mapId: MapId;
   mode: '1v1' | '2v2';
 }
-
-const HERO_IDS: readonly HeroId[] = ['wuxiaojun', 'zhangxuanhao', 'huyufan', 'wanghaozhe'];
 
 export class Matchmaking {
   private players = new Map<WebSocket, Player>();
@@ -90,7 +90,7 @@ export class Matchmaking {
       return;
     }
     this.leaveRoomIfAny(p.id);
-    this.createRoomFor(p, mapId === 'ring' ? 'ring' : mapId === 'epoch' ? 'epoch' : 'standard', hero, mode === '2v2' ? '2v2' : '1v1');
+    this.createRoomFor(p, normalizeMapId(mapId), hero, mode === '2v2' ? '2v2' : '1v1');
   }
 
   /** 加入房间 (槽位按 mode 交替; 满员即开局) */
@@ -150,7 +150,7 @@ export class Matchmaking {
     this.queue.push({
       playerId: p.id,
       heroId: hero,
-      mapId: mapId === 'ring' ? 'ring' : mapId === 'epoch' ? 'epoch' : 'standard',
+      mapId: normalizeMapId(mapId),
       mode: mode === '2v2' ? '2v2' : '1v1',
     });
     this.send(ws, { type: 'queueing' });
@@ -214,7 +214,7 @@ export class Matchmaking {
   // --- 内部 ---
 
   private parseHero(id: string): HeroId | null {
-    return (HERO_IDS as readonly string[]).includes(id) ? (id as HeroId) : null;
+    return (ALL_HERO_IDS as readonly string[]).includes(id) ? (id as HeroId) : null;
   }
 
   /** 已在房间/对局 → 先离开 */

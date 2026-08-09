@@ -6,6 +6,11 @@ import type { Vec2 } from './types';
 
 export type MapId = 'standard' | 'ring' | 'epoch';
 
+/** 地图 ID 归一 (v0.78.0: 收敛散落的三目映射 — 非法/未知值回退 standard) */
+export function normalizeMapId(id: string | undefined | null): MapId {
+  return id === 'ring' ? 'ring' : id === 'epoch' ? 'epoch' : 'standard';
+}
+
 export interface BridgeRect {
   x: number; y: number; w: number; h: number;
 }
