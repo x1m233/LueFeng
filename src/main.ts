@@ -2100,12 +2100,11 @@ async function startMatch(playerHeroId: HeroId, mapId: MapId = 'standard', mode:
           if (timerText.style) {
             timerText.style.fill = rem < 60 ? Theme.color.danger.pixi : Theme.color.textSecondary.pixi;
           }
-
-          input.clearTriggers();
-          return;
         }
 
         // 出现胜者 → 停循环 + 弹出结算界面
+        // v0.84.0 修复: 此前 input.clearTriggers/return 残留在此 if 块内, 每帧提前返回,
+        // 导致胜负判定永不执行 — 单机 3:0 不结算 (v0.77.0 删 16s 兜底块时的回归)
         if (sim.winner) showResult();
 
         input.clearTriggers();

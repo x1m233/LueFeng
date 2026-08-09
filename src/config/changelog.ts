@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.83.0';
+export const CURRENT_VERSION = '0.84.0';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,14 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.84.0',
+    title: '修复 3 杀不结算',
+    items: [
+      '修复单机对局：达到 3 杀后现在会正常弹出胜负结算（此前 3:0 后还能继续打）',
+      '对战复活与胜负判定逻辑完善',
+    ],
+  },
   {
     version: '0.83.0',
     title: '修复复活问题',
