@@ -10,6 +10,11 @@ export interface BridgeRect {
   x: number; y: number; w: number; h: number;
 }
 
+/** 掩体/障碍物矩形（不可穿过 + 挡普攻 LOS）；standard/ring 无 */
+export interface ObstacleRect {
+  x: number; y: number; w: number; h: number;
+}
+
 /** 跑道空气墙已删除 (v0.53.7): 环形跑道不再分割, 岛与跑道全通 */
 
 export interface RingMapParams {
@@ -47,6 +52,8 @@ export interface MapDef {
   superPickupIndex: number;
   /** 环形地图专用参数；standard=undefined */
   ring?: RingMapParams;
+  /** 掩体/障碍物矩形列表（不可穿过 + 挡普攻）；无=undefined */
+  obstacles?: ObstacleRect[];
 }
 
 /** 创建大型 1v1 开阔竞技场地图（原版标准地图） */
@@ -153,6 +160,17 @@ export function createEpochRiftMap(): MapDef {
     { x: width - 420, y: cy + 300 },  // 赛博区（红侧）下
     { x: cx, y: cy },             // 中央时间水晶（超级）
   ];
+  // v0.75.0 掩体: 6 个交错竖墙 (三区各 2: 上排/下排交替, 左右镜像对称)
+  // 全部避开出生点光圈 (r95) / 血包拾取半径 (普通 r50, 超级 r70)
+  // y=850 中轴通道贯穿全图 (墙避让 820~880 带), 走位需上下交错绕行
+  const obstacles: ObstacleRect[] = [
+    { x: 170, y: 540, w: 70, h: 280 },    // 远古区 上排
+    { x: 690, y: 880, w: 70, h: 280 },    // 远古区 下排
+    { x: 1180, y: 540, w: 70, h: 280 },   // 裂隙区 上排 (护水晶左侧)
+    { x: 1750, y: 880, w: 70, h: 280 },   // 裂隙区 下排 (镜像)
+    { x: 2240, y: 540, w: 70, h: 280 },   // 赛博区 上排
+    { x: 2760, y: 880, w: 70, h: 280 },   // 赛博区 下排
+  ];
   return {
     id: 'epoch',
     name: '时光裂隙',
@@ -164,6 +182,7 @@ export function createEpochRiftMap(): MapDef {
     redSpawn: { x: width - 450, y: cy },
     pickupSpawns,
     superPickupIndex: 6,
+    obstacles,
   };
 }
 
@@ -195,4 +214,76 @@ export function clampRingPosition(map: MapDef, pos: Vec2): void {
     pos.x = cx + dx * k;
     pos.y = cy + dy * k;
   }
+}
+
+/**
+ * 掩体碰撞推回 (v0.75.0): 把点从障碍矩形内推回最近的矩形边
+ * 每帧每英雄 O(障碍数) 无分配, 与 clampRingPosition 同风格。
+ */
+export function clampObstacles(map: MapDef, pos: Vec2): void {
+  const obs = map.obstacles;
+  if (!obs || obs.length === 0) return;
+  for (let i = 0; i < obs.length; i++) {
+    const o = obs[i];
+    const x1 = o.x, x2 = o.x + o.w, y1 = o.y, y2 = o.y + o.h;
+    // 严格内部才推回 (墙缘不算墙内, 避免贴墙抖动)
+    if (pos.x <= x1 || pos.x >= x2 || pos.y <= y1 || pos.y >= y2) continue;
+    // 在矩形内: 沿最近边推出
+    const dL = pos.x - x1, dR = x2 - pos.x, dT = pos.y - y1, dB = y2 - pos.y;
+    const m = Math.min(dL, dR, dT, dB);
+    if (m === dL) pos.x = x1;
+    else if (m === dR) pos.x = x2;
+    else if (m === dT) pos.y = y1;
+    else pos.y = y2;
+  }
+}
+
+/** 点是否在掩体矩形内部 (开区间: 墙缘不算) */
+export function pointInObstacle(map: MapDef, x: number, y: number): boolean {
+  const obs = map.obstacles;
+  if (!obs) return false;
+  for (let i = 0; i < obs.length; i++) {
+    const o = obs[i];
+    if (x > o.x && x < o.x + o.w && y > o.y && y < o.y + o.h) return true;
+  }
+  return false;
+}
+
+/** 线段 (ax,ay)→(bx,by) 是否被任一掩体截断 (普攻 LOS) — Liang-Barsky 线段-矩形相交 */
+export function segmentBlockedByObstacle(
+  map: MapDef,
+  ax: number, ay: number, bx: number, by: number,
+): boolean {
+  const obs = map.obstacles;
+  if (!obs || obs.length === 0) return false;
+  const dx = bx - ax;
+  const dy = by - ay;
+  for (let i = 0; i < obs.length; i++) {
+    const o = obs[i];
+    // 快速排除: 线段包围盒与矩形不相交
+    const minX = Math.min(ax, bx), maxX = Math.max(ax, bx);
+    const minY = Math.min(ay, by), maxY = Math.max(ay, by);
+    if (maxX < o.x || minX > o.x + o.w || maxY < o.y || minY > o.y + o.h) continue;
+    // Liang-Barsky 参数区间裁剪
+    let t0 = 0, t1 = 1;
+    const p = [-dx, dx, -dy, dy];
+    const q = [ax - o.x, o.x + o.w - ax, ay - o.y, o.y + o.h - ay];
+    let clipped = true;
+    for (let k = 0; k < 4; k++) {
+      if (p[k] === 0) {
+        if (q[k] < 0) { clipped = false; break; }
+      } else {
+        const r = q[k] / p[k];
+        if (p[k] < 0) {
+          if (r > t1) { clipped = false; break; }
+          if (r > t0) t0 = r;
+        } else {
+          if (r < t0) { clipped = false; break; }
+          if (r < t1) t1 = r;
+        }
+      }
+    }
+    if (clipped && t0 <= t1) return true;
+  }
+  return false;
 }

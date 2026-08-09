@@ -207,6 +207,18 @@ export class MapRenderer {
     const g = this.decor;
     const W = this.mapDef.width;
 
+    // v0.75.0 掩体: 实心墙 (深色填充 + 三区边框色 + 顶面高光), 不可穿过 + 挡普攻
+    // 视觉明显区别于可穿装饰 (图腾柱/楼宇剪影为细线条)
+    const obsColor = (x: number): number => (x < 1000 ? 0xffc76b : x < 2000 ? 0xa78bfa : 0x3fd0ff);
+    if (this.mapDef.obstacles) {
+      for (const o of this.mapDef.obstacles) {
+        const col = obsColor(o.x);
+        g.rect(o.x, o.y, o.w, o.h).fill({ color: 0x141c2b, alpha: 0.9 }).stroke({ width: 3, color: col, alpha: 0.85 });
+        g.rect(o.x + 6, o.y + 8, o.w - 12, 10).fill({ color: col, alpha: 0.28 });
+        g.moveTo(o.x + 6, o.y + 26).lineTo(o.x + o.w - 6, o.y + 26).stroke({ width: 1, color: col, alpha: 0.18 });
+      }
+    }
+
     // 1) 远古区: 图腾柱 ×2 (金色, 避开血包/出生点)
     const drawPillar = (px: number): void => {
       g.rect(px - 13, cy - 100, 26, 200).fill({ color: 0xffc76b, alpha: 0.05 }).stroke({ width: 2, color: 0xffc76b, alpha: 0.5 });

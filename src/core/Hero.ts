@@ -83,6 +83,8 @@ export class Hero {
   onDamaged?: (dmg: number, kind: DamageKind) => void;
   /** 普攻命中回调 (音效等由入口注入) */
   onAttack?: () => void;
+  /** 掩体 LOS 检测 (v0.75.0): 普攻发射点→目标 线段是否被掩体截断; 未注入=不检测 */
+  losBlocked?: (ax: number, ay: number, bx: number, by: number) => boolean;
 
   constructor(def: HeroDef, team: Team, spawn: Vec2) {
     this.id = def.id;
@@ -180,6 +182,11 @@ export class Hero {
         this.attackTarget.pos.y - this.pos.y,
       );
       if (dist <= this.stats.attackRange) {
+        // v0.75.0 掩体 LOS: 发射点→目标 被掩体截断则普攻不命中 (不消耗强化/不触发命中回调)
+        if (this.losBlocked && this.losBlocked(this.pos.x, this.pos.y, this.attackTarget.pos.x, this.attackTarget.pos.y)) {
+          this.attackCooldown = 1 / (this.stats.attackSpeed * this.attackSpeedBuffFactor);
+          return;
+        }
         let dmg = this.stats.attackDamage;
         // 强化普攻
         if (this._empoweredAttack) {

@@ -8,7 +8,7 @@ import { Hero, type DamageKind } from '../../src/core/Hero';
 import { SkillExecutor } from '../../src/core/Skills';
 import type { SkillContext, SkillEffectData } from '../../src/core/Skills';
 import { Match, TIME_LIMIT } from '../../src/core/Match';
-import { createStandardMap, createRingArenaMap, createEpochRiftMap, clampRingPosition } from '../../src/core/MapDef';
+import { createStandardMap, createRingArenaMap, createEpochRiftMap, clampRingPosition, clampObstacles, segmentBlockedByObstacle } from '../../src/core/MapDef';
 import type { MapId, MapDef } from '../../src/core/MapDef';
 import { PickupManager, HEAL_AMOUNT, SUPER_HEAL_AMOUNT } from '../../src/core/Pickups';
 import type { PickupEffectData } from '../../src/core/Pickups';
@@ -148,6 +148,12 @@ export class MatchSim {
     this.blue = new Hero(HEROES[heroBlue], 'blue', this.map.blueSpawn);
     this.red = new Hero(HEROES[heroRed], 'red', this.map.redSpawn);
 
+    // v0.75.0 掩体 LOS: 普攻被掩体截断则命中失败 (双端同逻辑)
+    const los = (ax: number, ay: number, bx: number, by: number): boolean =>
+      segmentBlockedByObstacle(this.map, ax, ay, bx, by);
+    this.blue.losBlocked = los;
+    this.red.losBlocked = los;
+
     // 普攻目标互指
     this.blue.attackTarget = { pos: this.red.pos, takeDamage: (dmg: number) => this.red.takeDamage(dmg) };
     this.red.attackTarget = { pos: this.blue.pos, takeDamage: (dmg: number) => this.blue.takeDamage(dmg) };
@@ -273,11 +279,12 @@ export class MatchSim {
     }
   }
 
-  /** 地形边界夹取: 矩形边界 + 环形地图碰撞检测 */
+  /** 地形边界夹取: 矩形边界 + 环形地图碰撞检测 + 掩体碰撞 (v0.75.0) */
   private clampHero(hero: Hero): void {
     hero.pos.x = Math.max(20, Math.min(this.map.width - 20, hero.pos.x));
     hero.pos.y = Math.max(20, Math.min(this.map.height - 20, hero.pos.y));
     clampRingPosition(this.map, hero.pos);
+    clampObstacles(this.map, hero.pos);
   }
 }
 
@@ -318,6 +325,9 @@ export class TeamSim {
     for (let i = 0; i < 4; i++) {
       const hero = new Hero(HEROES[heroIds[i]], teams[i], spawns[i]);
       const idx = i;
+      // v0.75.0 掩体 LOS (2v2 同 1v1 逻辑)
+      hero.losBlocked = (ax: number, ay: number, bx: number, by: number): boolean =>
+        segmentBlockedByObstacle(this.map, ax, ay, bx, by);
       hero.onDamaged = (dmg, kind) => {
         if (kind === 'hit') {
           const big = dmg >= 70;

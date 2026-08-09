@@ -10,7 +10,7 @@ import { SkillExecutor } from './Skills';
 import type { SkillEffectData } from './Skills';
 import { PickupManager, HEAL_AMOUNT, SUPER_HEAL_AMOUNT } from './Pickups';
 import { Match } from './Match';
-import { createStandardMap, createRingArenaMap, createEpochRiftMap, clampRingPosition } from './MapDef';
+import { createStandardMap, createRingArenaMap, createEpochRiftMap, clampRingPosition, clampObstacles, segmentBlockedByObstacle } from './MapDef';
 import type { MapDef } from './MapDef';
 import type { MapId } from './MapDef';
 import type { HeroId } from './types';
@@ -52,6 +52,12 @@ export class TSMatch {
     this.enemy = new Hero(HEROES[this.enemyHeroId], 'red', this.map.redSpawn);
     this.ai = new SimpleAI(this.enemy, this.player, opts.difficulty);
     this.pickupMgr = new PickupManager(this.map);
+
+    // v0.75.0 掩体 LOS: 普攻被掩体截断则命中失败 (双端同逻辑)
+    const los = (ax: number, ay: number, bx: number, by: number): boolean =>
+      segmentBlockedByObstacle(this.map, ax, ay, bx, by);
+    this.player.losBlocked = los;
+    this.enemy.losBlocked = los;
 
     // 攻击目标互指 (60 版机制: 渲染层指示器 + 普攻/追击判定共用; takeDamage 即模拟伤害)
     this.player.attackTarget = { pos: this.enemy.pos, takeDamage: (d) => this.enemy.takeDamage(d) };
@@ -112,7 +118,7 @@ export class TSMatch {
     SkillExecutor.tickPassives(this.player, dt);
     SkillExecutor.tickPassives(this.enemy, dt);
 
-    // 边界限制 (环形地图额外限制: 环形跑道/岛/桥 地形碰撞)
+    // 边界限制 (环形地图额外限制: 环形跑道/岛/桥 地形碰撞; v0.75.0 掩体碰撞)
     for (const hero of [this.player, this.enemy]) {
       if (this.map.id === 'ring') {
         clampRingPosition(this.map, hero.pos);
@@ -120,6 +126,7 @@ export class TSMatch {
         hero.pos.x = Math.max(20, Math.min(this.map.width - 20, hero.pos.x));
         hero.pos.y = Math.max(20, Math.min(this.map.height - 20, hero.pos.y));
       }
+      clampObstacles(this.map, hero.pos);
     }
 
     // 血包系统 (拾取 → 治疗特效 + 绿色飘字)

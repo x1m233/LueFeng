@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.74.0';
+export const CURRENT_VERSION = '0.75.0';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,14 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.75.0',
+    title: '时光裂隙新增掩体',
+    items: [
+      '时光裂隙地图新增 6 座交错掩体（三区各 2）：可躲避走位、阻挡普攻',
+      '掩体贯穿中轴留出通道，上下交错绕行，争夺时间水晶更有策略',
+    ],
+  },
   {
     version: '0.74.0',
     title: '新地图：时光裂隙',
