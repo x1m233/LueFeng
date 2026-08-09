@@ -449,6 +449,7 @@ export function playFinisher(opts: {
     onDone: opts.onDone,
   };
   // 全屏脉冲 (一次性色闪 0.8s, 胜=瓦红 / 败=暗灰)
+  sound.play('hit'); sound.play('skill'); // v0.87.0: 冻结段终结冲击 (重低频 + 下滑)
   const pulse = document.getElementById('finisher-pulse');
   if (pulse) {
     pulse.className = 'finisher-pulse ' + (opts.won ? 'win' : 'lose');
@@ -496,7 +497,10 @@ function finisherTick(dt: number, slowmoStep: () => void): boolean {
     if (f.t >= FINISHER_SLOWMO) { f.phase = 'closeup'; f.t = 0; }
     else slowmoStep(); // 放慢: 模拟以 0.25 速率推进 (世界缓动), 输入零
   } else if (f.phase === 'closeup') {
-    if (f.t >= FINISHER_CLOSEUP) { f.phase = 'freezeFrame'; f.t = 0; }
+    if (f.t >= FINISHER_CLOSEUP) {
+      f.phase = 'freezeFrame'; f.t = 0;
+      sound.play(f.won ? 'victory' : 'defeat'); // v0.87.0: 定格段胜利/失败主题音
+    }
     else {
       if (!f.atkPlayed) { f.atkPlayed = true; playFinisherAtk(); } // 最后一击攻击特效
       slowmoStep(); // 拉近阶段世界继续慢放
@@ -541,6 +545,7 @@ function finisherCamera(camera: Camera): void {
 function playFinisherAtk(): void {
   if (!finisher) return;
   const { killerPos, won } = finisher;
+  sound.play('attack'); // v0.87.0: 最后一击命中声
   const angle = won ? 0 : Math.PI; // 玩家击杀→朝右挥, 敌人击杀→朝左挥
   currentEffectRenderer?.emitSlash(killerPos.x, killerPos.y, angle, true);
   currentEffectRenderer?.emitHitSpark(killerPos.x, killerPos.y, true, won ? 1 : -1, 0);
@@ -587,6 +592,7 @@ export function showResult2v2(data: {
   heroNames: string[];
   reason?: string;
 }): void {
+  resumeLobbyBgm(); // v0.87.0: 结算界面接入大厅音乐 (fadeToLobby 已停时从头重播)
   matchEnded = true;
   const wrap = document.getElementById('match-result');
   if (!wrap) return;
@@ -2566,6 +2572,7 @@ async function startMatch(playerHeroId: HeroId, mapId: MapId = 'standard', mode:
 
   // 10. 胜负结算: 出现胜者后停止循环并弹出结算界面 (瓦风全屏: 左立绘 + 右信息, 三态 胜主题/败暗/平中性)
   const showResult = (): void => {
+    resumeLobbyBgm(); // v0.87.0: 结算界面接入大厅音乐 (fadeToLobby 已停时从头重播)
     currentLoop?.stop();
     matchEnded = true; // v0.66: 结算后对方离开不再弹掉线遮罩 (防卡死)
     const wrap = document.getElementById('match-result');

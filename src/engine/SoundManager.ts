@@ -2,7 +2,7 @@
 // 强反馈优先: 打击感靠「低频冲击 + 高频 tick + 噪声层」叠加
 // 音量/静音配置存 localStorage，与设置界面联动
 
-export type SoundType = 'click' | 'attack' | 'hit' | 'skill' | 'kill' | 'countdown' | 'go';
+export type SoundType = 'click' | 'attack' | 'hit' | 'skill' | 'kill' | 'countdown' | 'go' | 'victory' | 'defeat';
 
 const LS_VOL = 'yjh-volume';
 const LS_MUTE = 'yjh-mute';
@@ -103,6 +103,23 @@ class SoundManager {
         this.tone(784, 0.12, 'triangle', 0.5, t);
         this.tone(1046, 0.2, 'triangle', 0.45, t + 0.08);
         this.noise(0.22, 0.25, 3200, t);
+        break;
+      case 'victory':
+        // 胜利主题 (终结演出定格): 大调上行琶音 + 低音根音 + 噪声爆裂
+        this.tone(131, 1.0, 'sine', 0.6, t);        // 根音 C3
+        this.tone(523, 0.16, 'square', 0.32, t);     // C5
+        this.tone(659, 0.16, 'square', 0.32, t + 0.14); // E5
+        this.tone(784, 0.2, 'triangle', 0.4, t + 0.28); // G5
+        this.tone(1046, 0.5, 'triangle', 0.42, t + 0.44); // C6
+        this.noise(0.5, 0.28, 3600, t);
+        break;
+      case 'defeat':
+        // 失败主题 (终结演出定格): 小调下行 + 低沉收尾
+        this.tone(110, 1.1, 'sine', 0.55, t);        // 根音 A2
+        this.tone(440, 0.2, 'triangle', 0.34, t);     // A4
+        this.tone(349, 0.2, 'triangle', 0.34, t + 0.16); // F4
+        this.tone(294, 0.3, 'sine', 0.36, t + 0.32);  // D4
+        this.tone(220, 0.55, 'sine', 0.34, t + 0.5);  // A3 沉底
         break;
     }
   }

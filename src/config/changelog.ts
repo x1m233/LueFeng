@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.86.0';
+export const CURRENT_VERSION = '0.87.0';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,14 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.87.0',
+    title: '终结演出音效 + 结算音乐',
+    items: [
+      '终结演出加入音效：决胜定格时播放胜利/失败主题音，配合慢放与镜头拉近更有仪式感',
+      '结算界面接入大厅音乐：对局结束回到结算时音乐自动响起，衔接更自然',
+    ],
+  },
   {
     version: '0.86.0',
     title: '终结演出：决胜瞬间的电影感',
