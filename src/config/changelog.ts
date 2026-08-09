@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.87.1';
+export const CURRENT_VERSION = '0.88.0';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,14 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.88.0',
+    title: '结算界面屏幕安全区',
+    items: [
+      '结算界面整体内缩留出安全间距：四角标、色带、英雄立绘、信息区、按钮都不再贴屏幕边缘（适配刘海屏/挖孔屏手机）',
+      '小屏手机适配加强：更矮的屏幕自动缩小安全区、压缩内容，任何比例都一屏完整显示、不滚动',
+    ],
+  },
   {
     version: '0.87.1',
     title: '终结演出音乐时机调整',

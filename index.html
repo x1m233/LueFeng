@@ -429,8 +429,11 @@
     html:not(.ui-old) #map-select .ms2-actions .lb-play-btn.ghost { flex: 0 0 auto; min-width: 78px; padding: 12px 14px; }
     /* ===== 结算画面 (瓦风全屏重做): 左英雄立绘 + 右信息, 三态 胜主题/败暗/平中性, 一屏装下零滚动 ===== */
     #match-result {
+      /* 安全区: 内容整体向屏幕内缩, 不贴边 (用户 2026-08-10 反馈) */
+      --mr-safe-x: clamp(26px, 5vw, 56px);
+      --mr-safe-y: clamp(10px, 1.6vh, 22px);
       background: var(--bg-base); display: flex; flex-direction: row; align-items: stretch;
-      justify-content: stretch; gap: 0; padding: 0; overflow: hidden;
+      justify-content: stretch; gap: 0; padding: var(--mr-safe-y) var(--mr-safe-x); overflow: hidden;
     }
     /* 三态语义色 (随 #match-result.win/lose/draw) */
     #match-result { --state-color: var(--text-secondary); --state-tint: color-mix(in srgb, var(--text-secondary) 7%, transparent); }
@@ -445,7 +448,7 @@
         var(--bg-base);
     }
     /* 战术框线 + 四角红标 */
-    #match-result .mr-frame { position: absolute; inset: 0; pointer-events: none; z-index: 20; }
+    #match-result .mr-frame { position: absolute; inset: var(--mr-safe-y) var(--mr-safe-x); pointer-events: none; z-index: 20; }
     #match-result .mr-frame::before, #match-result .mr-frame::after { content: ''; position: absolute; left: 22px; right: 22px; height: 2px; background: rgba(148,163,184,.16); }
     #match-result .mr-frame::before { top: 16px; } #match-result .mr-frame::after { bottom: 16px; }
     #match-result .mr-corner { position: absolute; width: 26px; height: 26px; border: 2px solid var(--primary); }
@@ -454,13 +457,13 @@
     #match-result .mr-corner.bl { bottom: 10px; left: 10px; border-right: none; border-top: none; }
     #match-result .mr-corner.br { bottom: 10px; right: 10px; border-left: none; border-top: none; }
     /* 顶部/底部三态色带 (左展开) */
-    #match-result .mr-band { position: absolute; left: 0; right: 0; z-index: 10; background: var(--state-color); transform-origin: left center; animation: mrBand 480ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-    #match-result .mr-band.top { top: 0; height: 4px; }
-    #match-result .mr-band.bottom { bottom: 0; height: 12px; animation-delay: 120ms; }
+    #match-result .mr-band { position: absolute; left: var(--mr-safe-x); right: var(--mr-safe-x); z-index: 10; background: var(--state-color); transform-origin: left center; animation: mrBand 480ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+    #match-result .mr-band.top { top: var(--mr-safe-y); height: 4px; }
+    #match-result .mr-band.bottom { bottom: var(--mr-safe-y); height: 12px; animation-delay: 120ms; }
     @keyframes mrBand { from { transform: scaleX(0); } to { transform: scaleX(1); } }
     /* 右上模式徽标 */
     #match-result .mr-mode {
-      position: absolute; top: calc(26px + env(safe-area-inset-top)); right: calc(30px + env(safe-area-inset-right)); z-index: 10;
+      position: absolute; top: calc(var(--mr-safe-y) + 14px); right: calc(var(--mr-safe-x) + 12px); z-index: 10;
       font: 700 12px var(--font-data); letter-spacing: .3em; color: var(--text-muted);
       border: 1px solid var(--border); padding: 6px 14px;
       animation: mrSeq 320ms 100ms cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -487,7 +490,7 @@
     #match-result .mr-2v2hero-mini { position: absolute; right: 0; bottom: 0; height: 24%; z-index: 1; display: flex; align-items: flex-end; gap: 12px; animation: mrSeq 420ms 360ms cubic-bezier(0.22, 1, 0.36, 1) both; }
     #match-result .mr-2v2hero-mini img { height: 100%; width: auto; max-width: 46%; object-fit: contain; object-position: bottom center; opacity: .45; filter: saturate(.35) brightness(.7); }
     /* 右区: 信息 (右手操作优先) */
-    #match-result .mr-info { flex: 0 0 56%; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 7vh 4.5vw 9vh; }
+    #match-result .mr-info { flex: 0 0 56%; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 6.5vh 2.5vw 8vh; }
     #match-result .mr-verdict { font: 700 15px var(--font-data); letter-spacing: .42em; color: var(--state-color); animation: mrSeq 320ms 60ms cubic-bezier(0.22, 1, 0.36, 1) both; }
     #match-result .mr-verdict::before { content: '// '; color: var(--text-muted); }
     #match-result .mr-tag { position: relative; margin-top: 6px; font: italic 900 clamp(52px, 11vh, 88px) var(--font-heading); letter-spacing: .1em; color: var(--state-color); text-shadow: 4px 4px 0 rgba(0, 0, 0, .5); animation: mrTag 460ms 120ms cubic-bezier(0.22, 1, 0.36, 1) both; }
@@ -566,6 +569,7 @@
     @keyframes mrSeq { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
     /* 压缩档位: 中等矮屏 (≤640) — 轻压缩 + 藏原因条 */
     @media (max-height: 640px) {
+      #match-result { --mr-safe-x: clamp(18px, 3.6vw, 40px); --mr-safe-y: clamp(12px, 2.4vh, 24px); }
       #match-result .mr-info { padding-top: 4vh; padding-bottom: 5vh; }
       #match-result[data-2v2="1"] .mr-reason { display: none; }
       #match-result .mr-tag { font-size: clamp(34px, 8vh, 56px); }
@@ -574,6 +578,7 @@
     }
     /* 压缩档位: 手机横屏 (≤520) */
     @media (max-height: 520px) {
+      #match-result { --mr-safe-x: clamp(13px, 2.8vw, 28px); --mr-safe-y: clamp(7px, 1.7vh, 15px); }
       #match-result .mr-hero { flex: 1.22 1 0; }
       #match-result .mr-info { flex: 1 1 0; padding: 5vh 3.5vw 7vh; }
       #match-result .mr-verdict { font-size: 11px; }
@@ -612,6 +617,7 @@
     }
     /* 压缩档位: 中矮屏 (≤380) — 藏原因条 + 收紧边距字号 */
     @media (max-height: 380px) {
+      #match-result { --mr-safe-x: clamp(11px, 2.2vw, 20px); --mr-safe-y: clamp(5px, 1.3vh, 10px); }
       #match-result[data-2v2="1"] .mr-reason { display: none; }
       #match-result .mr-info { padding-top: 2vh; padding-bottom: 3vh; }
       #match-result .mr-score { font-size: clamp(28px, 8vh, 36px); }
@@ -619,15 +625,16 @@
     }
     /* 压缩档位: 超矮屏 (≤300) — 触控优先, 藏次要 */
     @media (max-height: 300px) {
+      #match-result { --mr-safe-x: clamp(9px, 1.8vw, 16px); --mr-safe-y: clamp(4px, 1vh, 7px); }
       #match-result .mr-info { padding-top: 2vh; padding-bottom: 3vh; }
       #match-result .mr-verdict { display: none; }
       #match-result .mr-tag-line { display: none; }
       #match-result .mr-score { font-size: clamp(30px, 8.5vh, 40px); }
       #match-result .mr-tag { font-size: clamp(18px, 4.8vh, 24px); }
-      #match-result[data-2v2="1"] .mr-reason { display: none; }
-      #match-result .mr-vs { margin-top: 6px; gap: 8px; }
-      #match-result .mr-fighter .f-ava { width: 26px; height: 26px; }
-      #match-result .mr-vsmark { width: 24px; height: 24px; font-size: 10px; }
+      #match-result .mr-reason { display: none; } /* 超矮屏 1v1/2v2 都藏原因条 */
+      #match-result .mr-vs { margin-top: 4px; gap: 6px; }
+      #match-result .mr-fighter .f-ava { width: 22px; height: 22px; }
+      #match-result .mr-vsmark { width: 20px; height: 20px; font-size: 8px; }
       #match-result .mr-reason { margin-top: 6px; padding: 4px 14px 4px 18px; font-size: 10px; }
       #match-result .mr-actions { margin-top: 8px; }
       #match-result .mr-btn { height: 44px; font-size: 12px; }
