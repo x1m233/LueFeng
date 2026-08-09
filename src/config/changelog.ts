@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.81.0';
+export const CURRENT_VERSION = '0.82.0';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,14 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.82.0',
+    title: '细节修复与精简',
+    items: [
+      '修复顶部状态栏地图名显示：选择「时光裂隙」不再错误显示为「标准竞技场」',
+      '清理遗留调试输出与无用代码，运行更干净',
+    ],
+  },
   {
     version: '0.81.0',
     title: '代码结构优化',

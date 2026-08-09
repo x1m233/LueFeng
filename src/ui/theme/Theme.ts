@@ -40,6 +40,6 @@ export type { PaletteColor, PaletteKey };
 // 统一 re-export 子模块 Token (组件可直接从子模块 import, 也可从 Theme 取)
 export { chamferPath, chamferClipPath, CHAMFER, type ChamferDir } from './geometry';
 export { DUR, ease } from './motion';
-export { FONT, FS, WEIGHT, BITMAP_CHARSET, DATA_PREFIX } from './typography';
+export { FONT, FS, WEIGHT } from './typography';
 export { getMotionConfig, type MotionConfig } from './quality';
 export { setPalette, getPaletteKey, PALETTES, PALETTE_NAMES } from './palette';

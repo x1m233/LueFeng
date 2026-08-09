@@ -34,9 +34,3 @@ export const WEIGHT = {
   bold: 700,
   black: 800,
 } as const;
-
-/** BitmapText 字符集 — HUD 数字专用 (预渲染纹理复用) */
-export const BITMAP_CHARSET = '0123456789:.!|s%+-/';
-
-/** 双竖线数据前缀 (品牌印记: 终端/军用 HUD 语法) */
-export const DATA_PREFIX = '|| ';

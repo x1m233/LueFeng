@@ -8,6 +8,9 @@ import { InputManager, createEmptyInput } from '@engine/Input';
 import { FixedTimestepLoop } from '@core/GameLoop';
 import { checkVersionAndRefresh } from '@core/versionCheck';
 import { createStandardMap, createRingArenaMap, createEpochRiftMap, type MapDef, type MapId } from '@core/MapDef';
+
+/** 地图显示名 (v0.82.0: 修正 epoch 在顶部状态栏显示成「标准竞技场」的 bug) */
+const MAP_NAMES: Record<MapId, string> = { standard: '标准竞技场', ring: '环形竞技场', epoch: '时光裂隙' };
 import { MapRenderer } from '@engine/MapRenderer';
 import { Camera } from '@engine/Camera';
 import { Hero } from '@core/Hero';
@@ -450,7 +453,7 @@ function refreshLobby(): void {
   const verEl = document.getElementById('lb-ver');
   if (verEl) verEl.textContent = `v${CURRENT_VERSION}`;
   const mapEl = document.getElementById('lb-map');
-  if (mapEl) mapEl.textContent = getSelectedMapId() === 'ring' ? '环形竞技场' : '标准竞技场';
+  if (mapEl) mapEl.textContent = MAP_NAMES[getSelectedMapId()] ?? '标准竞技场';
 }
 
 /** AI 难度 localStorage key (v0.60.0) */
@@ -1775,7 +1778,6 @@ async function startMatch2v2(mapId: MapId, info: NetMatchStart): Promise<void> {
   currentLoop = loop;
   // v0.72.8: 在线也统一独立 rAF 双循环 (与单机同结构, 高刷屏更稳)
   loop.start();
-  console.log('[掠锋] 2v2 对局开始', { me: meIndex, heroes: teamHeroes.map((h) => h.def.name) });
 }
 
 async function startMatch(playerHeroId: HeroId, mapId: MapId = 'standard', mode: 'ai' | 'online' = 'ai', startInfo?: NetMatchStart) {
@@ -2232,7 +2234,6 @@ async function startMatch(playerHeroId: HeroId, mapId: MapId = 'standard', mode:
   currentLoop = loop;
   // v0.72.8: 统一独立 rAF 双循环 — 单机与在线同结构 (v0.60 node 版机制, 高刷屏手机走路/移动最稳)
   loop.start();
-  console.log('[掠锋] 对局开始', { player: playerHero.def.name, enemy: enemyHero.def.name });
 }
 
 main().catch((err) => {
