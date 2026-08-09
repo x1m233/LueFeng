@@ -7,6 +7,20 @@
 import './intro.css';
 import { enterFullscreenLandscape, fullscreenSupported, showIosFullscreenTip } from './fullscreen';
 
+/** 全局 BGM 控制器句柄 (v0.81.0: 收敛散落的 window.__introBgm 强转; 由本模块挂载/访问) */
+export interface IntroBgmHandle {
+  start(): Promise<void>;
+  stop(): void;
+  stopNow(): void;
+  setVolume(v: number): void;
+  fadeToLobby(): void;
+}
+
+/** 读取全局 BGM 控制器 (未初始化时返回 undefined, 调用方用 ?. 防护) */
+export function getIntroBgm(): IntroBgmHandle | undefined {
+  return (window as unknown as { __introBgm?: IntroBgmHandle }).__introBgm;
+}
+
 /** 片头 HTML 结构 (原 index.html #intro 段, 拆分后由本模块注入) */
 const INTRO_HTML = `
   <!-- 片头动画 v4.4: 入口按钮 → 全屏横屏 → 缓冲2s → 电影感开场 (实装自 intro-copy) -->
@@ -616,7 +630,8 @@ function initBgm(): void {
   // 启动时机由全屏入口按钮控制(点击按钮后缓冲再 start), 见 ④。
   // 注意: 手机浏览器拦截带声音的自动播放, 但按钮点击是用户手势,
   // 点击后调用 start() 可正常播放。
-  (window as unknown as { __introBgm?: { start(): Promise<void>; stop(): void; stopNow(): void; setVolume(v: number): void; fadeToLobby(): void } }).__introBgm = { start, stop, stopNow, setVolume, fadeToLobby };
+  // 挂载全局 BGM 控制器 (main.ts 经 getIntroBgm() 访问)
+  (window as unknown as { __introBgm?: IntroBgmHandle }).__introBgm = { start, stop, stopNow, setVolume, fadeToLobby };
 }
 
 /* ---------- ④ 全屏入口: 点击按钮 → 强制全屏横屏 → 起播音乐 → 加载小圆圈 →
@@ -641,8 +656,8 @@ function initEntry(): void {
     // 2. 立即起播音乐: 必须在用户手势(click)内调用 play(),
     //    否则 setTimeout 内调用会被移动端自动播放策略静默拦截。
     //    返回 Promise: 首段音频就绪时 resolve(含 4s 兜底)。
-    const ready = (window as unknown as { __introBgm?: { start(): Promise<void> } }).__introBgm
-      ? (window as unknown as { __introBgm: { start(): Promise<void> } }).__introBgm.start()
+    const ready = getIntroBgm()
+      ? getIntroBgm()!.start()
       : Promise.resolve();
 
     // 3. 缓冲: 按钮 loading + 小圆圈转圈

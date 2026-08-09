@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.80.0';
+export const CURRENT_VERSION = '0.81.0';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,14 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.81.0',
+    title: '代码结构优化',
+    items: [
+      '统一背景音乐控制入口，消除重复代码，运行更稳定',
+      '内部结构调整，为后续新功能做准备',
+    ],
+  },
   {
     version: '0.80.0',
     title: '对局引擎重构（更稳更顺）',

@@ -26,7 +26,7 @@ import { TSMatch } from '@core/TSMatch';
 import { toRenderEffect, type WasmEvent, type WasmInput } from '@core/SimTypes';
 import { NetMatch, type NetMatchStart } from '@net/NetMatch';
 import { Theme, applyThemeToDOM, setPalette, PALETTES, PALETTE_NAMES, type PaletteKey, type PaletteColor } from '@ui/theme/Theme';
-import { mountIntro, initIntro, playIntro } from '@ui/intro';
+import { mountIntro, initIntro, playIntro, getIntroBgm } from '@ui/intro';
 import { initLobbyBg } from '@ui/lobbyBg';
 import { initHeroSelect, hideSkillPop } from '@ui/heroSelect';
 import { initMapSelect, getSelectedMapId } from '@ui/mapSelect';
@@ -383,7 +383,7 @@ function showOverlay(id: string, visible: boolean): void {
 
 /** v0.68.4→v0.69: 进入/回到大厅 → 开场曲与大厅曲 crossfade (intro.ts fadeToLobby 统一处理开关/降级) */
 function resumeLobbyBgm(): void {
-  (window as unknown as { __introBgm?: { fadeToLobby(): void } }).__introBgm?.fadeToLobby();
+  getIntroBgm()?.fadeToLobby();
 }
 
 /** v0.68.6: 音乐设置 localStorage — 大厅播放开关(默认开) / 音乐音量(0~100, 默认 80) */
@@ -414,7 +414,7 @@ function readBgmVolume(): number {
 /** 应用音乐音量 (设置页滑杆实时调用; 持久化 + 同步 BGM) */
 function applyBgmVolume(v: number): void {
   localStorage.setItem(BGM_VOL_KEY, String(v));
-  (window as unknown as { __introBgm?: { setVolume(v: number): void } }).__introBgm?.setVolume(v / 100);
+  getIntroBgm()?.setVolume(v / 100);
 }
 
 /** 顶部导航标签激活态: 大厅与设置界面的"游戏/设置"标签联动 (v0.54.3) */
@@ -969,7 +969,7 @@ function setupSettings(): void {
     const on = readBgmLobby() === '1';
     localStorage.setItem(BGM_LOBBY_KEY, on ? '0' : '1');
     if (on) {
-      (window as unknown as { __introBgm?: { stop(): void } }).__introBgm?.stop(); // 关闭: 立即停止大厅音乐
+      getIntroBgm()?.stop(); // 关闭: 立即停止大厅音乐
     } else {
       resumeLobbyBgm(); // 开启: 立即恢复大厅音乐
     }
@@ -988,8 +988,8 @@ function setupSettings(): void {
     localStorage.setItem(LOBBY_BGM_KEY, on ? '0' : '1');
     if (on) {
       // 关闭: 立即停全部音乐(含专属曲), 从开场曲 0 重播 → 回归开场曲延续 (v0.72.5: stopNow 防叠播)
-      (window as unknown as { __introBgm?: { stopNow(): void; start(): Promise<void> } }).__introBgm?.stopNow();
-      void (window as unknown as { __introBgm?: { start(): Promise<void> } }).__introBgm?.start();
+      getIntroBgm()?.stopNow();
+      void getIntroBgm()?.start();
       toast('已切换为开场曲延续');
     } else {
       // 开启: 立即切换到大厅专属音乐 (crossfade)
@@ -1009,7 +1009,7 @@ function setupSettings(): void {
   lobbyStreamBtn?.addEventListener('click', () => {
     const on = readLobbyStream() === '1';
     localStorage.setItem(LOBBY_STREAM_KEY, on ? '0' : '1');
-    const intro = (window as unknown as { __introBgm?: { stopNow(): void; start(): Promise<void> } }).__introBgm;
+    const intro = getIntroBgm();
     if (readLobbyBgm() === '1' && intro) {
       // 专属音乐开启: 立即停旧曲, 重启专属音乐, 按新传输方式(完整/流式)重新播放 (v0.72.5: stopNow 防叠播)
       intro.stopNow();
@@ -1541,7 +1541,7 @@ interface SimDriver {
  *  数据源: NetMatch.snap2v2 (heroes[4] + me + teamScores + totalDamage), 事件全量下发不翻转 */
 async function startMatch2v2(mapId: MapId, info: NetMatchStart): Promise<void> {
   cleanupMatch();
-  (window as unknown as { __introBgm?: { stop(): void } }).__introBgm?.stop(); // 真正进入对局: 停止开场背景音乐 (此前延续至大厅)
+  getIntroBgm()?.stop(); // 真正进入对局: 停止开场背景音乐 (此前延续至大厅)
   const net = currentNetMatch;
   if (!net || !info.heroes) {
     toast('2v2 对局信息缺失');
@@ -1780,7 +1780,7 @@ async function startMatch2v2(mapId: MapId, info: NetMatchStart): Promise<void> {
 
 async function startMatch(playerHeroId: HeroId, mapId: MapId = 'standard', mode: 'ai' | 'online' = 'ai', startInfo?: NetMatchStart) {
   cleanupMatch();
-  (window as unknown as { __introBgm?: { stop(): void } }).__introBgm?.stop(); // 真正进入对局: 停止开场背景音乐 (此前延续至大厅)
+  getIntroBgm()?.stop(); // 真正进入对局: 停止开场背景音乐 (此前延续至大厅)
 
   // 全局安全区: 所有 HUD 元素 (血条/比分/按钮) 向屏幕中心内移，避开刘海屏/圆角
   const safe = Number(localStorage.getItem('yjh-safe-offset')) || 0;
