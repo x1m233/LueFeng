@@ -18,12 +18,6 @@ export function fullscreenSupported(): boolean {
 }
 
 /** 是否支持横屏锁定 (iPhone Safari 只读; Android Chrome / 桌面支持) */
-export function canLockLandscape(): boolean {
-  if (IS_IPHONE) return false;
-  const o = screen.orientation as OrientationAny | undefined;
-  return typeof o?.lock === 'function';
-}
-
 /** 锁横屏 (失败静默: 平台不支持则靠物理旋转 + #rotate-tip 提示) */
 export function lockLandscape(): void {
   try {

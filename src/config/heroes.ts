@@ -110,7 +110,3 @@ export const HEROES: Record<HeroId, HeroDef> = {
     ],
   },
 };
-
-export function getHeroDef(id: HeroId): HeroDef {
-  return HEROES[id];
-}

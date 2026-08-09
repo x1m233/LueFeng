@@ -30,31 +30,3 @@ export const ease = {
   /** 线性 — 按下 (无迟疑) */
   linear: (t: number) => t,
 };
-
-/**
- * 简易 tween 驱动器: from→b, 每帧回调 onUpdate
- * 用于屏幕过渡/非热路径动画 (HUD 热路径用脏标记, 不用 tween)
- */
-export function tween(
-  from: number,
-  to: number,
-  durationMs: number,
-  onUpdate: (v: number) => void,
-  easing: (t: number) => number = ease.out,
-): Promise<void> {
-  return new Promise((resolve) => {
-    if (durationMs <= 0) {
-      onUpdate(to);
-      resolve();
-      return;
-    }
-    const start = performance.now();
-    const step = (now: number) => {
-      const t = Math.min(1, (now - start) / durationMs);
-      onUpdate(from + (to - from) * easing(t));
-      if (t < 1) requestAnimationFrame(step);
-      else resolve();
-    };
-    requestAnimationFrame(step);
-  });
-}

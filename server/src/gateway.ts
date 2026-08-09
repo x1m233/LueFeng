@@ -20,7 +20,7 @@ export function setupGateway(wss: WebSocketServer, mm: Matchmaking): void {
       mm.touch(ws);
       switch (msg.type) {
         case 'join':
-          // 进入大厅 (改名) 或断线重连认领 (带 playerId + roomId)
+          // 进入大厅 (改名)
           mm.handleJoin(ws, msg.name, msg.playerId ?? null, msg.roomId ?? null);
           break;
         case 'create_room':

@@ -1,6 +1,6 @@
 // 掠锋 — 在线对战服务器入口 (TS 权威, 主开发线 game-主线)
 // 职责: 托管 dist 静态文件 + WebSocket 网关 (匹配/对局)
-// v0.73.0 转正: 5560 测试服 → 5555 正式服 (替代 Rust), 静态响应 no-store + gzip
+// v0.73.0 转正: TS 服务器 5555 正式服, 静态响应 no-store + gzip (v0.76.0 起 gzip 缓存)
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { readFile } from 'node:fs';
@@ -12,7 +12,7 @@ import { WebSocketServer } from 'ws';
 import { setupGateway } from './gateway';
 import { Matchmaking } from './matchmaking';
 
-// 正式服 (TS 权威): 5555 端口 — 替代 Rust 服务器, 与前端同端口托管
+// 正式服 (TS 权威): 5555 端口 — 与前端同端口托管静态 + WS 网关
 const PORTS: { port: number; distName: string; ws: boolean; tag: string }[] = [
   { port: 5555, distName: 'dist', ws: true, tag: '掠锋 正式服 (TS 权威 60架构)' },
 ];

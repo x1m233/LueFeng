@@ -58,8 +58,6 @@ let lobbyMode: 'solo' | 'multi' = 'solo';
 let onlineMatching = false;
 /** 我方槽位 (0=蓝方 1=红方; 服务器 RoomJoined 下发) */
 let onlineMyIndex = 0;
-/** 对局中对方离开时间戳 (在线: 超过宽限未重连则结束) */
-let netPeerLeftAt = 0;
 /** v0.66 结算已完成标志: 已弹结算画面后, 对方离开不再弹掉线遮罩 (遮罩无退出路径且宽限逻辑依赖已停的 loop → 卡死) */
 let matchEnded = false;
 /** 本机玩家名 (localStorage 持久化) */
@@ -667,14 +665,6 @@ async function connectOnline(): Promise<void> {
         }
         toast(message);
       },
-      onPeerResume: () => {
-        // v0.66: 不再依赖全屏遮罩 — 只要对方离开过 (netPeerLeftAt 非 0) 即恢复计时并提示
-        if (netPeerLeftAt !== 0) {
-          netPeerLeftAt = 0;
-          hidePeerLeftOverlay();
-          toast('对方已重连，对局继续');
-        }
-      },
       onDisconnect: () => {
         toast('与服务器断开连接');
         setOnlineStatus('已断开');
@@ -1184,12 +1174,6 @@ function enterFullscreen(): void {
   });
 }
 
-/** v0.66: 对方掉线不再弹全屏遮罩 (改为轻提示, 不暂停对局) */
-/** 静态遮罩 #peer-drop 保留供未来 UI 使用; 返回大厅按钮 #btn-peer-exit 逻辑由集成者接线 */
-function hidePeerLeftOverlay(): void {
-  document.getElementById('peer-drop')?.classList.add('hidden');
-}
-
 /** 底部 toast 提示 */
 function toast(msg: string): void {
   const el = document.getElementById('toast');
@@ -1382,7 +1366,6 @@ async function main() {
 
 /** 清理上一局的所有渲染对象与循环 */
 function cleanupMatch(): void {
-  hidePeerLeftOverlay();
   currentLoop?.stop();
   currentLoop = null;
   lastHud?.destroy(); // 移除 resize 监听，避免跨对局累积
@@ -1686,19 +1669,6 @@ async function startMatch2v2(mapId: MapId, info: NetMatchStart): Promise<void> {
           if (timerText.style) timerText.style.fill = rem < 60 ? Theme.color.danger.pixi : Theme.color.textSecondary.pixi;
         }
 
-        // 在线: 对方队伍掉线宽限超时 → 结束 (服务器已判负, 兜底回大厅)
-        if (netPeerLeftAt && performance.now() - netPeerLeftAt > 16000) {
-          showOverlay('match-result', false);
-          cleanupMatch();
-          currentNetMatch?.destroy();
-          currentNetMatch = null;
-          showOverlay('lobby', true);
-          setLobbyMode('multi');
-          toast('对局结束（对方离开）');
-          input.clearTriggers();
-          return;
-        }
-
         // 结算 (服务器快照携带队伍胜者)
         if (net.teamWinner && !matchEnded) {
           showResult2v2FromNet();
@@ -1817,7 +1787,6 @@ async function startMatch(playerHeroId: HeroId, mapId: MapId = 'standard', mode:
     );
     net.setPlayer(playerHero);
     net.bindEnemy(enemyHero);
-    netPeerLeftAt = 0; // 清空对方离开标记 (本局内重新计时)
     sim = net;
   } else {
     // AI 模式: TS 本地模拟 (v0.73 还原 60 版 node 架构手感 — Hero.tick + SkillExecutor + SimpleAI 主线程直接推进,
@@ -2157,17 +2126,7 @@ async function startMatch(playerHeroId: HeroId, mapId: MapId = 'standard', mode:
           if (timerText.style) {
             timerText.style.fill = rem < 60 ? Theme.color.danger.pixi : Theme.color.textSecondary.pixi;
           }
-        }
 
-        // 在线: 对方离开超宽限未重连 (服务器 15s) → 结束回首页 (保持多人在线选中)
-        if (mode === 'online' && netPeerLeftAt && performance.now() - netPeerLeftAt > 16000) {
-          showOverlay('match-result', false);
-          cleanupMatch();
-          currentNetMatch?.destroy();
-          currentNetMatch = null;
-          showOverlay('lobby', true);
-          setLobbyMode('multi');
-          toast('对局结束（对方离开）');
           input.clearTriggers();
           return;
         }

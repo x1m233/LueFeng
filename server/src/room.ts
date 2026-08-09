@@ -19,7 +19,6 @@ export interface RoomPlayer {
   heroId: HeroId;
   slot: number;
   lastSeen: number;
-  disconnected: boolean;
 }
 /** 1v1 快照按红方视角翻转事件 (对齐 Rust flip_event: 名字互换 + team/side 翻转; pickup 不变) */
 function flipEvent(e: NetEvent): NetEvent {
@@ -118,7 +117,7 @@ export class Room {
   /** 广播给在线玩家 */
   broadcast(msg: S2C): void {
     for (const p of this.players) {
-      if (p && !p.disconnected) this.sendTo(p.slot, msg);
+      if (p) this.sendTo(p.slot, msg);
     }
   }
 
@@ -186,7 +185,7 @@ export class Room {
       };
       for (let i = 0; i < 4; i++) {
         const p = this.players[i];
-        if (!p || p.disconnected) continue;
+        if (!p) continue;
         this.sendTo(i, msg);
       }
     } else {
@@ -196,7 +195,7 @@ export class Room {
       const ek = sim.match.enemyKills;
       for (let i = 0; i < 4; i++) {
         const p = this.players[i];
-        if (!p || p.disconnected || i >= 2) continue;
+        if (!p || i >= 2) continue;
         const winner = i === 0
           ? (winnerTeam === 'blue' ? 'player' : winnerTeam === 'red' ? 'enemy' : 'draw')
           : (winnerTeam === 'blue' ? 'enemy' : winnerTeam === 'red' ? 'player' : 'draw');
@@ -208,7 +207,7 @@ export class Room {
     this.onEnd?.(this);
   }
 
-  /** 宽限期满判负: 掉线者判负, 存活者胜 (2v2 掉线者队伍判负) */
+  /** 掉线/退出判负: 掉线者判负, 存活者胜 (2v2 掉线者队伍判负; v0.75.0 立即执行) */
   private finishForDisconnect(slot: number): void {
     if (this.ended) return;
     this.ended = true;
@@ -229,7 +228,7 @@ export class Room {
       };
       for (let i = 0; i < 4; i++) {
         const p = this.players[i];
-        if (!p || p.disconnected) continue;
+        if (!p) continue;
         this.sendTo(i, msg);
       }
     } else {
@@ -239,7 +238,7 @@ export class Room {
       const ek = sim.match.enemyKills;
       for (let i = 0; i < 4; i++) {
         const p = this.players[i];
-        if (!p || p.disconnected || i >= 2) continue;
+        if (!p || i >= 2) continue;
         const playerKills = i === 0 ? pk : ek;
         const enemyKills = i === 0 ? ek : pk;
         this.sendTo(i, { type: 'match_end', mode: '1v1', winner: 'player', playerKills, enemyKills });
@@ -248,14 +247,14 @@ export class Room {
     this.onEnd?.(this);
   }
 
-  /** 通知其余玩家对方退出 (v0.75.0: 立即判负, 措辞去掉等待重连) */
+  /** 通知其余玩家对方退出 (v0.75.0: 立即判负) */
   /** 快照广播: 每人按自己视角个性化 (1v1 翻转 / 2v2 me), 事件随快照下发 */
   private broadcastState(): void {
     const events = this.pendingEvents;
     this.pendingEvents = [];
     for (let i = 0; i < 4; i++) {
       const p = this.players[i];
-      if (!p || p.disconnected) continue;
+      if (!p) continue;
       this.sendTo(i, this.buildStateMsg(i, events));
     }
   }
@@ -327,7 +326,7 @@ export class Room {
 
   private sendTo(slot: number, msg: S2C): void {
     const p = this.players[slot];
-    if (!p || p.disconnected) return;
+    if (!p) return;
     if (p.ws.readyState === WebSocket.OPEN) p.ws.send(JSON.stringify(msg));
   }
 }

@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.76.0';
+export const CURRENT_VERSION = '0.77.0';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,15 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.77.0',
+    title: '稳定与性能优化（后台清理）',
+    items: [
+      '移除联机对局的调试数据上报：更省流量、更省电、更隐私',
+      '清理遗留的旧版重连/掉线兜底逻辑与无用组件，对局更稳定',
+      '整体精简代码，加载与运行更轻快',
+    ],
+  },
   {
     version: '0.76.0',
     title: '联机流畅度 + 设置/退出优化',

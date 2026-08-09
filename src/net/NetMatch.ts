@@ -1,5 +1,5 @@
 // 在线对局宿主 — 服务器权威 (阶段5)
-// 镜像策略与 WasmMatch 相同: TS Hero 保留为渲染镜像, 模拟全在 Rust 服务器内推进
+// 渲染镜像: TS Hero 保留渲染镜像, 权威模拟在 TS 服务器 (game-主线/server)
 // 每帧: step(dt, input) → 发送输入 + 消费事件(特效/飘字/击杀) + 从最新快照同步镜像
 // 服务器 20Hz 快照 + 事件, 客户端 60Hz 渲染插值
 
@@ -33,8 +33,6 @@ export interface NetMatchCallbacks {
   onQueueCancelled?: () => void;
   /** 对方离开/掉线 */
   onPeerLeft?: (message: string) => void;
-  /** 对方已重连恢复 (收到新快照, 可移除掉线遮罩) */
-  onPeerResume?: () => void;
   /** 连接意外断开 */
   onDisconnect?: () => void;
   /** 服务器错误 */
@@ -116,48 +114,6 @@ export class NetMatch {
   /** 最近一次 RTT (ms, 性能侦测显示; -1=未测量/未连接) */
   rttMs = -1;
   private pingSentAt = 0;
-
-  // #region debug-point A:report
-  /** 调试上报节流 (debug session: online-same-screen-lag) */
-  private dbgLastTs = 0;
-  /** 快照到达间隔统计 (网络抖动检测) */
-  private dbgLastSnapT = 0;
-  private dbgMaxSnapGap = 0;
-  private dbgReport(hero: Hero, rendered: { x: number; y: number }): void {
-    const now = performance.now();
-    if (now - this.dbgLastTs < 1000) return;
-    this.dbgLastTs = now;
-    const s = this.snapBuf.length ? this.snapBuf[this.snapBuf.length - 1].snap : this.lastSnap;
-    if (!s) return;
-    fetch('http://124.221.0.97:7788/event', {
-      method: 'POST',
-      body: JSON.stringify({
-        sessionId: 'online-same-screen-lag',
-        runId: 'post-fix',
-        hypothesisId: 'A',
-        location: 'NetMatch.renderInterp',
-        msg: '[DEBUG] render-interp',
-        data: {
-          playerId: this.playerId,
-          roomId: this.roomId,
-          heroId: hero.id,
-          heroTeam: hero.team,
-          isPlayer: hero === this.player,
-          snapPlayer: { id: s.player.id, x: Math.round(s.player.pos.x), y: Math.round(s.player.pos.y) },
-          snapEnemy: { id: s.enemy.id, x: Math.round(s.enemy.pos.x), y: Math.round(s.enemy.pos.y) },
-          rendered: { x: Math.round(rendered.x), y: Math.round(rendered.y) },
-          seq: this.lastSeq,
-          // #region debug-point D:net-jitter
-          rttMs: this.rttMs,
-          maxSnapGapMs: Math.round(this.dbgMaxSnapGap),
-          bufLen: this.snapBuf.length,
-          // #endregion
-        },
-      }),
-    }).catch(() => {});
-    this.dbgMaxSnapGap = 0; // 上报后重置
-  }
-  // #endregion
 
   /** 性能侦测: 发送一次 ping 测量延迟 (pong 到达时写入 rttMs) */
   measurePing(): void {
@@ -356,37 +312,11 @@ export class NetMatch {
         this.started = true;
         this.startInfo = info;
         for (const r of this.startResolvers.splice(0)) r(info);
-        // #region debug-point B:match-start
-        fetch('http://124.221.0.97:7788/event', {
-          method: 'POST',
-          body: JSON.stringify({
-            sessionId: 'online-same-screen-lag',
-            runId: 'pre-fix',
-            hypothesisId: 'B',
-            location: 'NetMatch.match_start',
-            msg: '[DEBUG] match-start',
-            data: {
-              playerId: this.playerId,
-              roomId: this.roomId,
-              playerHeroId: msg.playerHeroId,
-              enemyHeroId: msg.enemyHeroId,
-            },
-          }),
-        }).catch(() => {});
-        // #endregion
         break;
       }
       case 'state':
         // 忽略重放旧快照 (按 seq 递增)
         if (msg.seq > this.lastSeq) {
-          const now = performance.now();
-          // #region debug-point D:net-jitter
-          if (this.dbgLastSnapT > 0) {
-            const gap = now - this.dbgLastSnapT;
-            if (gap > this.dbgMaxSnapGap) this.dbgMaxSnapGap = gap;
-          }
-          this.dbgLastSnapT = now;
-          // #endregion
           this.lastSeq = msg.seq;
           if (msg.snap2v2) {
             // 2v2: 全量快照路径
@@ -394,13 +324,11 @@ export class NetMatch {
             this.eventQueue.push(...msg.events);
           } else if (msg.snapshot) {
             // 1v1: snapshot 路径
-            this.snapBuf.push({ snap: msg.snapshot, t: now });
+            this.snapBuf.push({ snap: msg.snapshot, t: performance.now() });
             if (this.snapBuf.length > 8) this.snapBuf.shift(); // 保留 ~130ms 缓冲
             this.lastSnap = msg.snapshot;
             this.eventQueue.push(...msg.events);
           }
-          // 快照恢复 = 对局继续 (对方重连/断线恢复), 通知上层移除掉线遮罩
-          this.cb.onPeerResume?.();
         }
         break;
       case 'match_end':
@@ -520,7 +448,6 @@ export class NetMatch {
       console.error('[在线] renderInterp 产生 NaN', { prev: prev.pos, next: next.pos, t });
       return { x: hero.pos.x, y: hero.pos.y };
     }
-    this.dbgReport(hero, { x, y });
     return { x, y };
   }
 

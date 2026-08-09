@@ -1,5 +1,5 @@
 // WebSocket 客户端 — 连接 / 发送 / 接收分发 / 断线回调
-// 协议见 ./protocol.ts (对齐 Rust 服务器)
+// 协议见 ./protocol.ts (TS 服务器权威, 共享定义)
 
 import type { C2S, S2C } from './protocol';
 

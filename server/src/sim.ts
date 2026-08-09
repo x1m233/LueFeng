@@ -1,4 +1,4 @@
-// 对局模拟 — 服务器权威 (当前版协议, 对齐 Rust core)
+// 对局模拟 — 服务器权威 (TS 实现, 单机/在线共用核心)
 // 1v1: MatchSim (复用客户端 main.ts 逻辑编排)
 // 2v2: TeamSim (对齐 Rust TeamSession: 目标锁定/切目标/队伍 10 分制)
 // 复用共享内核 Hero / SkillExecutor / Match / MapDef / PickupManager (ADR-0001)

@@ -40,7 +40,7 @@ export class Matchmaking {
   /** 全部玩家记录, 以 id 索引 */
   private byId = new Map<number, Player>();
   private rooms = new Map<string, Room>();
-  /** playerId → 所在房间槽位 (重连认领用) */
+  /** playerId → 所在房间槽位 */
   private session = new Map<number, { roomId: string; slot: number }>();
   /** 快速匹配队列 (1v1/2v2 分池) */
   private queue: Queued[] = [];
@@ -108,7 +108,7 @@ export class Matchmaking {
       this.send(ws, { type: 'room_not_found' });
       return;
     }
-    const rp: RoomPlayer = { id: p.id, ws, name: p.name, heroId: hero, slot: 0, lastSeen: Date.now(), disconnected: false };
+    const rp: RoomPlayer = { id: p.id, ws, name: p.name, heroId: hero, slot: 0, lastSeen: Date.now() };
     const slot = room.addPlayer(rp);
     if (slot === null) {
       this.send(ws, { type: 'room_full' });
@@ -243,7 +243,7 @@ export class Matchmaking {
   /** 建房 (房主入房 + room_created + 2v2 广播成员 + 玩家列表) */
   private createRoomFor(p: Player, mapId: MapId, heroId: HeroId, mode: '1v1' | '2v2'): void {
     const roomId = String(1000 + (this.nextRoomId++ % 9000));
-    const host: RoomPlayer = { id: p.id, ws: p.ws, name: p.name, heroId, slot: 0, lastSeen: Date.now(), disconnected: false };
+    const host: RoomPlayer = { id: p.id, ws: p.ws, name: p.name, heroId, slot: 0, lastSeen: Date.now() };
     const room = new Room(roomId, mapId, host, mode);
     room.onEnd = (r) => this.onRoomEnd(r);
     this.rooms.set(roomId, room);
@@ -276,7 +276,7 @@ export class Matchmaking {
       for (const q of pool.slice(1)) {
         const pl = this.byId.get(q.playerId);
         if (!pl) continue;
-        const rp: RoomPlayer = { id: pl.id, ws: pl.ws, name: pl.name, heroId: q.heroId, slot: 0, lastSeen: Date.now(), disconnected: false };
+        const rp: RoomPlayer = { id: pl.id, ws: pl.ws, name: pl.name, heroId: q.heroId, slot: 0, lastSeen: Date.now() };
         const slot = room.addPlayer(rp);
         if (slot === null) continue;
         this.session.set(pl.id, { roomId: room.id, slot });
@@ -346,7 +346,7 @@ export class Matchmaking {
     if (!room) return;
     const msg: S2C = { type: 'room_update', roomId, mode: room.mode, players: room.roomPlayers() };
     for (const q of room.players) {
-      if (q && !q.disconnected) this.send(q.ws, msg);
+      if (q) this.send(q.ws, msg);
     }
   }
 

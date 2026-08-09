@@ -1,4 +1,4 @@
-// 在线对战协议 — 对齐 Rust 服务器 (rust/server/src/protocol.rs)
+// 在线对战协议 (TS 服务器与客户端共享, v0.73.0 起为唯一实现)
 // C2S: type=snake_case, 字段=camelCase; S2C: 同 (serde rename_all_fields)
 
 /** 英雄快照 (Rust HeroSnapshot camelCase) */
@@ -117,7 +117,7 @@ export type S2C =
   | { type: 'error'; code: string; message: string };
 
 /** 服务器地址: 页面从哪加载就连哪的主机
- *  本地开发 (vite, DEV): 连本机 5555 (Rust 服务器)
+ *  本地开发 (vite, DEV): 连本机 5555 (TS 服务器)
  *  部署 (同端口托管): 页面端口即 WS 端口 (正式版 5555, Rust 同端口托管)
  *  APK 原生 (Capacitor): location.host 是 localhost, 必须连公网正式服 124.221.0.97:5555
  *  可用 localStorage yjh-server-url 强制覆盖 */
