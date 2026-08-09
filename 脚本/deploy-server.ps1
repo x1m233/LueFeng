@@ -5,14 +5,14 @@
 $ErrorActionPreference = 'Continue'
 $G = 'E:\掠锋\game-主线'
 $RH = 'Administrator@124.221.0.97'
-$RDP = 'C:/wwwroot/junhaoPK.com/server'
+$RDP = 'C:/wwwroot/game60'
 
 Write-Host '============================================'
 Write-Host '  Deploy to server 124.221.0.97'
 Write-Host '============================================'
 
 Write-Host '[1/6] Clean remote old files...'
-ssh -o StrictHostKeyChecking=no $RH "rmdir /s /q C:\wwwroot\junhaoPK.com\server\dist 2>nul & rmdir /s /q C:\wwwroot\junhaoPK.com\server\src 2>nul & rmdir /s /q C:\wwwroot\junhaoPK.com\server\server\src 2>nul & mkdir C:\wwwroot\junhaoPK.com\server\server\src 2>nul & echo CLEANED"
+ssh -o StrictHostKeyChecking=no $RH "rmdir /s /q C:\wwwroot\game60\dist 2>nul & rmdir /s /q C:\wwwroot\game60\server\src 2>nul & rmdir /s /q C:\wwwroot\game60\src 2>nul & mkdir C:\wwwroot\game60\server\src 2>nul & echo CLEANED"
 if ($LASTEXITCODE -ne 0) {
     Write-Host '[FAIL] Cannot connect to server.'
     exit 1
@@ -27,7 +27,9 @@ Write-Host '[3/6] Upload dist (frontend)...'
 scp -r -q -o StrictHostKeyChecking=no "$G\deploy\dist" "${RH}:${RDP}/"
 
 Write-Host '[4/6] Upload server source...'
-scp -r -q -o StrictHostKeyChecking=no "$G\deploy\server\src\*" "${RH}:${RDP}/server/src/"
+# 注: 不能带 \* 通配符 — scp 不展开 Windows 反斜杠 glob, 会 stat 失败 (2026-08-09 修复)
+# 直接传 src 目录 (目标 server/ 已存在 → 落入 server/src/)
+scp -r -q -o StrictHostKeyChecking=no "$G\deploy\server\src" "${RH}:${RDP}/server/"
 scp -q -o StrictHostKeyChecking=no "$G\server\start-server.bat" "$G\server\package.json" "$G\server\tsconfig.json" "${RH}:${RDP}/server/"
 
 Write-Host '[5/6] Upload shared core src...'
@@ -35,7 +37,7 @@ scp -r -q -o StrictHostKeyChecking=no "$G\deploy\src" "${RH}:${RDP}/"
 
 Write-Host '[6/6] Upload launcher scripts + restart...'
 scp -q -o StrictHostKeyChecking=no "$G\deploy\start-server.bat" "$G\deploy\remote-restart.bat" "${RH}:${RDP}/"
-ssh -o StrictHostKeyChecking=no $RH "C:\wwwroot\junhaoPK.com\server\remote-restart.bat"
+ssh -o StrictHostKeyChecking=no $RH "schtasks /create /tn g60restart /tr \"powershell -NoProfile -ExecutionPolicy Bypass -File C:\\wwwroot\\game60\\restart-g60.ps1\" /sc once /st 23:59 /f /ru SYSTEM >nul 2>&1 & schtasks /run /tn g60restart >nul 2>&1 & echo RUST-RESTART-TRIGGERED"
 
 Write-Host ''
 Write-Host '============================================'
