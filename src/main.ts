@@ -427,15 +427,25 @@ function setNavTab(active: 'lobby' | 'settings'): void {
   updateTopbar(active); // 顶部固定状态栏右侧内容跟随界面
 }
 
-/** 从设置界面返回: 按进入来源恢复大厅/本地对局/在线对局 (v0.54.3) */
+/** 从设置界面返回: 按进入来源恢复大厅/本地对局/在线对局 (v0.54.3; v0.75.0 健壮化: 对局已结束则回大厅) */
 function backFromSettings(): void {
   showOverlay('settings', false);
-  if (settingsReturnTo === 'match' && currentLoop) {
-    currentLoop.start(); // 恢复暂停的对局
+  const matchAlive =
+    settingsReturnTo === 'match' && currentLoop &&
+    // 在线对局: 必须未结束 (winner 未定) 才恢复; 本地对局: currentLoop 存在即可
+    (!currentNetMatch || !currentNetMatch.winner);
+  if (matchAlive) {
+    currentLoop!.start(); // 恢复暂停的对局
     currentNetMatch?.stopHeartbeat(); // 恢复后停止保活心跳
   } else {
     showOverlay('lobby', true);
   }
+}
+
+/** v0.75.0: 设置面板内返回按钮文案 (对局=返回对局 / 大厅=返回大厅) */
+function updateSettingsBackLabel(): void {
+  const btn = document.getElementById('btn-settings-back');
+  if (btn) btn.textContent = settingsReturnTo === 'match' ? '← 返回对局' : '← 返回大厅';
 }
 
 /** 刷新大厅动态信息: 玩家在线 ID / 版本 / 当前地图 (v0.54.0) */
@@ -552,6 +562,12 @@ function setupLobby(): void {
     setNavTab('settings');
     showOverlay('lobby', false);
     showOverlay('settings', true);
+    updateSettingsBackLabel();
+  });
+
+  // v0.75.0: 设置面板内返回按钮 (竖屏手机 topbar 被 CSS 隐藏, 此为唯一可靠返回入口)
+  document.getElementById('btn-settings-back')?.addEventListener('click', () => {
+    backFromSettings();
   });
 
   // 大厅"游戏"标签: 若正停留在设置界面则切回 (兜底, 通常设置界面的"游戏"标签负责返回)
@@ -643,17 +659,13 @@ async function connectOnline(): Promise<void> {
         setOnlineStatus('已连接 · 可快速匹配');
       },
       onPeerLeft: (message) => {
-        // v0.66 修复: 对局已结算 (结算画面已显示) 时, 对方离开不再弹掉线遮罩 —
-        // 遮罩会盖住结算界面且无退出按钮, 而宽限结束逻辑依赖已停的 loop 永不触发 → 永久卡死
+        // v0.75.0: 服务器已删除重连机制 — 任一方退出即立即判负 (match_end 结算),
+        // 此回调不再被触发, 保留兜底提示
         if (matchEnded) {
           toast('对方已离开本局');
           return;
         }
-        netPeerLeftAt = performance.now();
-        // v0.66 挂机机制: 不再弹全屏遮罩 (遮罩阻塞操作 = 暂停对局)。
-        // 改为轻提示, 对局继续 — 对方英雄输入已被服务器置零 (原地冻结可被打),
-        // 存活方照常操作/攻击/造成伤害, 宽限超时由服务器判定胜负
-        toast(message + '，等待重连…');
+        toast(message);
       },
       onPeerResume: () => {
         // v0.66: 不再依赖全屏遮罩 — 只要对方离开过 (netPeerLeftAt 非 0) 即恢复计时并提示
@@ -1573,6 +1585,7 @@ async function startMatch2v2(mapId: MapId, info: NetMatchStart): Promise<void> {
     currentLoop?.stop();
     currentNetMatch?.startHeartbeat();
     showOverlay('settings', true);
+    updateSettingsBackLabel();
   };
   hudButtons.onExit = () => {
     showOverlay('settings', false);

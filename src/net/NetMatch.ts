@@ -101,10 +101,6 @@ export class NetMatch {
 
   private ws: WsClient;
   private cb: NetMatchCallbacks;
-  private name: string;
-  /** 断线重连状态 */
-  private reconnectTimer: number | null = null;
-  private reconnecting = false;
   private destroyed = false;
 
   // 快照/事件缓冲
@@ -174,9 +170,8 @@ export class NetMatch {
   }
   /** 设置暂停期间心跳 (防止服务器 6s 无消息判掉线) */
   private heartbeatTimer: number | null = null;
-  private constructor(cb: NetMatchCallbacks, name: string) {
+  private constructor(cb: NetMatchCallbacks, _name: string) {
     this.cb = cb;
-    this.name = name;
     this.ws = new WsClient(serverUrl(), {
       onMessage: (msg) => this.handleMessage(msg),
       onClose: (ev) => this.handleClose(ev),
@@ -185,7 +180,6 @@ export class NetMatch {
 
   /** 改名: 通知服务器更新玩家列表中的名字 (服务器回广播 players_update) */
   rename(name: string): void {
-    this.name = name;
     this.ws.send({ type: 'join', name, playerId: this.playerId, roomId: this.roomId });
   }
 
@@ -194,20 +188,14 @@ export class NetMatch {
     this.player = player;
   }
 
-  /** 连接服务器并注册身份 (断线重连时带原 playerId + roomId 认领) */
+  /** 连接服务器并注册身份 */
   static async connect(
     name: string,
     cb: NetMatchCallbacks,
-    reclaim: { playerId: number; roomId: string } | null = null,
   ): Promise<NetMatch> {
     const m = new NetMatch(cb, name);
-    if (reclaim) {
-      m.playerId = reclaim.playerId;
-      m.roomId = reclaim.roomId;
-      m.started = true; // 对局中断线重连: 恢复后继续收快照
-    }
     await m.ws.connect();
-    m.ws.send({ type: 'join', name, playerId: m.playerId, roomId: m.roomId });
+    m.ws.send({ type: 'join', name, playerId: null, roomId: null });
     await m.waitForWelcome(); // 等身份确认 (welcome 带服务器分配的 playerId)
     return m;
   }
@@ -367,7 +355,6 @@ export class NetMatch {
         };
         this.started = true;
         this.startInfo = info;
-        this.reconnecting = false;
         for (const r of this.startResolvers.splice(0)) r(info);
         // #region debug-point B:match-start
         fetch('http://124.221.0.97:7788/event', {
@@ -461,34 +448,10 @@ export class NetMatch {
     }
   }
 
-  /** 连接关闭: 非主动 → 对局中自动重连 (服务器 15s 宽限) */
+  /** 连接关闭: 非主动 → 掉线处理 (v0.75.0 无重连, 直接通知上层; 服务器已判对方获胜) */
   private handleClose(ev: { byClient: boolean }): void {
     if (ev.byClient || this.destroyed) return;
-    if (this.started && !this.winner) {
-      this.scheduleReconnect();
-    } else {
-      this.cb.onDisconnect?.();
-    }
-  }
-
-  /** 断线重连: 带原 playerId + roomId 认领, 服务器恢复槽位并重发 MatchStart */
-  private scheduleReconnect(): void {
-    if (this.reconnecting || this.destroyed) return;
-    this.reconnecting = true;
-    const tryOnce = async (): Promise<void> => {
-      if (this.destroyed || this.winner) return;
-      try {
-        await this.ws.connect();
-        this.ws.send({ type: 'join', name: this.name, playerId: this.playerId, roomId: this.roomId });
-        // 连接成功即停止重连 (MatchStart 到达时恢复对局)
-        this.reconnecting = false;
-      } catch {
-        // 重连失败: 1s 后重试, 直到宽限结束
-        this.reconnecting = false;
-        this.reconnectTimer = window.setTimeout(() => this.scheduleReconnect(), 1000);
-      }
-    };
-    void tryOnce();
+    this.cb.onDisconnect?.();
   }
 
   /** 将快照写入渲染镜像 (60Hz 硬切, 差值极小) */
@@ -593,10 +556,6 @@ export class NetMatch {
 
   destroy(): void {
     this.destroyed = true;
-    if (this.reconnectTimer !== null) {
-      window.clearTimeout(this.reconnectTimer);
-      this.reconnectTimer = null;
-    }
     this.ws.close();
   }
 }

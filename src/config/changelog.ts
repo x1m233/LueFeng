@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.75.0';
+export const CURRENT_VERSION = '0.76.0';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,16 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.76.0',
+    title: '联机流畅度 + 设置/退出优化',
+    items: [
+      '修复联机卡顿：服务器静态文件压缩改为缓存复用，不再每次请求阻塞，进游戏下载不再卡死对局',
+      '手机端加载更快：游戏文件带版本缓存，已下载的玩家秒开不重复加载',
+      '修复设置界面返回：设置面板新增「返回对局/返回大厅」按钮（手机竖屏也能用），对局中设置完可正常回到对局',
+      '取消断线重连机制：任一方退出/掉线，对局立即结束并判定另一方获胜（2v2 中退出方队伍判负）',
+    ],
+  },
   {
     version: '0.75.0',
     title: '时光裂隙新增掩体',

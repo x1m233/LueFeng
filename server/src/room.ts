@@ -1,7 +1,6 @@
 // 对局房间 — 管理一局在线对战 (1v1 / 2v2)
 // 收集输入 → 64Hz 权威模拟 (MatchSim/TeamSim) → 32Hz 快照广播 (seq 递增) → 胜负判定
-// 断线宽限 (GRACE_MS=15s): 掉线进入冻结, peer_left 通知对方, 期满判负 (重连恢复)
-// 对齐 Rust room.rs: 1v1 Duel / 2v2 Team 双会话, mode 分支并存
+// v0.75.0 删除重连机制: 任一方退出/掉线 → 立即判负 (退出方判负, 存活方胜)
 import { WebSocket } from 'ws';
 import { MatchSim, TeamSim, emptyInput, heroSnapshot } from './sim';
 import type { NetInput } from './sim';
@@ -13,9 +12,6 @@ const TICK_MS = 1000 / 64; // 64Hz 权威模拟
 /** 快照广播: 每 N tick 一次 (64Hz → 32Hz) */
 const SNAPSHOT_EVERY_TICKS = 2;
 
-/** 断线重连宽限期 (ms): 从服务器判定掉线起算, 期满判负 */
-export const GRACE_MS = 15_000;
-
 export interface RoomPlayer {
   id: number;
   ws: WebSocket;
@@ -25,7 +21,6 @@ export interface RoomPlayer {
   lastSeen: number;
   disconnected: boolean;
 }
-
 /** 1v1 快照按红方视角翻转事件 (对齐 Rust flip_event: 名字互换 + team/side 翻转; pickup 不变) */
 function flipEvent(e: NetEvent): NetEvent {
   switch (e.type) {
@@ -59,8 +54,6 @@ export class Room {
   private tickCount = 0;
   private pendingEvents: NetEvent[] = [];
   private timer: ReturnType<typeof setInterval> | null = null;
-  /** 掉线宽限: slot → 掉线时刻 (ms); 冻结对局, 期满判负 */
-  private grace = new Map<number, number>();
 
   started = false;
   ended = false;
@@ -139,49 +132,15 @@ export class Room {
     return out;
   }
 
-  /** 判定掉线 → 进入宽限冻结 + 通知对方 (matchmaking 调用: WS 断开 / 6s 无消息) */
+  /** 判定掉线/退出 (matchmaking 调用: WS 断开 / 6s 无消息 / 主动离开) — v0.75.0: 立即判负, 无重连宽限 */
   onPlayerDisconnect(slot: number): void {
-    if (this.ended || this.grace.has(slot)) return;
-    this.grace.set(slot, Date.now());
-    const p = this.players[slot];
-    if (p) p.disconnected = true;
-    this.notifyPeerLeft(slot);
-  }
-
-  /** 掉线方重连认领 → 解冻 + 重发 match_start 与全量快照 */
-  onPlayerReconnect(slot: number, ws: WebSocket): void {
-    const p = this.players[slot];
-    if (!p) return;
-    p.ws = ws;
-    p.disconnected = false;
-    this.grace.delete(slot);
-    this.sendTo(slot, this.buildStartMsg(slot));
-    this.sendTo(slot, this.buildStateMsg(slot));
+    if (this.ended) return;
+    this.finishForDisconnect(slot);
   }
 
   /** 64Hz 权威 tick */
   private tick(): void {
     if (this.ended || !this.sim) return;
-
-    // 断线宽限: 冻结对局 (状态停在掉线时刻), 向在线方继续广播快照 (活性信号)
-    if (this.grace.size > 0) {
-      const now = Date.now();
-      // 全员掉线 → 直接平局 (无意义消耗资源)
-      if (this.grace.size >= this.players.filter((p) => p !== null).length) {
-        this.finish('draw');
-        return;
-      }
-      // 单方掉线: 宽限期满判负 (掉线方判负, 比分保留)
-      for (const [slot, at] of this.grace) {
-        if (now - at > GRACE_MS) {
-          this.finishForDisconnect(slot);
-          return;
-        }
-      }
-      // 冻结中: 继续向在线方广播快照 (活性信号, 防 3s watchdog 误判失联)
-      this.broadcastState();
-      return;
-    }
 
     const dt = TICK_MS / 1000;
     if (this.mode === '2v2') {
@@ -289,26 +248,7 @@ export class Room {
     this.onEnd?.(this);
   }
 
-  /** 通知其余玩家对方掉线 (2v2 区分队友/对手措辞 + 槽位) */
-  private notifyPeerLeft(slot: number): void {
-    const leaver = this.players[slot];
-    if (!leaver) return;
-    if (this.mode === '2v2') {
-      for (let j = 0; j < 4; j++) {
-        const p = this.players[j];
-        if (!p || p.disconnected || j === slot) continue;
-        const role = (j < 2) === (slot < 2) ? '你的队友' : '对手';
-        this.sendTo(j, { type: 'peer_left', message: `${role} ${leaver.name} 已离开对局，等待重连…`, slot });
-      }
-    } else {
-      const other = 1 - slot;
-      const p = this.players[other];
-      if (p && !p.disconnected) {
-        this.sendTo(other, { type: 'peer_left', message: `${leaver.name} 已离开对局，等待重连…` });
-      }
-    }
-  }
-
+  /** 通知其余玩家对方退出 (v0.75.0: 立即判负, 措辞去掉等待重连) */
   /** 快照广播: 每人按自己视角个性化 (1v1 翻转 / 2v2 me), 事件随快照下发 */
   private broadcastState(): void {
     const events = this.pendingEvents;

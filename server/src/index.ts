@@ -45,6 +45,13 @@ const MIME: Record<string, string> = {
 };
 
 /** 静态文件处理器 (多端口共享同一逻辑, 每端口绑定自己的 dist 目录) */
+// v0.75.0 卡顿修复: ① gzip 结果按文件 mtime 缓存, 不再每次请求同步 gzipSync 阻塞事件循环
+//                       (此前每个 JS/CSS 请求都实时压缩 → 玩家进游戏下载时, 正在进行的对局 tick 被卡死)
+//                     ② vite 带 hash 产物 (assets/index-xxx.js 等) 改 long-cache immutable,
+//                       浏览器本地缓存, 不再反复请求服务器; index.html/version.json 保持 no-store
+const gzipCache = new Map<string, { mtimeMs: number; data: Buffer }>();
+const MAX_GZIP_CACHE = 200; // 防内存无限增长
+const HASHED_RE = /-[A-Za-z0-9_-]{8,}\.(?:js|css|woff2)$/;
 const makeHandler = (DIST_DIR: string) => (req: IncomingMessage, res: ServerResponse) => {
   if (!existsSync(DIST_DIR)) {
     res.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -84,18 +91,35 @@ const makeHandler = (DIST_DIR: string) => (req: IncomingMessage, res: ServerResp
       extname(filePath) === '.css' || extname(filePath) === '.json' ||
       extname(filePath) === '.svg' || extname(filePath) === '.woff2' ||
       extname(filePath) === '.webmanifest';
+    // v0.75.0: gzip 结果缓存 (mtime 校验), 避免重复同步压缩阻塞事件循环
+    let gz: Buffer | null = null;
     if (acceptGzip && compressible && data.length > 512) {
+      const hit = gzipCache.get(filePath);
+      if (hit && hit.mtimeMs === statSync(filePath).mtimeMs) {
+        gz = hit.data;
+      } else {
+        gz = gzipSync(data);
+        gzipCache.set(filePath, { mtimeMs: statSync(filePath).mtimeMs, data: gz });
+        if (gzipCache.size > MAX_GZIP_CACHE) {
+          const oldest = gzipCache.keys().next().value;
+          if (oldest) gzipCache.delete(oldest);
+        }
+      }
+    }
+    // v0.75.0: vite 带 hash 产物 → 长缓存 (内容不可变); index.html/version.json → no-store (版本检测用)
+    const cacheControl = HASHED_RE.test(filePath) ? 'public, max-age=31536000, immutable' : 'no-store';
+    if (gz) {
       res.writeHead(200, {
         'Content-Type': ct,
-        'Cache-Control': 'no-store',
+        'Cache-Control': cacheControl,
         'Content-Encoding': 'gzip',
         'Vary': 'Accept-Encoding',
       });
-      res.end(gzipSync(data));
+      res.end(gz);
     } else {
       res.writeHead(200, {
         'Content-Type': ct,
-        'Cache-Control': 'no-store',
+        'Cache-Control': cacheControl,
       });
       res.end(data);
     }
