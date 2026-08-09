@@ -701,6 +701,8 @@
     @media (orientation: portrait) and (pointer: coarse) {
       #lobby { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 20px 6vw; overflow: auto; }
       #topbar { display: none; }
+      /* v0.78.0: 设置界面打开时恢复 topbar — 返回对局/大厅唯一入口 (删面板内返回条后必需) */
+      #topbar:has(~ #settings:not(.hidden)) { display: flex; }
       #lobby .lb-hero, #lobby .lb-play, #lobby .lb-modes { position: static; width: min(340px, 86vw); text-align: center; }
       #lobby .lb-h-line { margin-left: auto; margin-right: auto; }
       #lobby .lb-stats { justify-content: center; }
@@ -807,21 +809,9 @@
     .set-tag::after { display: none; }
     /* 设置界面: 与大厅同款 — 顶部导航条 + 通栏硬边卡片 (左标签 + 右内容) */
     #settings { align-items: stretch; justify-content: flex-start; padding: 0; gap: 0; overflow: hidden; background: var(--bg-base); }
-    /* v0.75.0: 设置面板内返回条 (不依赖 topbar — 竖屏手机 topbar 被隐藏, 返回对局/大厅唯一入口) */
-    #settings .set-head {
-      display: flex; align-items: center; gap: 10px; width: 100%;
-      margin-top: 58px; padding: 6px 12px; box-sizing: border-box;
-      background: rgba(0, 0, 0, 0.32); border-bottom: 1px solid var(--border);
-    }
-    #settings .set-back {
-      border: 1px solid var(--border); background: transparent; color: var(--text-primary);
-      padding: 6px 14px; font-size: 0.92rem; font-weight: bold; cursor: pointer; border-radius: 4px;
-    }
-    #settings .set-back:active { background: var(--primary); color: #fff; }
-    #settings .set-title { font-size: 1rem; font-weight: bold; color: var(--text-secondary); letter-spacing: 2px; }
     #settings .set-layout {
       display: flex; flex: 1; min-height: 0; width: 100%;
-      margin-top: 0; /* v0.75.0: 顶部空间由 .set-head 预留 (原 58px 会与返回条叠加) */
+      margin-top: 58px; /* 位于顶部导航条之下 */
       background: var(--bg-surface); overflow: hidden;
     }
     #settings .set-tabs {
@@ -1314,10 +1304,6 @@
   </div>
   <!-- 设置界面: 与大厅同款 — 顶部导航条 + 左侧标签页 + 右侧内容 -->
   <div id="settings" class="overlay hidden">
-    <div class="set-head">
-      <button class="set-back" id="btn-settings-back">← 返回</button>
-      <span class="set-title">设置</span>
-    </div>
     <div class="set-layout">
       <div class="set-tabs">
         <button class="set-tab active" data-tab="quality">画质</button>

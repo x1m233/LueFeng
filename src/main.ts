@@ -440,12 +440,6 @@ function backFromSettings(): void {
   }
 }
 
-/** v0.75.0: 设置面板内返回按钮文案 (对局=返回对局 / 大厅=返回大厅) */
-function updateSettingsBackLabel(): void {
-  const btn = document.getElementById('btn-settings-back');
-  if (btn) btn.textContent = settingsReturnTo === 'match' ? '← 返回对局' : '← 返回大厅';
-}
-
 /** 刷新大厅动态信息: 玩家在线 ID / 版本 / 当前地图 (v0.54.0) */
 function refreshLobby(): void {
   const name = playerName || '新玩家';
@@ -560,12 +554,6 @@ function setupLobby(): void {
     setNavTab('settings');
     showOverlay('lobby', false);
     showOverlay('settings', true);
-    updateSettingsBackLabel();
-  });
-
-  // v0.75.0: 设置面板内返回按钮 (竖屏手机 topbar 被 CSS 隐藏, 此为唯一可靠返回入口)
-  document.getElementById('btn-settings-back')?.addEventListener('click', () => {
-    backFromSettings();
   });
 
   // 大厅"游戏"标签: 若正停留在设置界面则切回 (兜底, 通常设置界面的"游戏"标签负责返回)
@@ -1054,7 +1042,7 @@ function setupSettings(): void {
   });
 
   // 返回: 大厅进设置→回大厅; 本地对局→恢复; 在线对局→恢复输入
-  // (顶部固定状态栏的"游戏"标签 #nav-lobby 承担返回, 原 #btn-settings-back 已并入 #topbar)
+  // (顶部固定状态栏的"游戏"标签 #nav-lobby 承担返回; v0.78.0 竖屏设置界面已恢复 topbar 显示)
 
   // 版本更新日志
   document.getElementById('btn-changelog')?.addEventListener('click', () => {
@@ -1568,7 +1556,6 @@ async function startMatch2v2(mapId: MapId, info: NetMatchStart): Promise<void> {
     currentLoop?.stop();
     currentNetMatch?.startHeartbeat();
     showOverlay('settings', true);
-    updateSettingsBackLabel();
   };
   hudButtons.onExit = () => {
     showOverlay('settings', false);
