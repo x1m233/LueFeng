@@ -23,7 +23,7 @@ import type { VersionEntry } from '@config/changelog';
 import { sound } from '@engine/SoundManager';
 import { getQualityConfig, setQualityTier, detectQualityTier } from '@engine/QualityTier';
 import type { QualityTier } from '@core/types';
-import type { HeroId } from '@core/types';
+import { ALL_HERO_IDS, type HeroId } from '@core/types';
 import type { AIDifficulty } from '@core/AIState';
 import { TSMatch } from '@core/TSMatch';
 import { toRenderEffect, type WasmEvent, type WasmInput } from '@core/SimTypes';
@@ -97,6 +97,10 @@ let playerName = localStorage.getItem('yjh-player-name') ?? '';
 let toastTimer = 0;
 /** 选地图阶段临时保存的已选英雄 ID（从 hero-select → map-select 透传） */
 let pendingHeroId: HeroId | null = null;
+/** 训练营配置 (ADR-0008): 设置浮层确认后暂存, startMatch 透传; null=普通 AI 对决 */
+let pendingTraining: { dummy: boolean; killGoal: number; difficulty: AIDifficulty; enemyHeroId: HeroId } | null = null;
+/** 当前对局是否为训练营 (一键结束按钮/结算分支/循环判定用; cleanupMatch 重置) */
+let activeTrainingCamp = false;
 
 /** 全局水印: 左下角两行 (版本/浏览器/系统 + IP/机型)，贯穿加载页到结算 */
 function initWatermark(): void {
@@ -833,6 +837,7 @@ function setupLobby(): void {
   playBtn?.addEventListener('click', () => {
     sound.init();
     if (lobbyMode === 'solo') {
+      pendingTraining = null; // AI 对决: 训练营配置不残留 (训练营走左侧小按钮)
       const sub = document.getElementById('select-sub');
       if (sub) sub.textContent = '先击杀对方 3 次获胜';
       showOverlay('lobby', false);
@@ -841,6 +846,7 @@ function setupLobby(): void {
     }
     // 多人在线: 匹配中 → 取消
     if (onlineMatching) {
+      pendingTraining = null; // 在线路径不残留训练营配置
       currentNetMatch?.cancelQueue();
       onlineMatching = false;
       hideOnlinePanels();
@@ -907,6 +913,80 @@ function setupLobby(): void {
   });
   document.getElementById('btn-tp-close')?.addEventListener('click', () => {
     showOverlay('theme-picker', false);
+  });
+}
+
+// ===== 训练营 (ADR-0008): 设置浮层 — 对手/目标击杀/难度/对手英雄 → 暂存 pendingTraining =====
+function setupTrainingCamp(): void {
+  const cfg = {
+    dummy: true,                        // 默认木桩 (站桩目标练连招)
+    killGoal: 3,                        // 默认目标击杀 3
+    difficulty: readAIDifficulty(),     // 默认沿用全局 AI 难度
+    enemyHeroId: 'wuxiaojun' as HeroId, // 默认对手英雄
+  };
+
+  // 大厅 PLAY 左侧小按钮 → 训练营设置浮层
+  document.getElementById('btn-training')?.addEventListener('click', () => {
+    sound.init();
+    showOverlay('lobby', false);
+    showOverlay('training-camp', true);
+  });
+
+  // 选项组绑定 (统一 data-val): 对手 / 目标击杀 / AI 难度
+  const bindGroup = (containerId: string, onPick: (v: string) => void): void => {
+    const box = document.getElementById(containerId);
+    if (!box) return;
+    const opts = () => box.querySelectorAll<HTMLElement>('[data-val]');
+    opts().forEach((el) => {
+      el.addEventListener('click', () => {
+        opts().forEach((o) => o.classList.remove('selected'));
+        el.classList.add('selected');
+        onPick(el.dataset.val ?? '');
+      });
+    });
+  };
+  bindGroup('tc-opp', (v) => {
+    cfg.dummy = v === 'dummy';
+    // 木桩无 AI: 难度列隐藏 (腾空间, 一屏装下); AI 陪练恢复
+    document.getElementById('tc-diff-col')?.classList.toggle('hidden', cfg.dummy);
+  });
+  bindGroup('tc-kill', (v) => { cfg.killGoal = Number(v) || 3; });
+  bindGroup('tc-diff', (v) => { cfg.difficulty = (v as AIDifficulty) || 'normal'; });
+  // 初始应用: 默认木桩 → 难度列隐藏
+  document.getElementById('tc-diff-col')?.classList.toggle('hidden', cfg.dummy);
+
+  // 对手英雄列表 (4 英雄, 带头像; 木桩 = 该英雄外观的站桩)
+  const list = document.getElementById('tc-hero-list');
+  if (list) {
+    ALL_HERO_IDS.forEach((id) => {
+      const h = HEROES[id];
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tc-hero' + (id === cfg.enemyHeroId ? ' selected' : '');
+      btn.dataset.hero = id;
+      btn.innerHTML = `<img src="${h.avatar}" alt=""><span class="tc-hn">${h.name}</span>`;
+      btn.addEventListener('click', () => {
+        list.querySelectorAll('.tc-hero').forEach((o) => o.classList.remove('selected'));
+        btn.classList.add('selected');
+        cfg.enemyHeroId = id;
+      });
+      list.appendChild(btn);
+    });
+  }
+
+  // 返回大厅 / 进入训练营
+  document.getElementById('btn-tc-back')?.addEventListener('click', () => {
+    sound.init();
+    showOverlay('training-camp', false);
+    showOverlay('lobby', true);
+  });
+  document.getElementById('btn-tc-start')?.addEventListener('click', () => {
+    sound.init();
+    pendingTraining = { dummy: cfg.dummy, killGoal: cfg.killGoal, difficulty: cfg.difficulty, enemyHeroId: cfg.enemyHeroId };
+    const sub = document.getElementById('select-sub');
+    if (sub) sub.textContent = `训练营 · 先击杀 ${cfg.killGoal} 次`;
+    showOverlay('training-camp', false);
+    showOverlay('hero-select', true);
   });
 }
 
@@ -1622,6 +1702,7 @@ async function main() {
     toast,
   });
   setupLobby();
+  setupTrainingCamp(); // v0.88 训练营 (ADR-0008): 设置浮层绑定
   initLobbyBg(); // 大厅背景灯明暗闪烁 (lobby-bg demo 实装: 蓝灯呼吸 + 粒子, 只渲染不改判定)
   setupOnlinePanel();
   setupSettings();
@@ -1688,6 +1769,13 @@ function cleanupMatch(): void {
   lastHud?.destroy(); // 移除 resize 监听，避免跨对局累积
   lastHud = null;
   currentEffectRenderer = null;
+  // 训练营 (ADR-0008): 清理一键结束按钮 + 重置对局内训练营标志
+  const endBtn = document.getElementById('btn-training-end');
+  if (endBtn) {
+    endBtn.onclick = null;
+    endBtn.classList.add('hidden');
+  }
+  activeTrainingCamp = false;
   gameApp.world.removeChildren().forEach((c) => c.destroy({ children: true }));
   gameApp.hud.removeChildren().forEach((c) => c.destroy({ children: true }));
 }
@@ -2169,9 +2257,43 @@ async function startMatch(playerHeroId: HeroId, mapId: MapId = 'standard', mode:
   } else {
     // AI 模式: TS 本地模拟 (v0.73 还原 60 版 node 架构手感 — Hero.tick + SkillExecutor + SimpleAI 主线程直接推进,
     // 零 wasm 跨边界开销, 与 60 版单机完全一致的手感链路; 单机/在线渲染层共用 SimDriver 事件契约)
-    const tsMatch = new TSMatch({ playerId: playerHeroId, mapId, difficulty: readAIDifficulty() }, playerHero);
+    // 训练营 (ADR-0008): pendingTraining 非空 → 纯单机训练营 (木桩/AI 陪练, killToWin 参数化, 我方无限冷却)
+    activeTrainingCamp = pendingTraining !== null;
+    const training = pendingTraining;
+    const tsMatch = new TSMatch(
+      {
+        playerId: playerHeroId,
+        mapId,
+        difficulty: training ? training.difficulty : readAIDifficulty(),
+        ...(training
+          ? {
+              trainingCamp: true,
+              trainingDummy: training.dummy,
+              enemyHeroId: training.enemyHeroId,
+              trainingKillGoal: training.killGoal,
+              trainingInfiniteCooldown: true,
+            }
+          : {}),
+      },
+      playerHero,
+    );
     enemyHero = tsMatch.enemy;
     sim = tsMatch;
+    // HUD 一键结束 (训练营常驻; onclick 赋值防跨对局重复绑定)
+    const endBtn = document.getElementById('btn-training-end');
+    if (endBtn) {
+      endBtn.classList.toggle('hidden', !activeTrainingCamp);
+      endBtn.onclick = () => {
+        if (!activeTrainingCamp || finisher) return;
+        playFinisher({
+          won: true,
+          killerPos: { x: playerHero.pos.x, y: playerHero.pos.y },
+          killerKey: playerHeroId,
+          baseZoom: camera.zoom, zoomMul: 1.25,
+          onDone: () => showResult(),
+        });
+      };
+    }
   }
 
   // 入场动画: 英雄从场外冲刺进场 (入场期间战斗冻结)
@@ -2451,6 +2573,16 @@ async function startMatch(playerHeroId: HeroId, mapId: MapId = 'standard', mode:
           }
         }
 
+        // 训练营 (ADR-0008): 达到练习目标 (killToWin) → 终结演出 → 训练统计结算 (无胜负语义; sim.winner 恒 null)
+        if (activeTrainingCamp && !finisher && (sim as TSMatch).trainingGoalReached) {
+          playFinisher({
+            won: true,
+            killerPos: { x: playerHero.pos.x, y: playerHero.pos.y },
+            killerKey: playerHeroId,
+            baseZoom: camera.zoom, zoomMul: 1.25,
+            onDone: () => showResult(),
+          });
+        }
         // 出现胜者 → 停循环 + 弹出结算界面
         // v0.84.0 修复: 此前 input.clearTriggers/return 残留在此 if 块内, 每帧提前返回,
         // 导致胜负判定永不执行 — 单机 3:0 不结算 (v0.77.0 删 16s 兜底块时的回归)
@@ -2578,6 +2710,44 @@ async function startMatch(playerHeroId: HeroId, mapId: MapId = 'standard', mode:
     matchEnded = true; // v0.66: 结算后对方离开不再弹掉线遮罩 (防卡死)
     const wrap = document.getElementById('match-result');
     if (!wrap) return;
+    // 恢复普通结算元素显隐 (防上一局训练营结算残留)
+    document.getElementById('mr-training')?.classList.add('hidden');
+    document.getElementById('mrVs')?.classList.remove('hidden');
+    document.getElementById('result-score')?.classList.remove('hidden');
+    document.getElementById('result-reason')?.classList.remove('hidden');
+    // 训练营 (ADR-0008): 训练统计结算 — 无胜负语义 (不显示 VICTORY/DEFEAT), 隐藏比分/原因/对阵, 显示统计区
+    if (activeTrainingCamp && sim instanceof TSMatch) {
+      const t = sim as TSMatch;
+      // 结算即隐藏一键结束按钮 (对局已终止); 隐藏 2v2 分支防跨模式残留
+      document.getElementById('btn-training-end')?.classList.add('hidden');
+      document.getElementById('mr2v2')?.classList.add('hidden');
+      wrap.dataset['2v2'] = '0';
+      wrap.className = 'overlay hidden draw'; // 中性底色
+      const modeEl = document.getElementById('mrMode');
+      if (modeEl) modeEl.textContent = '训练营';
+      const verdictEl = document.getElementById('mrVerdict');
+      if (verdictEl) verdictEl.textContent = '// 训练完成';
+      const tag = document.getElementById('result-tag');
+      if (tag) tag.textContent = '训 练';
+      document.getElementById('mrVs')?.classList.add('hidden');
+      document.getElementById('result-score')?.classList.add('hidden');
+      document.getElementById('result-reason')?.classList.add('hidden');
+      document.getElementById('mr-training')?.classList.remove('hidden');
+      const dmg = Math.round(t.trainingDamage);
+      const secs = Math.max(0, t.trainingElapsed);
+      const setTxt = (id: string, v: string): void => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = v;
+      };
+      setTxt('mrt-damage', String(dmg));
+      setTxt('mrt-dps', String(secs > 0 ? Math.round(dmg / secs) : 0));
+      setTxt('mrt-hits', String(t.trainingSkillHits));
+      setTxt('mrt-time', `${Math.floor(secs / 60)}:${String(Math.floor(secs % 60)).padStart(2, '0')}`);
+      render1v1Hero(playerHeroId); // 主角立绘 (训练营无胜者概念)
+      playResultAnim();
+      showOverlay('match-result', true);
+      return;
+    }
     // 1v1 结算不显示 2v2 分支 (防残留)
     document.getElementById('mr2v2')?.classList.add('hidden');
     wrap.dataset['2v2'] = '0';

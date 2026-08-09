@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.88.1';
+export const CURRENT_VERSION = '0.89.0';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,17 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.89.0',
+    title: '新增训练营（单机练习模式）',
+    items: [
+      '大厅「开始对局」左侧新增训练营入口：木桩 / AI 陪练二选一，自由练习连招与伤害',
+      '自定义规则：练习目标击杀数（1/3/5/10）、AI 难度、对手英雄均可选',
+      '训练营中我方技能无限冷却，可以任意连招；木桩被击杀原地满血重置，练习不中断',
+      '一键结束对局：随时可结束并查看完整训练统计（总伤害 / DPS / 技能命中 / 时长），无胜负压力',
+      '目标击杀达成自动收尾，完整终结演出 + 瓦风结算，横屏沉浸式布局',
+    ],
+  },
   {
     version: '0.88.1',
     title: '结算安全区对齐大厅标题间距',

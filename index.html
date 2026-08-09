@@ -1398,6 +1398,75 @@
       html.ui-old #lobby .lb-mode .m-name { font-size: 14px; }
       html.ui-old #lobby .lb-mode .m-num { font-size: 15px; right: 8px; top: 6px; }
     }
+    /* ===== 训练营 (ADR-0008) ===== */
+    /* PLAY 左侧小按钮 */
+    .lb-play-row { display: flex; align-items: center; justify-content: center; gap: 12px; }
+    .lb-train-btn {
+      height: 54px; padding: 0 22px; cursor: pointer; white-space: nowrap;
+      background: transparent; color: var(--text-primary); border: 2px solid var(--border-hi);
+      clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
+      font: 800 13px var(--font-heading); letter-spacing: .18em; touch-action: manipulation;
+    }
+    .lb-train-btn:hover { border-color: var(--primary); color: var(--primary); }
+    .lb-train-btn:active { transform: translateY(2px); filter: brightness(1.25); }
+    /* 训练营设置浮层 (一屏装下, 零溢出铁律) */
+    #training-camp .tc-card {
+      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      width: min(880px, 94vw); height: min(560px, 88vh);
+      display: grid; grid-template-rows: auto auto 1fr auto; gap: 10px 26px; align-content: start;
+      padding: 20px 28px 16px; background: rgba(10, 14, 20, .95); border: 1px solid var(--border-hi);
+      box-shadow: 0 0 70px rgba(0, 0, 0, .65);
+    }
+    #training-camp .tc-title { font: 800 22px var(--font-heading); letter-spacing: .3em; color: var(--text-primary); }
+    #training-camp .tc-sub { font: 600 12px var(--font-label); letter-spacing: .2em; color: var(--text-muted); margin-top: 2px; }
+    #training-camp .tc-row { display: grid; grid-template-columns: 1fr 1fr 1.1fr; gap: 18px; }
+    #training-camp .tc-col { display: flex; flex-direction: column; gap: 6px; }
+    #training-camp .tc-k { font: 700 11px var(--font-label); letter-spacing: .22em; color: var(--text-muted); }
+    #training-camp .tc-opts { display: flex; gap: 8px; flex-wrap: wrap; }
+    #training-camp .tc-opt {
+      height: 44px; min-width: 62px; padding: 0 14px; cursor: pointer;
+      background: transparent; color: var(--text-primary); border: 1px solid var(--border);
+      font: 700 13px var(--font-label); letter-spacing: .1em; touch-action: manipulation;
+    }
+    #training-camp .tc-opt.selected { background: var(--primary); color: var(--ink, #0b1120); border-color: var(--primary); }
+    #training-camp .tc-opt:active { transform: translateY(2px); filter: brightness(1.25); }
+    /* 对手英雄 (横向 4 卡) */
+    #training-camp .tc-hero-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; min-height: 0; }
+    #training-camp .tc-hero {
+      display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px 10px;
+      cursor: pointer; background: transparent; border: 1px solid var(--border); min-height: 0;
+    }
+    #training-camp .tc-hero img { width: 46px; height: 46px; object-fit: cover; border: 1px solid var(--border); }
+    #training-camp .tc-hero .tc-hn { font: 700 12px var(--font-label); letter-spacing: .12em; color: var(--text-primary); }
+    #training-camp .tc-hero.selected { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary) inset; }
+    #training-camp .tc-hero.selected img { border-color: var(--primary); }
+    #training-camp .tc-actions { display: flex; gap: 14px; align-items: center; justify-content: flex-end; padding-top: 2px; }
+    #training-camp .tc-actions .lb-play-btn { width: 200px; }
+    /* HUD 一键结束 (训练营) */
+    #btn-training-end {
+      position: fixed; right: max(14px, env(safe-area-inset-right)); top: max(14px, env(safe-area-inset-top));
+      z-index: 900; height: 48px; padding: 0 22px; cursor: pointer;
+      background: rgba(10, 14, 20, .85); color: var(--text-primary); border: 2px solid var(--danger);
+      font: 800 14px var(--font-heading); letter-spacing: .22em; touch-action: manipulation;
+      clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+    }
+    #btn-training-end:active { transform: translateY(2px); filter: brightness(1.3); }
+    /* 结算训练统计区 (训练营专用, 无胜负语义) */
+    #match-result .mr-training { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+    #match-result .mrt-title { font: 700 11px var(--font-label); letter-spacing: .3em; color: var(--text-muted); }
+    #match-result .mrt-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    #match-result .mrt-cell { border: 1px solid var(--border); padding: 8px 6px 6px; text-align: center; background: rgba(10, 14, 20, .4); }
+    #match-result .mrt-cell .mrt-v { font: 700 clamp(15px, 3.2vh, 22px) var(--font-data); color: var(--text-primary); display: block; }
+    #match-result .mrt-cell .mrt-k { font: 600 9px var(--font-label); letter-spacing: .18em; color: var(--text-muted); display: block; margin-top: 2px; }
+    @media (max-height: 440px) {
+      #training-camp .tc-card { height: min(620px, 96vh); gap: 8px 20px; padding: 14px 22px 12px; }
+      #training-camp .tc-title { font-size: 17px; }
+      #training-camp .tc-sub { font-size: 10px; }
+      #training-camp .tc-opt { height: 38px; min-width: 52px; font-size: 11px; }
+      #training-camp .tc-hero img { width: 34px; height: 34px; }
+      #training-camp .tc-hero .tc-hn { font-size: 10px; }
+      #training-camp .tc-actions .lb-play-btn { width: 160px; }
+    }
   </style>
 </head>
 <body>
@@ -1465,7 +1534,10 @@
     </div>
     <div class="lb-play">
       <div class="lb-p-tag">SELECT MODE</div>
-      <button class="lb-play-btn" id="btn-play">开始对局</button>
+      <div class="lb-play-row">
+        <button class="lb-play-btn" id="btn-play">开始对局</button>
+        <button class="lb-train-btn" id="btn-training">训练营</button>
+      </div>
     </div>
     <div class="lb-modes">
       <!-- AI 难度 (v0.60.0): 仅单人 AI 对决显示, localStorage 持久化 -->
@@ -1652,6 +1724,51 @@
     <button class="ov-btn" id="btn-layout-save">保存</button>
     <button class="ov-btn" id="btn-layout-cancel">取消</button>
   </div>
+  <!-- 训练营设置浮层 v0.88 (ADR-0008): 对手/规则/英雄配置 — 一屏装下, 零溢出 -->
+  <div id="training-camp" class="overlay hidden">
+    <div class="tc-card">
+      <div>
+        <div class="tc-title">训练营</div>
+        <div class="tc-sub">自由练习 · 无胜负 · 我方技能无限冷却</div>
+      </div>
+      <div class="tc-row">
+        <div class="tc-col">
+          <span class="tc-k">对手</span>
+          <div class="tc-opts" id="tc-opp">
+            <button class="tc-opt selected" data-val="dummy">木桩</button>
+            <button class="tc-opt" data-val="ai">AI 陪练</button>
+          </div>
+        </div>
+        <div class="tc-col">
+          <span class="tc-k">目标击杀</span>
+          <div class="tc-opts" id="tc-kill">
+            <button class="tc-opt" data-val="1">1</button>
+            <button class="tc-opt selected" data-val="3">3</button>
+            <button class="tc-opt" data-val="5">5</button>
+            <button class="tc-opt" data-val="10">10</button>
+          </div>
+        </div>
+        <div class="tc-col" id="tc-diff-col">
+          <span class="tc-k">AI 难度</span>
+          <div class="tc-opts" id="tc-diff">
+            <button class="tc-opt" data-val="rookie">简单</button>
+            <button class="tc-opt selected" data-val="normal">普通</button>
+            <button class="tc-opt" data-val="hard">困难</button>
+          </div>
+        </div>
+      </div>
+      <div>
+        <span class="tc-k">对手英雄</span>
+        <div class="tc-hero-row" id="tc-hero-list"></div>
+      </div>
+      <div class="tc-actions">
+        <button class="ov-btn" id="btn-tc-back">返回大厅</button>
+        <button class="lb-play-btn" id="btn-tc-start">进入训练营</button>
+      </div>
+    </div>
+  </div>
+  <!-- 训练营 HUD 一键结束按钮 v0.88 (ADR-0008): 训练营对局常驻, 随时结束 -->
+  <button id="btn-training-end" class="hidden">一键结束</button>
   <!-- 选人界面 v0.55.9 (main.ts 动态填充): 原创竞技风 — 左侧英雄列表 + 右侧大立绘 -->
   <div id="hero-select" class="overlay hidden">
     <div class="lb-top">
@@ -1742,6 +1859,16 @@
       <div class="mr-vs" id="mrVs"></div>
       <div class="mr-score" id="result-score"></div>
       <div class="mr-reason" id="result-reason"></div>
+      <!-- 训练营结算统计区 v0.88 (ADR-0008): 总伤害/DPS/命中/时长, 无胜负语义 (仅训练营显示) -->
+      <div class="mr-training hidden" id="mr-training">
+        <div class="mrt-title">训练统计</div>
+        <div class="mrt-grid">
+          <div class="mrt-cell"><span class="mrt-v" id="mrt-damage">0</span><span class="mrt-k">总伤害</span></div>
+          <div class="mrt-cell"><span class="mrt-v" id="mrt-dps">0</span><span class="mrt-k">DPS</span></div>
+          <div class="mrt-cell"><span class="mrt-v" id="mrt-hits">0</span><span class="mrt-k">技能命中</span></div>
+          <div class="mrt-cell"><span class="mrt-v" id="mrt-time">0:00</span><span class="mrt-k">时长</span></div>
+        </div>
+      </div>
       <!-- 2v2 结算分支: 队伍比分 + 总伤害 + 个人击杀 (仅 2v2 显示) -->
       <div class="mr-2v2 hidden" id="mr2v2">
         <div class="mr2-score">
