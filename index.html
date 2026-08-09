@@ -429,8 +429,8 @@
     html:not(.ui-old) #map-select .ms2-actions .lb-play-btn.ghost { flex: 0 0 auto; min-width: 78px; padding: 12px 14px; }
     /* ===== 结算画面 (瓦风全屏重做): 左英雄立绘 + 右信息, 三态 胜主题/败暗/平中性, 一屏装下零滚动 ===== */
     #match-result {
-      /* 安全区: 内容整体向屏幕内缩, 不贴边 (用户 2026-08-10 反馈) */
-      --mr-safe-x: clamp(26px, 5vw, 56px);
+      /* 安全区: 内容整体向屏幕内缩, 不贴边 (v0.88.1: 横向间距对齐大厅标题 7vw, 见 .lb-hero left 7%) */
+      --mr-safe-x: clamp(24px, 7vw, 96px);
       --mr-safe-y: clamp(10px, 1.6vh, 22px);
       background: var(--bg-base); display: flex; flex-direction: row; align-items: stretch;
       justify-content: stretch; gap: 0; padding: var(--mr-safe-y) var(--mr-safe-x); overflow: hidden;
@@ -569,7 +569,7 @@
     @keyframes mrSeq { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
     /* 压缩档位: 中等矮屏 (≤640) — 轻压缩 + 藏原因条 */
     @media (max-height: 640px) {
-      #match-result { --mr-safe-x: clamp(18px, 3.6vw, 40px); --mr-safe-y: clamp(12px, 2.4vh, 24px); }
+      #match-result { --mr-safe-x: clamp(20px, 7vw, 56px); --mr-safe-y: clamp(12px, 2.4vh, 24px); }
       #match-result .mr-info { padding-top: 4vh; padding-bottom: 5vh; }
       #match-result[data-2v2="1"] .mr-reason { display: none; }
       #match-result .mr-tag { font-size: clamp(34px, 8vh, 56px); }
@@ -578,7 +578,7 @@
     }
     /* 压缩档位: 手机横屏 (≤520) */
     @media (max-height: 520px) {
-      #match-result { --mr-safe-x: clamp(13px, 2.8vw, 28px); --mr-safe-y: clamp(7px, 1.7vh, 15px); }
+      #match-result { --mr-safe-x: clamp(14px, 7vw, 36px); --mr-safe-y: clamp(7px, 1.7vh, 15px); }
       #match-result .mr-hero { flex: 1.22 1 0; }
       #match-result .mr-info { flex: 1 1 0; padding: 5vh 3.5vw 7vh; }
       #match-result .mr-verdict { font-size: 11px; }
