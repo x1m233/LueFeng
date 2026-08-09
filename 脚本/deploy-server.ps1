@@ -37,7 +37,7 @@ scp -r -q -o StrictHostKeyChecking=no "$G\deploy\src" "${RH}:${RDP}/"
 
 Write-Host '[6/6] Upload launcher scripts + restart...'
 scp -q -o StrictHostKeyChecking=no "$G\deploy\start-server.bat" "$G\deploy\remote-restart.bat" "${RH}:${RDP}/"
-ssh -o StrictHostKeyChecking=no $RH "schtasks /create /tn g60restart /tr \"powershell -NoProfile -ExecutionPolicy Bypass -File C:\\wwwroot\\game60\\restart-g60.ps1\" /sc once /st 23:59 /f /ru SYSTEM >nul 2>&1 & schtasks /run /tn g60restart >nul 2>&1 & echo RUST-RESTART-TRIGGERED"
+ssh -o StrictHostKeyChecking=no $RH "schtasks /create /tn g60restart /tr \"powershell -NoProfile -ExecutionPolicy Bypass -File C:\wwwroot\game60\restart-g60.ps1\" /sc once /st 23:59 /f /ru SYSTEM >nul 2>&1 & schtasks /run /tn g60restart >nul 2>&1 & echo RUST-RESTART-TRIGGERED"
 
 Write-Host ''
 Write-Host '============================================'
