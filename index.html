@@ -1401,11 +1401,13 @@
     /* ===== 训练营 (ADR-0008) ===== */
     /* PLAY 左侧小按钮 */
     .lb-play-row { display: flex; align-items: center; justify-content: center; gap: 12px; }
+    /* 训练营入口: 右上角 (topbar 下方 / AI 难度上方), 瓦风硬边小按钮 (v0.89.1) */
     .lb-train-btn {
-      height: 54px; padding: 0 22px; cursor: pointer; white-space: nowrap;
+      position: absolute; top: calc(58px + 10px); right: 26px; z-index: 5;
+      height: 36px; padding: 0 16px; cursor: pointer; white-space: nowrap;
       background: transparent; color: var(--text-primary); border: 2px solid var(--border-hi);
-      clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
-      font: 800 13px var(--font-heading); letter-spacing: .18em; touch-action: manipulation;
+      clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+      font: 800 12px var(--font-heading); letter-spacing: .18em; touch-action: manipulation;
     }
     .lb-train-btn:hover { border-color: var(--primary); color: var(--primary); }
     .lb-train-btn:active { transform: translateY(2px); filter: brightness(1.25); }
@@ -1536,9 +1538,9 @@
       <div class="lb-p-tag">SELECT MODE</div>
       <div class="lb-play-row">
         <button class="lb-play-btn" id="btn-play">开始对局</button>
-        <button class="lb-train-btn" id="btn-training">训练营</button>
       </div>
     </div>
+    <button class="lb-train-btn" id="btn-training">训练营</button>
     <div class="lb-modes">
       <!-- AI 难度 (v0.60.0): 仅单人 AI 对决显示, localStorage 持久化 -->
       <div class="lb-diff hidden" id="lb-diff">
