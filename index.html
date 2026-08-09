@@ -1403,9 +1403,9 @@
     /* ===== 训练营 (ADR-0008) ===== */
     /* PLAY 左侧小按钮 */
     .lb-play-row { display: flex; align-items: center; justify-content: center; gap: 12px; }
-    /* 训练营入口: 右上角 (topbar 下方 / AI 难度上方), 瓦风硬边小按钮 (v0.89.1) */
+    /* 训练营入口: 右上角 (topbar 下方 / AI 难度上方), 右间距对齐大厅按钮 6% (v0.89.3) */
     .lb-train-btn {
-      position: absolute; top: calc(58px + 10px); right: 26px; z-index: 5;
+      position: absolute; top: calc(58px + 10px); right: 6%; z-index: 5;
       height: 36px; padding: 0 16px; cursor: pointer; white-space: nowrap;
       background: transparent; color: var(--text-primary); border: 2px solid var(--border-hi);
       clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);

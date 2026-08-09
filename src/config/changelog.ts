@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.89.2';
+export const CURRENT_VERSION = '0.89.3';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,13 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.89.3',
+    title: '训练营按钮对齐大厅安全区',
+    items: [
+      '训练营按钮右间距对齐大厅其他按钮（6%），左右视觉统一',
+    ],
+  },
   {
     version: '0.89.2',
     title: '训练营入口旧版 UI 位置调整',
