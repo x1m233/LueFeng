@@ -645,6 +645,47 @@
       #match-result .mr-hero-tag .ht-name { font-size: 14px; }
       #match-result .mr-hero-tag .ht-sub { font-size: 8px; }
     }
+    /* ===== 终结演出覆层 v0.86.0: 决胜击杀一次性演出 (冻结→慢放→定格→回位) ===== */
+    .finisher-pulse {
+      position: fixed; inset: 0; z-index: 9000; pointer-events: none;
+      background: #ff4655; opacity: 0;
+    }
+    .finisher-pulse.win { animation: finPulseWin .8s ease-out both; }
+    .finisher-pulse.lose { animation: finPulseLose .8s ease-out both; }
+    @keyframes finPulseWin { 0% { opacity: 0; } 25% { opacity: .32; } 100% { opacity: 0; } }
+    @keyframes finPulseLose { 0% { opacity: 0; } 25% { opacity: .26; } 100% { opacity: 0; } }
+    /* 2v2 定格: 胜方立绘横排闪现 + 背景压暗 (败方压暗) */
+    .finisher-heroes {
+      position: fixed; inset: 0; z-index: 9050;
+      display: flex; align-items: center; justify-content: center; gap: 3vw;
+      background: rgba(0, 0, 0, .55); pointer-events: none;
+      opacity: 1; transition: opacity .45s;
+    }
+    .finisher-heroes.out { opacity: 0; }
+    /* 击杀者立绘转场: 画面中心半透明浮现 → 放大移动到结算左侧立绘位 (结算弹出同图无缝) */
+    .finisher-fly {
+      position: fixed; z-index: 8800; pointer-events: none;
+      transform: translate(-50%, -50%);
+      filter: drop-shadow(0 12px 30px rgba(0,0,0,.7));
+      will-change: left, top, width, opacity;
+    }
+    .finisher-heroes .fh-card {
+      border: 2px solid rgba(255, 255, 255, .85);
+      box-shadow: 0 0 26px rgba(255, 70, 85, .55);
+      animation: fhPop .5s cubic-bezier(.22, 1, .36, 1) both;
+    }
+    .finisher-heroes .fh-card.dim {
+      filter: grayscale(1) brightness(.4);
+      border-color: rgba(255, 255, 255, .28);
+      box-shadow: none;
+    }
+    .finisher-heroes .fh-card img {
+      display: block; height: clamp(120px, 16vh, 190px); width: auto;
+    }
+    @keyframes fhPop {
+      0% { opacity: 0; transform: translateY(26px) scale(.72); }
+      100% { opacity: 1; transform: none; }
+    }
     /* ===== 对方掉线遮罩: 提示等待重连 + 可主动返回大厅 (按钮逻辑由集成者接线) ===== */
     #peer-drop { background: rgba(var(--hp-bg-rgb), 0.96); z-index: 300; }
     #peer-drop .pd-card {
@@ -1669,6 +1710,10 @@
   </div>
   <!-- 底部 toast 提示 -->
   <div id="toast"></div>
+  <!-- 终结演出覆层 v0.86.0: 决胜击杀演出 (全屏脉冲色闪 + 2v2 胜方立绘闪现 + 击杀者立绘转场), 演出结束移除 -->
+  <div id="finisher-pulse" class="finisher-pulse hidden"></div>
+  <div id="finisher-heroes" class="finisher-heroes hidden"></div>
+  <img id="finisher-fly" class="finisher-fly" alt="">
   <!-- 对局结算界面 v0.67: 三态 (胜金/败暗/平中性) + 大比分 + 结算原因 + 大按钮 -->
   <div id="match-result" class="overlay hidden" data-2v2="0">
     <div class="mr-frame">

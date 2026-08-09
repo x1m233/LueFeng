@@ -63,6 +63,35 @@ let onlineMatching = false;
 let onlineMyIndex = 0;
 /** v0.66 结算已完成标志: 已弹结算画面后, 对方离开不再弹掉线遮罩 (遮罩无退出路径且宽限逻辑依赖已停的 loop → 卡死) */
 let matchEnded = false;
+
+// ===== 终结演出 (Finisher) v0.86.0: 决胜击杀一次性演出 =====
+// 时序: 命中冻结 0.8s → 慢放+镜头推近 0.8s → 定格+光晕 1.4s → 镜头回位 1.0s → 结算 (总 ~4.0s)
+// 铁律: 全一次性定时阶段, 无长循环 (防电池/发热); 纯客户端表现, 不改变对局结果
+// 用户验收定稿时序 (2026-08-10): 放慢 → 缓缓拉近+最后一击特效 → 定格+击杀者立绘放大转场到结算 (无回位, 总 5.0s)
+const FINISHER_SLOWMO = 1.4;       // 放慢 (×0.25), 镜头不动
+const FINISHER_CLOSEUP = 1.6;      // 镜头缓缓拉近击杀者 + 最后一击攻击特效
+const FINISHER_FREEZEFRAME = 2.0;  // 定格: 光晕 + 击杀者立绘转场 (0.6s 后启动, 1.4s 到位)
+const FINISHER_TIME_SCALE = 0.25;
+const FINISHER_FLY_DELAY = 0.6;    // 定格后延迟启动立绘转场
+const ZERO_INPUT: WasmInput = { moveX: 0, moveY: 0, skill1: false, skill2: false, skillUlt: false, attack: false };
+
+interface FinisherState {
+  phase: 'slowmo' | 'closeup' | 'freezeFrame';
+  t: number; // 当前阶段已过秒数
+  won: boolean;
+  killerPos: { x: number; y: number };
+  killerKey: HeroId; // 击杀者立绘 (转场 → 结算左侧立绘, 同图无缝)
+  baseZoom: number;
+  zoomTarget: number;
+  winHeroNames: string[]; // 2v2 定格立绘 (4 人, 败方压暗)
+  atkPlayed: boolean;  // 最后一击攻击特效已播
+  flyStarted: boolean; // 击杀者立绘转场已启动
+  onDone: () => void;
+}
+let finisher: FinisherState | null = null;
+/** 2v2 对局相机/英雄引用 (onEnd2v2 网络回调路径的演出需要, 无 loop 作用域) */
+let currentMatchCamera: Camera | null = null;
+let currentTeamHeroes: Hero[] | null = null;
 /** 本机玩家名 (localStorage 持久化) */
 let playerName = localStorage.getItem('yjh-player-name') ?? '';
 let toastTimer = 0;
@@ -396,6 +425,156 @@ function render2v2Heroes(heroNames: string[], winner: 'blue' | 'red' | 'draw'): 
     `<div class="mr-2v2hero-main"><img src="${HEROES[winnerKeys[0]].portrait}" alt=""></div>` +
     `<div class="mr-2v2hero-sub"><img src="${HEROES[winnerKeys[1] ?? winnerKeys[0]].portrait}" alt=""></div>` +
     `<div class="mr-2v2hero-mini">${loserKeys.map((k) => `<img src="${HEROES[k].portrait}" alt="">`).join('')}</div>`;
+}
+
+// ===== 终结演出 (Finisher): 决胜击杀瞬间的一次性演出 =====
+/** 启动终结演出: 放慢开始, tick 驱动后续阶段; 演出期间输入全屏蔽 (导出供测试/集成者复用) */
+export function playFinisher(opts: {
+  won: boolean;
+  killerPos: { x: number; y: number };
+  killerKey: HeroId;
+  baseZoom: number;
+  zoomMul: number; // 镜头推近倍率: 1v1=1.25 / 2v2=1.15
+  heroNames?: string[]; // 2v2 定格立绘: 4 人全量 (败方自动压暗)
+  winTeam?: 'blue' | 'red';
+  onDone: () => void;
+}): void {
+  if (finisher) return; // 防御: 演出中不重入
+  finisher = {
+    phase: 'slowmo', t: 0, won: opts.won,
+    killerPos: opts.killerPos, killerKey: opts.killerKey,
+    baseZoom: opts.baseZoom, zoomTarget: opts.baseZoom * opts.zoomMul,
+    winHeroNames: opts.heroNames ?? [],
+    atkPlayed: false, flyStarted: false,
+    onDone: opts.onDone,
+  };
+  // 全屏脉冲 (一次性色闪 0.8s, 胜=瓦红 / 败=暗灰)
+  const pulse = document.getElementById('finisher-pulse');
+  if (pulse) {
+    pulse.className = 'finisher-pulse ' + (opts.won ? 'win' : 'lose');
+    pulse.classList.remove('hidden');
+    window.setTimeout(() => pulse.classList.add('hidden'), 950);
+  }
+  // 击杀点粒子 (复用特效渲染器, 世界坐标)
+  currentEffectRenderer?.emitHitSpark(opts.killerPos.x, opts.killerPos.y, true, 0, -1);
+  currentEffectRenderer?.emitHitSpark(opts.killerPos.x, opts.killerPos.y, false, 0, 1);
+  // 2v2 定格立绘: 4 人横排闪现, 败方压暗 (定格阶段显示, 演出结束移除)
+  const heroNames = opts.heroNames ?? [];
+  if (heroNames.length) {
+    const heroesEl = document.getElementById('finisher-heroes');
+    if (heroesEl) {
+      heroesEl.classList.remove('out');
+      heroesEl.innerHTML = heroNames.map((n, i) => {
+        const key = NAME_TO_HERO_ID[n] ?? 'wuxiaojun';
+        const dim = opts.winTeam && (i < 2 ? 'blue' : 'red') !== opts.winTeam ? ' dim' : '';
+        return `<div class="fh-card${dim}"><img src="${HEROES[key].portrait}" alt=""></div>`;
+      }).join('');
+      window.setTimeout(() => {
+        if (finisher && finisher.phase === 'freezeFrame') heroesEl.classList.remove('hidden'); // 定格时闪现
+      }, (FINISHER_SLOWMO + FINISHER_CLOSEUP) * 1000);
+      window.setTimeout(() => {
+        if (finisher) heroesEl.classList.add('out'); // 淡出
+      }, (FINISHER_SLOWMO + FINISHER_CLOSEUP + FINISHER_FREEZEFRAME) * 1000 - 60);
+      window.setTimeout(() => {
+        heroesEl.classList.add('hidden');
+        heroesEl.classList.remove('out');
+        heroesEl.innerHTML = '';
+      }, (FINISHER_SLOWMO + FINISHER_CLOSEUP + FINISHER_FREEZEFRAME) * 1000 + 150);
+    }
+  }
+}
+
+/**
+ * 终结演出 tick 驱动 (1v1/2v2 loop 共用): 返回 true = 演出进行中 (tick 短路),
+ * 演出期间输入全屏蔽 (零输入 + clearTriggers); 结束时回调 onDone 进结算。
+ */
+function finisherTick(dt: number, slowmoStep: () => void): boolean {
+  if (!finisher) return false;
+  const f = finisher;
+  f.t += dt;
+  if (f.phase === 'slowmo') {
+    if (f.t >= FINISHER_SLOWMO) { f.phase = 'closeup'; f.t = 0; }
+    else slowmoStep(); // 放慢: 模拟以 0.25 速率推进 (世界缓动), 输入零
+  } else if (f.phase === 'closeup') {
+    if (f.t >= FINISHER_CLOSEUP) { f.phase = 'freezeFrame'; f.t = 0; }
+    else {
+      if (!f.atkPlayed) { f.atkPlayed = true; playFinisherAtk(); } // 最后一击攻击特效
+      slowmoStep(); // 拉近阶段世界继续慢放
+    }
+  } else {
+    // 定格: 0.6s 后击杀者立绘放大转场 → 2.0s 结束进结算 (无回位)
+    if (f.t >= FINISHER_FREEZEFRAME) {
+      const done = f.onDone;
+      finisher = null;
+      hideFinisherFly();
+      input.clearTriggers();
+      done();
+      return true;
+    }
+    if (f.t >= FINISHER_FLY_DELAY && !f.flyStarted) {
+      f.flyStarted = true;
+      startFinisherFly();
+    }
+  }
+  input.clearTriggers();
+  return true;
+}
+
+/** 终结演出镜头: 放慢(不动) → 缓缓拉近锁定击杀者 → 定格保持特写 (无回位) */
+function finisherCamera(camera: Camera): void {
+  const f = finisher;
+  if (!f) return;
+  if (f.phase === 'slowmo') {
+    camera.zoom = f.baseZoom; // 放慢: 镜头不动
+    camera.follow(f.killerPos);
+  } else if (f.phase === 'closeup') {
+    const p = Math.min(1, f.t / FINISHER_CLOSEUP); // 缓缓拉近 (1.6s 缓动)
+    camera.zoom = f.baseZoom + (f.zoomTarget - f.baseZoom) * (1 - (1 - p) * (1 - p));
+    camera.follow(f.killerPos);
+  } else {
+    camera.zoom = f.zoomTarget; // 定格保持特写
+    camera.follow(f.killerPos);
+  }
+}
+
+/** 最后一击攻击特效: 击杀点斩击线 + 星芒 (拉近阶段播放) */
+function playFinisherAtk(): void {
+  if (!finisher) return;
+  const { killerPos, won } = finisher;
+  const angle = won ? 0 : Math.PI; // 玩家击杀→朝右挥, 敌人击杀→朝左挥
+  currentEffectRenderer?.emitSlash(killerPos.x, killerPos.y, angle, true);
+  currentEffectRenderer?.emitHitSpark(killerPos.x, killerPos.y, true, won ? 1 : -1, 0);
+}
+
+/** 转场: 击杀者立绘从画面中心半透明浮现 → 逐渐放大移动到结算左侧立绘位 (结算弹出同图无缝) */
+function startFinisherFly(): void {
+  if (!finisher) return;
+  const fly = document.getElementById('finisher-fly') as HTMLImageElement | null;
+  if (!fly) return;
+  const def = HEROES[finisher.killerKey];
+  if (!def) return;
+  fly.src = def.portrait;
+  // 起点: 画面中心 (镜头已锁定击杀者) 半透明叠化浮现
+  fly.style.transition = 'none';
+  fly.style.left = '50%';
+  fly.style.top = '45%';
+  fly.style.width = '14%';
+  fly.style.opacity = '0.35';
+  void fly.offsetWidth; // 强制重排, 让 transition 生效
+  // 逐渐放大 + 移动到结算左侧立绘位 (1.4s 缓动), 叠化到不透明
+  fly.style.transition =
+    'left 1.4s cubic-bezier(.22,1,.36,1), top 1.4s cubic-bezier(.22,1,.36,1), ' +
+    'width 1.4s cubic-bezier(.22,1,.36,1), opacity .45s ease';
+  fly.style.left = '5%';
+  fly.style.top = '54%';
+  fly.style.width = '30%';
+  fly.style.opacity = '1';
+}
+
+/** 结算弹出后移除转场立绘 (结算左侧立绘同图, 无缝衔接) */
+function hideFinisherFly(): void {
+  const fly = document.getElementById('finisher-fly') as HTMLImageElement | null;
+  if (fly) { fly.style.opacity = '0'; fly.src = ''; }
 }
 
 /** 2v2 结算: 队伍比分 + 总伤害 + 个人击杀 (四人 + 全局 MVP) + 胜方立绘错落 */
@@ -788,12 +967,29 @@ async function connectOnline(): Promise<void> {
       },
       onError: (msg) => toast(msg),
       onEnd2v2: (data) => {
-        // 2v2 结算: 服务器 match_end (mode=2v2) → 展示 2v2 结算画面
-        showResult2v2({
-          ...data,
-          kills: [data.kills[0] ?? 0, data.kills[1] ?? 0, data.kills[2] ?? 0, data.kills[3] ?? 0],
+        // 2v2 结算: 服务器 match_end (mode=2v2) → 有胜负先播终结演出 (v0.86.0) 再展示 2v2 结算画面
+        const showIt = (): void => {
+          showResult2v2({
+            ...data,
+            kills: [data.kills[0] ?? 0, data.kills[1] ?? 0, data.kills[2] ?? 0, data.kills[3] ?? 0],
+          });
+          currentLoop?.stop();
+        };
+        if (data.winner === 'draw') { showIt(); return; } // 平局无决胜击杀
+        const cam = currentMatchCamera;
+        const heroes = currentTeamHeroes;
+        if (!cam || !heroes || heroes.length < 4) { showIt(); return; } // 防御: 无镜头/英雄引用直接结算
+        const winTeam: 'blue' | 'red' = data.winner === 'red' ? 'red' : 'blue';
+        const winHeroIdx = winTeam === 'blue' ? 0 : 2;
+        const winHero = (winTeam === 'blue' ? heroes[0] : heroes[2])!;
+        playFinisher({
+          won: data.winner === data.myTeam,
+          killerPos: { x: winHero.pos.x, y: winHero.pos.y },
+          killerKey: (NAME_TO_HERO_ID[data.heroNames[winHeroIdx]] ?? 'wuxiaojun') as HeroId,
+          baseZoom: cam.zoom, zoomMul: 1.15,
+          heroNames: data.heroNames, winTeam,
+          onDone: showIt,
         });
-        currentLoop?.stop();
       },
     });
     setOnlineStatus('已连接 · 可快速匹配');
@@ -1690,6 +1886,9 @@ async function startMatch2v2(mapId: MapId, info: NetMatchStart): Promise<void> {
     return new Hero(HEROES[(h.heroId as HeroId)] ?? HEROES.wuxiaojun, isBlue ? 'blue' : 'red', spawn);
   });
   net.bindTeam(teamHeroes, meIndex);
+  // 终结演出: 2v2 对局引用 (onEnd2v2 网络回调无 loop 作用域, 走这里取镜头/英雄)
+  currentMatchCamera = camera;
+  currentTeamHeroes = teamHeroes;
   const myHero = teamHeroes[meIndex];
 
   // 3. 渲染: 自己醒目, 队友/敌人常规
@@ -1832,6 +2031,8 @@ async function startMatch2v2(mapId: MapId, info: NetMatchStart): Promise<void> {
   const loop = new FixedTimestepLoop(
     {
       tick: (dt) => {
+        // 终结演出 (决胜击杀): 冻结/慢放/定格/回位, 输入全屏蔽; 演出结束回调进结算
+        if (finisherTick(dt, () => net.step(dt * FINISHER_TIME_SCALE, { ...ZERO_INPUT, switchTarget: false }, onTeamEvent))) return;
         const polled = input.poll();
         Object.assign(inputState, polled);
 
@@ -1860,10 +2061,25 @@ async function startMatch2v2(mapId: MapId, info: NetMatchStart): Promise<void> {
           if (timerText.style) timerText.style.fill = rem < 60 ? Theme.color.danger.pixi : Theme.color.textSecondary.pixi;
         }
 
-        // 结算 (服务器快照携带队伍胜者)
+        // 结算 (服务器快照携带队伍胜者) — v0.86.0: 有胜负先播终结演出 (冻结/慢放/定格/回位) 再结算
         if (net.teamWinner && !matchEnded) {
-          showResult2v2FromNet();
-          currentLoop?.stop();
+          if (net.teamWinner === 'draw') {
+            showResult2v2FromNet();
+            currentLoop?.stop();
+          } else if (!finisher) {
+            const myTeam2: 'blue' | 'red' = net.meIndex < 2 ? 'blue' : 'red';
+            const winTeam: 'blue' | 'red' = net.teamWinner === 'red' ? 'red' : 'blue';
+            const winHeroIdx = winTeam === 'blue' ? 0 : 2;
+            const winHero = (winTeam === 'blue' ? teamHeroes[0] : teamHeroes[2])!;
+            playFinisher({
+              won: net.teamWinner === myTeam2,
+              killerPos: { x: winHero.pos.x, y: winHero.pos.y },
+              killerKey: (NAME_TO_HERO_ID[net.teamHeroNames[winHeroIdx]] ?? 'wuxiaojun') as HeroId,
+              baseZoom: camera.zoom, zoomMul: 1.15,
+              heroNames: net.teamHeroNames, winTeam,
+              onDone: () => { showResult2v2FromNet(); currentLoop?.stop(); },
+            });
+          }
           return;
         }
         input.clearTriggers();
@@ -1880,7 +2096,8 @@ async function startMatch2v2(mapId: MapId, info: NetMatchStart): Promise<void> {
       syncPickupLayer(pickupLayer, net.pickups);
       hud2.statuses.forEach((st) => st.update());
       hudButtons.update();
-      camera.follow(myHero.pos);
+      if (finisher) finisherCamera(camera);
+      else camera.follow(myHero.pos);
       camera.update(gameApp.screen);
       camera.applyToWorld(gameApp.world);
       // 击杀 toast + 飘字 + 操作提示 (v0.80.0 共享系统 update)
@@ -2152,6 +2369,8 @@ async function startMatch(playerHeroId: HeroId, mapId: MapId = 'standard', mode:
   const loop = new FixedTimestepLoop(
     {
       tick: (dt) => {
+        // 终结演出 (决胜击杀): 冻结/慢放/定格/回位, 输入全屏蔽; 演出结束回调进结算
+        if (finisherTick(dt, () => sim.step(dt * FINISHER_TIME_SCALE, ZERO_INPUT, onWasmEvent))) return;
         // 命中顿帧 (打击感): 短暂冻结模拟推进 (特效/飘字由渲染线程继续), 输入暂缓
         if (hitStop > 0) {
           hitStop -= dt;
@@ -2228,7 +2447,21 @@ async function startMatch(playerHeroId: HeroId, mapId: MapId = 'standard', mode:
         // 出现胜者 → 停循环 + 弹出结算界面
         // v0.84.0 修复: 此前 input.clearTriggers/return 残留在此 if 块内, 每帧提前返回,
         // 导致胜负判定永不执行 — 单机 3:0 不结算 (v0.77.0 删 16s 兜底块时的回归)
-        if (sim.winner) showResult();
+        // v0.86.0: 平局直接结算; 有胜负先播终结演出 (~4s) 结束再结算
+        if (sim.winner) {
+          if (sim.winner === 'draw') {
+            showResult();
+          } else if (!finisher) {
+            const won = sim.winner === 'player';
+            playFinisher({
+              won,
+              killerPos: { x: won ? playerHero.pos.x : enemyHero.pos.x, y: won ? playerHero.pos.y : enemyHero.pos.y },
+              killerKey: won ? playerHeroId : (sim as unknown as { enemyHeroId: HeroId }).enemyHeroId,
+              baseZoom: camera.zoom, zoomMul: 1.25,
+              onDone: () => showResult(),
+            });
+          }
+        }
 
         input.clearTriggers();
       },
@@ -2314,8 +2547,9 @@ async function startMatch(playerHeroId: HeroId, mapId: MapId = 'standard', mode:
       hudButtons.update();
       hint.update();
 
-      // 摄像机跟随玩家
-      camera.follow({ x: px, y: py });
+      // 摄像机跟随玩家 (终结演出期间: 推近锁定击杀者 / 回位)
+      if (finisher) finisherCamera(camera);
+      else camera.follow({ x: px, y: py });
       camera.update(gameApp.screen);
       camera.applyToWorld(gameApp.world);
     },

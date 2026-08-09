@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.85.0';
+export const CURRENT_VERSION = '0.86.0';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,17 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.86.0',
+    title: '终结演出：决胜瞬间的电影感',
+    items: [
+      '决出胜负的最后一击有了专属演出：时间放慢 + 镜头拉近击杀者 + 最后一击攻击特效，约 5 秒的决胜定格',
+      '击杀者立绘无缝转场：演出末尾英雄立绘浮现并放大移动到结算界面，与结算左侧立绘完全同一张图，过程无跳变',
+      '胜负分色：胜利时全屏瓦红脉冲、失败暗灰，氛围拉满',
+      '2v2 决胜同样生效：定格阶段胜方四名英雄立绘闪现，败方压暗',
+      '单机与在线对战表现一致，纯演出不影响对局结果',
+    ],
+  },
   {
     version: '0.85.0',
     title: '结算界面全面重做（全屏沉浸）',
