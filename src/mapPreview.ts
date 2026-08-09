@@ -88,13 +88,13 @@ function rebuildViews(): void {
   layout();
 }
 
-/** 两张地图并排，各自适配半屏区域并居中 */
+/** 三张地图并排，各自适配 1/3 屏幕区域并居中 */
 function layout(): void {
   if (!app || views.length === 0) return;
-  const availW = app.screen.width - PAD * 3;
+  const availW = app.screen.width - PAD * (views.length + 1);
   const availH = app.screen.height - TOOLBAR_H - PAD * 2;
   if (availW <= 0 || availH <= 0) return;
-  const regionW = availW / 2;
+  const regionW = availW / views.length;
   views.forEach((v, i) => {
     const s = Math.min(regionW / v.def.width, availH / v.def.height);
     v.container.scale.set(s);

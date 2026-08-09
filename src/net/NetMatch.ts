@@ -10,7 +10,7 @@ import { serverUrl, type NetEvent, type NetGameSnap, type NetHeroSnap, type NetR
 
 /** 对局开始信息 (服务器 MatchStart; 1v1 用 playerHeroId/enemyHeroId, 2v2 用 heroes/me) */
 export interface NetMatchStart {
-  mapId: 'standard' | 'ring';
+  mapId: 'standard' | 'ring' | 'epoch';
   mode: '1v1' | '2v2';
   playerHeroId: HeroId;
   enemyHeroId: HeroId;
@@ -357,7 +357,7 @@ export class NetMatch {
       case 'match_start': {
         this.mode = msg.mode === '2v2' ? '2v2' : '1v1';
         const info: NetMatchStart = {
-          mapId: msg.mapId === 'ring' ? 'ring' : 'standard',
+          mapId: msg.mapId === 'ring' ? 'ring' : msg.mapId === 'epoch' ? 'epoch' : 'standard',
           mode: this.mode,
           playerHeroId: msg.playerHeroId as HeroId,
           enemyHeroId: msg.enemyHeroId as HeroId,
