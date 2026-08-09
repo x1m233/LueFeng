@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.79.0';
+export const CURRENT_VERSION = '0.80.0';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,14 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.80.0',
+    title: '对局引擎重构（更稳更顺）',
+    items: [
+      '重构对局初始化：1v1/2v2 共用同一套地图/特效/飘字/击杀提示系统，运行更稳定',
+      '消除两套几乎相同的对局代码，后续维护与新增内容更轻快',
+    ],
+  },
   {
     version: '0.79.0',
     title: '后台精简优化',

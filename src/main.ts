@@ -7,7 +7,7 @@ import { GameApp } from '@engine/GameApp';
 import { InputManager, createEmptyInput } from '@engine/Input';
 import { FixedTimestepLoop } from '@core/GameLoop';
 import { checkVersionAndRefresh } from '@core/versionCheck';
-import { createStandardMap, createRingArenaMap, createEpochRiftMap, type MapId } from '@core/MapDef';
+import { createStandardMap, createRingArenaMap, createEpochRiftMap, type MapDef, type MapId } from '@core/MapDef';
 import { MapRenderer } from '@engine/MapRenderer';
 import { Camera } from '@engine/Camera';
 import { Hero } from '@core/Hero';
@@ -1363,6 +1363,138 @@ function cleanupMatch(): void {
   gameApp.hud.removeChildren().forEach((c) => c.destroy({ children: true }));
 }
 
+// --- v0.80.0 重构: 1v1/2v2 对局公共场景与反馈系统 (原 startMatch/startMatch2v2 逐行重复) ---
+
+/** 创建对局场景: 地图渲染 + 相机 + 特效层 + 血包层 (行为与两处旧实现完全一致) */
+function createMatchScene(mapId: MapId): { mapDef: MapDef; camera: Camera; effectRenderer: EffectRenderer; pickupLayer: Container } {
+  const mapDef = mapId === 'ring' ? createRingArenaMap() : mapId === 'epoch' ? createEpochRiftMap() : createStandardMap();
+  const mapRenderer = new MapRenderer(mapDef, gameApp.quality);
+  gameApp.world.addChild(mapRenderer.container);
+  const camera = new Camera(gameApp.screen, mapDef.width, mapDef.height);
+  camera.zoom = Math.min(1, gameApp.screen.width / 1150);
+  const effectRenderer = new EffectRenderer(gameApp.quality);
+  currentEffectRenderer = effectRenderer;
+  gameApp.world.addChild(effectRenderer.container);
+  const pickupLayer = new Container();
+  pickupLayer.zIndex = 40;
+  gameApp.world.addChild(pickupLayer);
+  return { mapDef, camera, effectRenderer, pickupLayer };
+}
+
+/** 伤害飘字系统 (世界层上飘 + 淡入淡出; 还原 60 版: 每帧 new Text, 无对象池) */
+function createPopupSystem(): {
+  spawn(x: number, y: number, dmg: number, color: number, big: boolean, heal?: boolean): void;
+  update(): void;
+} {
+  const popups: { text: Text; vy: number; timer: number }[] = [];
+  return {
+    spawn: (x, y, dmg, color, big, heal = false) => {
+      const str = heal ? `+${dmg}` : `-${dmg}`;
+      const t = new Text({
+        text: str,
+        style: {
+          fontFamily: 'monospace',
+          fontSize: big ? 26 : 18,
+          fill: color,
+          fontWeight: 'bold',
+          stroke: { color: 0x000000, width: 3 },
+        },
+      });
+      t.anchor.set(0.5, 1);
+      t.x = x + (Math.random() * 30 - 15);
+      t.y = y - 34;
+      t.zIndex = 200;
+      gameApp.world.addChild(t);
+      popups.push({ text: t, vy: 46 + Math.random() * 20, timer: 0 });
+    },
+    update: () => {
+      for (let i = popups.length - 1; i >= 0; i--) {
+        const p = popups[i];
+        p.timer += 1 / 60;
+        p.text.y -= p.vy / 60;
+        if (p.timer < 0.12) {
+          p.text.alpha = p.timer / 0.12;
+        } else if (p.timer > 0.85) {
+          p.text.alpha = Math.max(0, 1 - (p.timer - 0.85) / 0.25);
+        }
+        if (p.timer >= 1.1) {
+          p.text.destroy();
+          popups.splice(i, 1);
+        }
+      }
+    },
+  };
+}
+
+/** 击杀 toast 系统 (HUD 顶部浮动, 2 秒后淡出; y 为顶部偏移) */
+function createToastSystem(y: number): {
+  spawn(msg: string, color: number): void;
+  update(): void;
+} {
+  const toasts: { text: Text; timer: number }[] = [];
+  return {
+    spawn: (msg, color) => {
+      const t = new Text({
+        text: msg,
+        style: { fontFamily: uiFontFamily(), fontSize: 18, fill: color, fontWeight: 'bold' },
+      });
+      t.anchor.set(0.5);
+      t.x = gameApp.screen.width / 2;
+      t.y = y;
+      t.alpha = 0;
+      gameApp.hud.addChild(t);
+      toasts.push({ text: t, timer: 0 });
+    },
+    update: () => {
+      for (let i = toasts.length - 1; i >= 0; i--) {
+        const t = toasts[i];
+        t.timer += 1 / 60;
+        if (t.timer < 0.2) {
+          t.text.alpha = t.timer / 0.2;
+        } else if (t.timer > 2) {
+          t.text.alpha = Math.max(0, 1 - (t.timer - 2));
+        }
+        if (t.timer >= 3) {
+          t.text.destroy();
+          toasts.splice(i, 1);
+        }
+      }
+    },
+  };
+}
+
+/** 操作提示 (屏幕中下部浮动, 5 秒后淡出) */
+function createHintTip(text: string): { container: Container; update(): void } {
+  const tipText = new Text({ text, style: { fontFamily: uiFontFamily(), fontSize: 15, fill: 0xffffff } });
+  tipText.anchor.set(0.5);
+  const tipBg = new Graphics();
+  tipBg.roundRect(0, 0, tipText.width + 32, 36, 18).fill({ color: 0x000000, alpha: 0.55 });
+  tipText.x = tipBg.width / 2;
+  tipText.y = 18;
+  const hint = new Container();
+  hint.addChild(tipBg, tipText);
+  hint.pivot.set(tipBg.width / 2, 18);
+  hint.x = gameApp.screen.width / 2;
+  hint.y = gameApp.screen.height / 2 - 50;
+  gameApp.hud.addChild(hint);
+  let hintElapsed = false;
+  let hintTimer = 0;
+  return {
+    container: hint,
+    update: () => {
+      if (hintElapsed) return;
+      hintTimer += 1 / 60;
+      if (hintTimer > 5) {
+        hint.alpha = Math.max(0, 1 - (hintTimer - 5));
+        if (hintTimer >= 6) {
+          hint.destroy();
+          hintElapsed = true;
+        }
+      }
+    },
+  };
+}
+
 /** 血包层上一帧数据快照 (脏检查: 未变化则跳过重建, 避免每帧销毁/创建 Graphics 拖垮主线程) */
 let lastPickupKey = '';
 
@@ -1420,12 +1552,8 @@ async function startMatch2v2(mapId: MapId, info: NetMatchStart): Promise<void> {
   const meIndex = info.me ?? 0;
   const myTeam: 'blue' | 'red' = meIndex < 2 ? 'blue' : 'red';
 
-  // 1. 地图 + 摄像机
-  const mapDef = mapId === 'ring' ? createRingArenaMap() : mapId === 'epoch' ? createEpochRiftMap() : createStandardMap();
-  const mapRenderer = new MapRenderer(mapDef, gameApp.quality);
-  gameApp.world.addChild(mapRenderer.container);
-  const camera = new Camera(gameApp.screen, mapDef.width, mapDef.height);
-  camera.zoom = Math.min(1, gameApp.screen.width / 1150);
+  // 1. 地图 + 摄像机 + 特效/血包层 (v0.80.0 共享 createMatchScene)
+  const { mapDef, camera, effectRenderer, pickupLayer } = createMatchScene(mapId);
 
   // 2. 4 英雄渲染镜像 (槽位序 0-3: [蓝0,蓝1,红0,红1]) — 出生点对齐 Rust TeamSession
   const teamHeroes: Hero[] = info.heroes.map((h, i) => {
@@ -1446,36 +1574,11 @@ async function startMatch2v2(mapId: MapId, info: NetMatchStart): Promise<void> {
     return r;
   });
 
-  // 特效层 + 血包层
-  const effectRenderer = new EffectRenderer(gameApp.quality);
-  currentEffectRenderer = effectRenderer;
-  gameApp.world.addChild(effectRenderer.container);
-  const pickupLayer = new Container();
-  pickupLayer.zIndex = 40;
-  gameApp.world.addChild(pickupLayer);
+  // 特效/血包层已在 createMatchScene 创建 (v0.80.0)
   camera.snapTo(myHero.pos);
 
-  // 4. 飘字 (命中反馈; 还原 60 版: 每帧 new Text, 无对象池)
-  const popups: { text: Text; vy: number; timer: number }[] = [];
-  const spawnDamagePopup = (x: number, y: number, dmg: number, color: number, big: boolean, heal = false): void => {
-    const str = heal ? `+${dmg}` : `-${dmg}`;
-    const t = new Text({
-      text: str,
-      style: {
-        fontFamily: 'monospace',
-        fontSize: big ? 26 : 18,
-        fill: color,
-        fontWeight: 'bold',
-        stroke: { color: 0x000000, width: 3 },
-      },
-    });
-    t.anchor.set(0.5, 1);
-    t.x = x + (Math.random() * 30 - 15);
-    t.y = y - 34;
-    t.zIndex = 200;
-    gameApp.world.addChild(t);
-    popups.push({ text: t, vy: 46 + Math.random() * 20, timer: 0 });
-  };
+  // 4. 飘字 (v0.80.0 共享 createPopupSystem)
+  const popups = createPopupSystem();
 
   // 5. 2v2 事件消费 (全量视角不翻转; kill 按名字归位)
   const onTeamEvent = (e: WasmEvent): void => {
@@ -1493,11 +1596,11 @@ async function startMatch2v2(mapId: MapId, info: NetMatchStart): Promise<void> {
         if (!e.pos) return;
         const team = e.team ?? 'blue';
         if (e.heal) {
-          spawnDamagePopup(e.pos.x, e.pos.y - 30, e.dmg ?? 0, 0x40ff60, false, true);
+          popups.spawn(e.pos.x, e.pos.y - 30, e.dmg ?? 0, 0x40ff60, false, true);
         } else {
           const dmg = e.dmg ?? 0;
           if (dmg <= 0) return;
-          spawnDamagePopup(e.pos.x, e.pos.y, dmg, team === 'blue' ? Theme.color.danger.pixi : Theme.color.score.pixi, dmg >= 70);
+          popups.spawn(e.pos.x, e.pos.y, dmg, team === 'blue' ? Theme.color.danger.pixi : Theme.color.score.pixi, dmg >= 70);
           // 受击反馈: 按 pos 就近匹配英雄
           let best = -1;
           let bestD = Infinity;
@@ -1528,9 +1631,9 @@ async function startMatch2v2(mapId: MapId, info: NetMatchStart): Promise<void> {
         // 全量播报: 按名字匹配我方 (2v2 无 killerSide 翻转)
         const killerIsMine = teamHeroes.some((h, i) => (i < 2 ? 'blue' : 'red') === myTeam && h.def.name === e.killerName);
         if (killerIsMine) {
-          spawnKillToast(`击杀了 ${e.victimName}！`, Theme.color.score.pixi);
+          toasts.spawn(`击杀了 ${e.victimName}！`, Theme.color.score.pixi);
         } else {
-          spawnKillToast(`${e.killerName} 击杀了 ${e.victimName}`, Theme.color.textSecondary.pixi);
+          toasts.spawn(`${e.killerName} 击杀了 ${e.victimName}`, Theme.color.textSecondary.pixi);
         }
         break;
       }
@@ -1577,36 +1680,11 @@ async function startMatch2v2(mapId: MapId, info: NetMatchStart): Promise<void> {
   timerText.y = 40;
   gameApp.hud.addChild(timerText);
 
-  // 击杀 toast (顶部浮动)
-  const toasts: { text: Text; timer: number }[] = [];
-  const spawnKillToast = (msg: string, color: number): void => {
-    const t = new Text({
-      text: msg,
-      style: { fontFamily: uiFontFamily(), fontSize: 18, fill: color, fontWeight: 'bold' },
-    });
-    t.anchor.set(0.5);
-    t.x = gameApp.screen.width / 2;
-    t.y = 64;
-    t.alpha = 0;
-    gameApp.hud.addChild(t);
-    toasts.push({ text: t, timer: 0 });
-  };
+  // 击杀 toast (顶部浮动; v0.80.0 共享 createToastSystem)
+  const toasts = createToastSystem(64);
 
-  // 操作提示
-  const tipText = new Text({ text: '左手摇杆移动 · 右手按钮技能 · 切目标钮切换锁定', style: { fontFamily: uiFontFamily(), fontSize: 15, fill: 0xffffff } });
-  tipText.anchor.set(0.5);
-  const tipBg = new Graphics();
-  tipBg.roundRect(0, 0, tipText.width + 32, 36, 18).fill({ color: 0x000000, alpha: 0.55 });
-  tipText.x = tipBg.width / 2;
-  tipText.y = 18;
-  const hint = new Container();
-  hint.addChild(tipBg, tipText);
-  hint.pivot.set(tipBg.width / 2, 18);
-  hint.x = gameApp.screen.width / 2;
-  hint.y = gameApp.screen.height / 2 - 50;
-  gameApp.hud.addChild(hint);
-  let hintElapsed = false;
-  let hintTimer = 0;
+  // 操作提示 (v0.80.0 共享 createHintTip)
+  const hint = createHintTip('左手摇杆移动 · 右手按钮技能 · 切目标钮切换锁定');
 
   // 7. 结算 (NetMatch.onEnd2v2 已接线 → showResult2v2; 循环兜底检测 teamWinner)
   const showResult2v2FromNet = (): void => {
@@ -1679,40 +1757,10 @@ async function startMatch2v2(mapId: MapId, info: NetMatchStart): Promise<void> {
       camera.follow(myHero.pos);
       camera.update(gameApp.screen);
       camera.applyToWorld(gameApp.world);
-      // 击杀 toast
-      for (let i = toasts.length - 1; i >= 0; i--) {
-        const t = toasts[i];
-        t.timer += 1 / 60;
-        if (t.timer < 0.2) t.text.alpha = t.timer / 0.2;
-        else if (t.timer > 2) t.text.alpha = Math.max(0, 1 - (t.timer - 2));
-        if (t.timer >= 3) {
-          t.text.destroy();
-          toasts.splice(i, 1);
-        }
-      }
-      // 飘字
-      for (let i = popups.length - 1; i >= 0; i--) {
-        const p = popups[i];
-        p.timer += 1 / 60;
-        p.text.y -= p.vy / 60;
-        if (p.timer < 0.12) p.text.alpha = p.timer / 0.12;
-        else if (p.timer > 0.85) p.text.alpha = Math.max(0, 1 - (p.timer - 0.85) / 0.25);
-        if (p.timer >= 1.1) {
-          p.text.destroy();
-          popups.splice(i, 1);
-        }
-      }
-      // 操作提示淡出
-      if (hint && !hintElapsed) {
-        hintTimer += 1 / 60;
-        if (hintTimer > 5) {
-          hint.alpha = Math.max(0, 1 - (hintTimer - 5));
-          if (hintTimer >= 6) {
-            hint.destroy();
-            hintElapsed = true;
-          }
-        }
-      }
+      // 击杀 toast + 飘字 + 操作提示 (v0.80.0 共享系统 update)
+      toasts.update();
+      popups.update();
+      hint.update();
     },
     (err) => {
       if (!frameErrShown) {
@@ -1737,14 +1785,8 @@ async function startMatch(playerHeroId: HeroId, mapId: MapId = 'standard', mode:
   // 全局安全区: 所有 HUD 元素 (血条/比分/按钮) 向屏幕中心内移，避开刘海屏/圆角
   const safe = Number(localStorage.getItem('yjh-safe-offset')) || 0;
 
-  // 2. 地图
-  const mapDef = mapId === 'ring' ? createRingArenaMap() : mapId === 'epoch' ? createEpochRiftMap() : createStandardMap();
-  const mapRenderer = new MapRenderer(mapDef, gameApp.quality);
-  gameApp.world.addChild(mapRenderer.container);
-
-  // 3. 摄像机 (大型竞技场: 视野更开阔，手机横屏约 1150 世界宽)
-  const camera = new Camera(gameApp.screen, mapDef.width, mapDef.height);
-  camera.zoom = Math.min(1, gameApp.screen.width / 1150);
+  // 2+3. 地图 + 摄像机 + 特效/血包层 (v0.80.0 共享 createMatchScene)
+  const { mapDef, camera, effectRenderer, pickupLayer } = createMatchScene(mapId);
 
   // 4. 英雄 — 玩家(蓝方)渲染镜像 + 对局驱动
   //    AI 模式: TS 本地模拟 (敌方由核心随机, 回读确定), 自己固定蓝方
@@ -1806,40 +1848,12 @@ async function startMatch(playerHeroId: HeroId, mapId: MapId = 'standard', mode:
   enemyRenderer.container.zIndex = 99;
   gameApp.world.addChild(enemyRenderer.container);
 
-  // 技能特效层
-  const effectRenderer = new EffectRenderer(gameApp.quality);
-  currentEffectRenderer = effectRenderer;
-  gameApp.world.addChild(effectRenderer.container);
-
-  // 血包层 (数据源: WASM 核心快照)
-  const pickupLayer = new Container();
-  pickupLayer.zIndex = 40;
-  gameApp.world.addChild(pickupLayer);
-
+  // 特效/血包层已在 createMatchScene 创建 (v0.80.0)
   camera.snapTo(selfSpawn);
 
   // 6. 打击感反馈 (手感大于天: 飘字/白闪/震动/顿帧/音效一体; 由事件驱动)
-  // 伤害飘字 (世界层, 随摄像机): 上飘 + 淡入淡出 (还原 60 版: 每帧 new Text, 无对象池)
-  const popups: { text: Text; vy: number; timer: number }[] = [];
-  const spawnDamagePopup = (x: number, y: number, dmg: number, color: number, big: boolean, heal = false): void => {
-    const str = heal ? `+${dmg}` : `-${dmg}`;
-    const t = new Text({
-      text: str,
-      style: {
-        fontFamily: 'monospace',
-        fontSize: big ? 26 : 18,
-        fill: color,
-        fontWeight: 'bold',
-        stroke: { color: 0x000000, width: 3 },
-      },
-    });
-    t.anchor.set(0.5, 1);
-    t.x = x + (Math.random() * 30 - 15);
-    t.y = y - 34;
-    t.zIndex = 200;
-    gameApp.world.addChild(t);
-    popups.push({ text: t, vy: 46 + Math.random() * 20, timer: 0 });
-  };
+  // 伤害飘字 (v0.80.0 共享 createPopupSystem)
+  const popups = createPopupSystem();
   let hitStop = 0; // 命中顿帧剩余时间 (打击感: 短暂冻结模拟推进)
 
   /** WASM 事件消费: 技能特效/飘字/普攻/血包/击杀 */
@@ -1864,16 +1878,16 @@ async function startMatch(playerHeroId: HeroId, mapId: MapId = 'standard', mode:
         if (!e.pos) return;
         const team = e.team ?? 'blue';
         if (e.heal) {
-          spawnDamagePopup(e.pos.x, e.pos.y - 30, e.dmg ?? 0, 0x40ff60, false, true);
+          popups.spawn(e.pos.x, e.pos.y - 30, e.dmg ?? 0, 0x40ff60, false, true);
         } else if (e.kind === 'dot') {
           // v0.53.6: 灼烧只弹伤害数字, 不触发命中反馈
           if ((e.dmg ?? 0) <= 0) return;
-          spawnDamagePopup(e.pos.x, e.pos.y, e.dmg!, team === 'blue' ? Theme.color.danger.pixi : Theme.color.score.pixi, false);
+          popups.spawn(e.pos.x, e.pos.y, e.dmg!, team === 'blue' ? Theme.color.danger.pixi : Theme.color.score.pixi, false);
         } else {
           const dmg = e.dmg ?? 0;
           if (dmg <= 0) return;
           const big = dmg >= 70; // 技能/强化普攻: 更重的反馈
-          spawnDamagePopup(e.pos.x, e.pos.y, dmg, team === 'blue' ? Theme.color.danger.pixi : Theme.color.score.pixi, big);
+          popups.spawn(e.pos.x, e.pos.y, dmg, team === 'blue' ? Theme.color.danger.pixi : Theme.color.score.pixi, big);
           const renderer = team === 'blue' ? playerRenderer : enemyRenderer;
           renderer.flash(); // 受击白闪
           // v0.63 打击特效: 受击位移 + 命中星芒 — 攻击方向 = 攻击者(对方)指向受击者
@@ -1905,9 +1919,9 @@ async function startMatch(playerHeroId: HeroId, mapId: MapId = 'standard', mode:
       case 'kill': {
         sound.play('kill');
         if (e.killerSide === 'player') {
-          spawnKillToast(`击杀了 ${e.victimName}！`, Theme.color.score.pixi);
+          toasts.spawn(`击杀了 ${e.victimName}！`, Theme.color.score.pixi);
         } else {
-          spawnKillToast(`你被 ${e.killerName} 击败了`, Theme.color.danger.pixi);
+          toasts.spawn(`你被 ${e.killerName} 击败了`, Theme.color.danger.pixi);
         }
         break;
       }
@@ -1997,40 +2011,11 @@ async function startMatch(playerHeroId: HeroId, mapId: MapId = 'standard', mode:
     }
   };
 
-  // 操作提示
-  let hint: Container | null = null;
-  let hintElapsed = false;
-  let hintTimer = 0;
-  const tipText = new Text({
-    text: '左手摇杆移动 · 右手按钮技能',
-    style: { fontFamily: uiFontFamily(), fontSize: 15, fill: 0xffffff },
-  });
-  tipText.anchor.set(0.5);
-  const tipBg = new Graphics();
-  tipBg.roundRect(0, 0, tipText.width + 32, 36, 18).fill({ color: 0x000000, alpha: 0.55 });
-  tipText.x = tipBg.width / 2;
-  tipText.y = 18;
-  hint = new Container();
-  hint.addChild(tipBg, tipText);
-  hint.pivot.set(tipBg.width / 2, 18);
-  hint.x = gameApp.screen.width / 2;
-  hint.y = gameApp.screen.height / 2 - 50;
-  gameApp.hud.addChild(hint);
+  // 操作提示 (v0.80.0 共享 createHintTip)
+  const hint = createHintTip('左手摇杆移动 · 右手按钮技能');
 
-  // 8. 击杀提示 (浮动文本，2 秒后淡出; 胜负判定在 wasm 核心内)
-  const toasts: { text: Text; timer: number }[] = [];
-  const spawnKillToast = (msg: string, color: number): void => {
-    const t = new Text({
-      text: msg,
-      style: { fontFamily: uiFontFamily(), fontSize: 18, fill: color, fontWeight: 'bold' },
-    });
-    t.anchor.set(0.5);
-    t.x = gameApp.screen.width / 2;
-    t.y = 64 + safe;
-    t.alpha = 0;
-    gameApp.hud.addChild(t);
-    toasts.push({ text: t, timer: 0 });
-  };
+  // 8. 击杀提示 (v0.80.0 共享 createToastSystem)
+  const toasts = createToastSystem(64 + safe);
 
   // 9. 游戏循环
   let introTimer = 0;
@@ -2197,51 +2182,13 @@ async function startMatch(playerHeroId: HeroId, mapId: MapId = 'standard', mode:
       scoreText.x = gameApp.screen.width / 2;
       scoreText.y = 16 + safe;
 
-      // 击杀提示动画: 淡入 → 停留 → 淡出
-      for (let i = toasts.length - 1; i >= 0; i--) {
-        const t = toasts[i];
-        t.timer += 1 / 60;
-        if (t.timer < 0.2) {
-          t.text.alpha = t.timer / 0.2;
-        } else if (t.timer > 2) {
-          t.text.alpha = Math.max(0, 1 - (t.timer - 2));
-        }
-        if (t.timer >= 3) {
-          t.text.destroy();
-          toasts.splice(i, 1);
-        }
-      }
-
-      // 伤害飘字: 上飘 + 淡入淡出
-      for (let i = popups.length - 1; i >= 0; i--) {
-        const p = popups[i];
-        p.timer += 1 / 60;
-        p.text.y -= p.vy / 60;
-        if (p.timer < 0.12) {
-          p.text.alpha = p.timer / 0.12;
-        } else if (p.timer > 0.85) {
-          p.text.alpha = Math.max(0, 1 - (p.timer - 0.85) / 0.25);
-        }
-        if (p.timer >= 1.1) {
-          p.text.destroy();
-          popups.splice(i, 1);
-        }
-      }
+      // 击杀提示 + 伤害飘字 + 操作提示 (v0.80.0 共享系统 update)
+      toasts.update();
+      popups.update();
 
       // 手机操作按钮冷却更新
       hudButtons.update();
-
-      // 操作提示淡出
-      if (hint && !hintElapsed) {
-        hintTimer += 1 / 60;
-        if (hintTimer > 5) {
-          hint.alpha = Math.max(0, 1 - (hintTimer - 5));
-          if (hintTimer >= 6) {
-            hint.destroy();
-            hintElapsed = true;
-          }
-        }
-      }
+      hint.update();
 
       // 摄像机跟随玩家
       camera.follow({ x: px, y: py });
