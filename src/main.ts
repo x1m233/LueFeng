@@ -520,12 +520,11 @@ export async function startMatch2v2(mapId: MapId, info: NetMatchStart): Promise<
         input.clearTriggers();
       },
     },
-    (alpha) => {
-      // 4 英雄渲染 (2v2 全量快照硬切, 无延迟插值)
+    (_alpha) => {
+      // 4 英雄渲染 (v0.94.5-fix: 走 NetMatch.renderInterp 快照缓冲插值, 消除走路 PPT)
       teamHeroes.forEach((h, i) => {
-        const p = h.prevPos.x + (h.pos.x - h.prevPos.x) * alpha;
-        const q = h.prevPos.y + (h.pos.y - h.prevPos.y) * alpha;
-        renderers[i].update({ x: p, y: q });
+        const ip = net.renderInterp(h);
+        renderers[i].update({ x: ip.x, y: ip.y });
       });
       effectRenderer.update(1 / 60);
       syncPickupLayer(pickupLayer, net.pickups);

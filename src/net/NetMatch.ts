@@ -106,6 +106,8 @@ export class NetMatch {
   private lastSnap: NetGameSnap | null = null;
   /** 2v2: 最新全量快照 (30Hz 广播) */
   private lastSnap2v2: NetSnap2v2 | null = null;
+  /** 2v2 快照到达缓冲 (渲染延迟插值用, 消除走路 PPT) */
+  private snap2Buf: { snap: NetSnap2v2; t: number }[] = [];
   /** 快照到达缓冲 (渲染延迟插值用: 始终在两帧已知快照之间匀速补间, 消除顿挫) */
   private snapBuf: { snap: NetGameSnap; t: number }[] = [];
   /** 渲染延迟 (ms): 略滞后于最新快照, 保证插值窗口始终存在 (v0.61.0-beta20: 40→60 抵消网络快照抖动) */
@@ -406,6 +408,9 @@ export class NetMatch {
 
   /** 将 2v2 全量快照写入渲染镜像 (4 英雄按槽位序同步; 全量视角无翻转) */
   private syncSnap2v2(snap: NetSnap2v2): void {
+    // v0.94.5-fix: 2v2 快照入插值缓冲 (消除走路 PPT — 原硬切每 31ms 跳一次)
+    this.snap2Buf.push({ snap, t: performance.now() });
+    if (this.snap2Buf.length > 8) this.snap2Buf.shift();
     for (let i = 0; i < 4 && i < this.teamHeroes.length; i++) {
       const h = snap.heroes[i];
       if (!h) continue;
@@ -426,9 +431,26 @@ export class NetMatch {
 
   /** 渲染插值位置 (延迟缓冲插值: 渲染滞后 60ms, 始终在两帧已知快照间匀速补间, 消除顿挫) */
   renderInterp(hero: Hero): { x: number; y: number } {
-    // 2v2: 全量快照每帧硬切同步 (无 1v1 的 flip 插值窗口), 直接返回镜像位置
+    // 2v2: v0.94.5-fix 快照缓冲插值 (原硬切 → 走路 PPT); 缓冲不足时回退镜像位置
     if (this.mode === '2v2') {
-      return { x: hero.pos.x, y: hero.pos.y };
+      const buf = this.snap2Buf;
+      if (buf.length < 2) return { x: hero.pos.x, y: hero.pos.y };
+      const idx = this.teamHeroes.indexOf(hero);
+      if (idx < 0) return { x: hero.pos.x, y: hero.pos.y };
+      const targetT = performance.now() - NetMatch.INTERP_LAG;
+      let i = 0;
+      while (i < buf.length - 2 && buf[i + 1].t < targetT) i++;
+      const a = buf[i];
+      const b = buf[i + 1];
+      const ah = a.snap.heroes[idx];
+      const bh = b.snap.heroes[idx];
+      if (!ah || !bh) return { x: hero.pos.x, y: hero.pos.y };
+      const span = b.t - a.t;
+      const t = span > 0 ? Math.min(1, Math.max(0, (targetT - a.t) / span)) : 0;
+      const x = ah.pos.x + (bh.pos.x - ah.pos.x) * t;
+      const y = ah.pos.y + (bh.pos.y - ah.pos.y) * t;
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return { x: hero.pos.x, y: hero.pos.y };
+      return { x, y };
     }
     const buf = this.snapBuf;
     if (buf.length < 2) return { x: hero.pos.x, y: hero.pos.y };

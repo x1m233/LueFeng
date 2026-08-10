@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.94.4';
+export const CURRENT_VERSION = '0.94.5';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,13 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.94.5',
+    title: '修复 2v2 走路卡顿',
+    items: [
+      '修复：2v2 对战移动改为平滑插值渲染，走路不再一顿一顿（网络下更流畅）',
+    ],
+  },
   {
     version: '0.94.4',
     title: '修复在线对局卡死',
