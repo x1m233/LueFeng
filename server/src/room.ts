@@ -98,6 +98,7 @@ export class Room {
       this.sim = new MatchSim(h0, h1, this.mapId);
     }
     this.started = true;
+    console.log(`[diag] room=${this.id} START mode=${this.mode} players=${this.players.map((p) => (p ? p.name + '/' + p.slot : 'x')).join(',')}`);
     // 重置双方保活计时: 房主等待期可能已超 6s, 开局后从零计时 (否则开局即被扫描判掉线)
     for (const p of this.players) if (p) p.lastSeen = Date.now();
     // 每玩家视角: 1v1 个性化 (playerHeroId/enemyHeroId); 2v2 全量 heroes + me
@@ -154,6 +155,13 @@ export class Room {
     // 快照广播 (32Hz) + 本窗口事件
     if (this.tickCount % SNAPSHOT_EVERY_TICKS === 0) {
       this.broadcastState();
+    }
+
+    // v0.94.4-diag: 对局心跳日志 (每秒 2 次, 英文防编码) — 定位「进对局定格 5:00」: 看 timeLeft/seq 是否推进
+    if (this.tickCount % 64 === 0) {
+      const tl = (this.sim as unknown as { match?: { timeLeft: number } }).match?.timeLeft;
+      const online = this.players.filter((p) => p && p.ws.readyState === 1).length;
+      console.log(`[diag] room=${this.id} mode=${this.mode} tick=${this.tickCount} seq=${this.seq} tl=${tl ?? '?'} online=${online}/${this.players.filter(Boolean).length} evt=${this.pendingEvents.length}`);
     }
 
     // 胜负判定 (正常: 1v1 3 杀 / 2v2 队伍 10 分, 超时按击杀)
