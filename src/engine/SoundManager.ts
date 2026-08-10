@@ -97,7 +97,7 @@ class SoundManager {
         this.players.set(name, p);
       }
       // 2. 效果链: Compressor(防爆) → EQ(去刺) → Reverb(空间) → Limiter(限幅) → 主音量 → 输出
-      const comp = new Tone.Compressor(-18, 4);
+      const comp = new Tone.Compressor(-18, 1.5); // v0.93.1: attack 4→1.5ms 更抓瞬态 (打击更跟手)
       const eqLp = new Tone.Filter(10000, 'lowpass'); // 去刺: 削 10kHz 以上尖峰
       const eqHp = new Tone.Filter(30, 'highpass');   // 去次声
       const rev = new Tone.Reverb({ decay: 1.1, wet: 0.18 }); // 全局轻微混响 (空间质感)
@@ -107,7 +107,10 @@ class SoundManager {
       this.chainIn.chain(comp, eqLp, eqHp, rev, lim, this.outGain, Tone.Destination);
       // 3. 解锁 (await 确保 Tone.now() 时间轴正常; 真机总在用户手势后调用)
       await Tone.start();
-      for (const p of this.players.values()) p.connect(this.chainIn);
+      // 素材接线: click 走 dry 特快通道 (不过 Reverb/Compressor, 保瞬态清脆); 其余走全链
+      for (const [name, p] of this.players) {
+        p.connect(name === 'click1' ? this.outGain : this.chainIn);
+      }
       this._toneReady = true;
     } catch {
       /* Tone 不可用: 新版静默, 经典路径不受影响 */
@@ -211,7 +214,8 @@ class SoundManager {
     const t = Tone.now();
     switch (type) {
       case 'click':
-        this.sample('click1', t, 1, 0);
+        // v0.93.1: click 特快通道 — 绕过效果链钝化, 即时播放, 裁剪素材起音段, 连点零延迟
+        this.clickNow();
         break;
       case 'attack':
         // 普攻命中: 轻冲击素材降音高 (更「实」)
@@ -268,13 +272,31 @@ class SoundManager {
 
   private _lastPlay = new Map<string, number>();
 
+  /** click 特快播放 (v0.93.1): 不走 sample 的防断言延迟; 裁剪素材弱起音段 (offset), 连点即点即响 */
+  private clickNow(): void {
+    const p = this.players.get('click1');
+    if (!p) return;
+    p.playbackRate = 1;
+    p.volume.value = 0; // 0dB 原样
+    // 单调递增下限 5ms (防同 tick 连点触发 Tone 时间轴断言; 人耳无感)
+    const when = Math.max(Tone.now(), (this._lastPlay.get('click1') ?? 0) + 0.005);
+    this._lastPlay.set('click1', when);
+    // offset 0.015s: 跳过 Kenney 素材前段弱起音, 让「啪」更靠前
+    try {
+      p.start(when, 0.015);
+    } catch {
+      p.start(when); // 素材过短/异常则原样播
+    }
+  }
+
   /** 播放素材 (Player playbackRate 做音高变化, cents→rate; 未预载完成则静默; per-Player 时间递增防断言) */
   private sample(name: string, at: number, vol: number, cents: number): void {
     const p = this.players.get(name);
     if (!p) return;
     p.playbackRate = Math.pow(2, cents / 1200);
     p.volume.value = 20 * Math.log10(Math.max(vol, 0.001));
-    const safe = Math.max(at, Tone.now() + 0.002, (this._lastPlay.get(name) ?? 0) + 0.012);
+    // v0.93.1: 去掉强制 +0.002 延迟; 仅保留同素材连发的防断言下限 (attack/hit 等不同素材互不干扰)
+    const safe = Math.max(at, (this._lastPlay.get(name) ?? 0) + 0.012);
     this._lastPlay.set(name, safe);
     p.start(safe); // 同素材连发 (如 skill+kill 共用 metalHeavy) 时间递增, 不触发 Tone 时间轴断言
   }
