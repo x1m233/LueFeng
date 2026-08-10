@@ -2,6 +2,7 @@
 // v0.75.0 删除重连机制: 任一方断开/退出 → 立即判负; 无宽限保留
 // 后台任务: 1s 失联扫描 (对局 6s 判掉线 → 立即判负) + 10s 服务器 ping
 import { WebSocket } from 'ws';
+import { appendFileSync } from 'node:fs';
 import { Room, type RoomPlayer } from './room';
 import { ALL_HERO_IDS } from '../../src/core/types';
 import type { HeroId } from '../../src/core/types';
@@ -11,6 +12,11 @@ import type { C2S, PlayerInfo, S2C } from '../../src/net/protocol';
 
 const PING_MS = 10_000;       // 服务器 ping 间隔
 const SCAN_MS = 1_000;        // 失联/宽限扫描粒度
+
+/** v0.94.6-diag: 匹配池日志 (同步写盘) — 定位「4 人匹配不进」: 看池子人数/模式 */
+function mlog(msg: string): void {
+  try { appendFileSync('C:/wwwroot/game60/server/diag.log', `[${new Date().toISOString()}] ${msg}\n`); } catch { /* ignore */ }
+}
 const LOBBY_IDLE_MS = 25_000; // 大厅态失联: 清理 (无宽限)
 const GAME_IDLE_MS = 6_000;   // 对局态断线判定: 进宽限
 
@@ -155,6 +161,7 @@ export class Matchmaking {
       mapId: normalizeMapId(mapId),
       mode: mode === '2v2' ? '2v2' : '1v1',
     });
+    mlog(`ENQ player=${p.id}(${p.name}) mode=${mode} pool1v1=${this.queue.filter((q) => q.mode === '1v1').length} pool2v2=${this.queue.filter((q) => q.mode === '2v2').length} total=${this.queue.length}`);
     this.send(ws, { type: 'queueing' });
     this.broadcastPlayers();
     this.tryMatch();
@@ -263,6 +270,7 @@ export class Matchmaking {
     for (const mode of modes) {
       const need = mode === '2v2' ? 4 : 2;
       const pool = this.queue.filter((q) => q.mode === mode).slice(0, need);
+      mlog(`TRY mode=${mode} need=${need} pool=${pool.length} queueTotal=${this.queue.length}`);
       if (pool.length < need) continue;
       const pids = new Set(pool.map((q) => q.playerId));
       this.queue = this.queue.filter((q) => !pids.has(q.playerId));
