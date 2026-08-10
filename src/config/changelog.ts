@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.96.2';
+export const CURRENT_VERSION = '0.96.3';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,14 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.96.3',
+    title: '修复战役切换操控 + 自定义位置',
+    items: [
+      '修复：战役长按切换轮盘拖动到英雄方向可正常切换（此前拖出按钮区域失效）',
+      '战役切换按钮接入自定义按键布局：设置 → 自定义按钮 可调整位置（与切目标同位移）',
+    ],
+  },
   {
     version: '0.96.2',
     title: '修复战役战斗缺操作按钮',

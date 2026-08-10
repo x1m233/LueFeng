@@ -74,9 +74,16 @@ export function buildCampaignHud(app: GameApp, sim: CampaignSim): CampaignHud {
   const BH = 16;
   let rageFlash = 0;
 
-  // —— 切换按钮 + 长按轮盘 (右下) ——
-  const btnX = app.screen.width - 76 - safe;
-  const btnY = app.screen.height - 76 - safe;
+  // —— 切换按钮 + 长按轮盘 (v0.96.2-fix: 基准=普攻上方(与2v2切目标同位), 读自定义布局 switch 偏移 — 设置→自定义按钮所见即所得) ——
+  let btnX = app.screen.width - 72 - safe;
+  let btnY = app.screen.height - 140 - safe;
+  try {
+    const raw = localStorage.getItem('yjh-button-layout');
+    if (raw) {
+      const L = JSON.parse(raw) as { switch?: { x: number; y: number } };
+      if (L.switch) { btnX += L.switch.x; btnY += L.switch.y; }
+    }
+  } catch { /* 忽略 */ }
   const btn = new Graphics();
   btn.circle(0, 0, 28).fill({ color: 0x1a2430, alpha: 0.95 });
   btn.circle(0, 0, 28).stroke({ width: 3, color: 0xff4655, alpha: 0.9 });
@@ -174,6 +181,7 @@ export function buildCampaignHud(app: GameApp, sim: CampaignSim): CampaignHud {
     highlightDir = -1;
     paintWheel();
     sound.play('click');
+    trackWheel(); // v0.96.2-fix: 弹轮盘同时挂全局监听 (拖到任意方向都能检测)
   };
   const closeWheel = (): void => {
     wheelOpen = false;
@@ -184,44 +192,39 @@ export function buildCampaignHud(app: GameApp, sim: CampaignSim): CampaignHud {
     if (pressTimer !== null) window.clearTimeout(pressTimer);
     pressTimer = window.setTimeout(openWheel, 180); // 长按 180ms 弹轮盘
   });
-  btn.on('pointermove', (e) => {
-    if (!wheelOpen) return;
-    const gx = e.global.x - btnX;
-    const gy = e.global.y - btnY;
-    if (gx * gx + gy * gy < 30 * 30) {
-      highlightDir = -1; // 中心区域: 未选中方向
-    } else {
-      // 角度 → 就近方向: 右0 下1 左2 上3 (顺时针), 再映射到队伍下标 上0 右1 下2 左3
-      let a = Math.atan2(gy, gx);
-      if (a < 0) a += Math.PI * 2;
-      const q = Math.round(a / (Math.PI / 2)) % 4; // 0右 1下 2左 3上
-      const dirMap = [1, 2, 3, 0]; // [右,下,左,上] → [上,右,下,左]
-      const dir = dirMap[q];
-      highlightDir = dir < sim.allies.length ? dir : -1; // 灰显方向不可选
-    }
-    paintWheel();
-  });
-  btn.on('pointerup', () => {
-    if (pressTimer !== null) {
-      window.clearTimeout(pressTimer);
-      pressTimer = null;
-    }
-    if (wheelOpen) {
-      pendingDir = highlightDir >= 0 ? highlightDir : null;
-      closeWheel();
-      if (pendingDir !== null) sound.play('click');
-    }
-  });
-  btn.on('pointerupoutside', () => {
-    if (pressTimer !== null) {
-      window.clearTimeout(pressTimer);
-      pressTimer = null;
-    }
-    if (wheelOpen) {
-      pendingDir = null; // 松到按钮外 = 取消
-      closeWheel();
-    }
-  });
+  // v0.96.2-fix: 轮盘交互改全局舞台监听 — 此前绑在按钮上, 拖到轮盘方向区域就脱离监听 → 切不到
+  let moveH: ((e: { global: { x: number; y: number } }) => void) | null = null;
+  let upH: (() => void) | null = null;
+  const trackWheel = (): void => {
+    if (moveH || upH) return;
+    moveH = (e: { global: { x: number; y: number } }) => {
+      if (!wheelOpen) return;
+      const gx = e.global.x - btnX;
+      const gy = e.global.y - btnY;
+      if (gx * gx + gy * gy < 30 * 30) {
+        highlightDir = -1;
+      } else {
+        let a = Math.atan2(gy, gx);
+        if (a < 0) a += Math.PI * 2;
+        const q = Math.round(a / (Math.PI / 2)) % 4;
+        const dirMap = [1, 2, 3, 0];
+        const dir = dirMap[q];
+        highlightDir = dir < sim.allies.length ? dir : -1;
+      }
+      paintWheel();
+    };
+    upH = () => {
+      if (pressTimer !== null) { window.clearTimeout(pressTimer); pressTimer = null; }
+      if (wheelOpen) {
+        pendingDir = highlightDir >= 0 ? highlightDir : null;
+        closeWheel();
+        if (pendingDir !== null) sound.play('click');
+      }
+    };
+    app.app.stage.on('pointermove', moveH);
+    app.app.stage.on('pointerup', upH);
+    app.app.stage.on('pointerupoutside', upH);
+  };
 
   const hud: CampaignHud = {
     container: root,
