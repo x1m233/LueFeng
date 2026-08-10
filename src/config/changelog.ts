@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.94.2';
+export const CURRENT_VERSION = '0.94.3';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,13 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.94.3',
+    title: '稳定性诊断版',
+    items: [
+      '内置错误监测与卡死自检（复现定位用，正式版移除）',
+    ],
+  },
   {
     version: '0.94.2',
     title: '战斗音效调整',
