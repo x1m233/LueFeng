@@ -12,7 +12,8 @@
     "@capacitor/android": "^8.5.0",
     "@capacitor/cli": "^8.5.0",
     "@capacitor/core": "^8.5.0",
-    "pixi.js": "^8.6.6"
+    "pixi.js": "^8.6.6",
+    "tone": "^15.1.22"
   },
   "devDependencies": {
     "fontmin": "^1.1.1",

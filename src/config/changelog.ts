@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.92.1';
+export const CURRENT_VERSION = '0.93.0';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,16 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.93.0',
+    title: '音效引擎全面升级（真实素材）',
+    items: [
+      '音效引擎换血：全部新版音效改用真实录制的音效素材（免费可商用），打击感/金属质感/空间感大幅提升',
+      '全局专业处理链：防爆音压缩 + 高频柔化 + 空间混响 + 安全限幅，响而不炸、厚而不刺',
+      '胜利/失败/倒计时/开局音效改为专业合成器演绎，更有电影感',
+      '经典音效照常在设置 → 声音 → 音效版本 切换',
+    ],
+  },
   {
     version: '0.92.1',
     title: '音效去刺耳优化',

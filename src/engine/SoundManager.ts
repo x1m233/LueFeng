@@ -1,21 +1,38 @@
-// 音效系统 — Web Audio 合成 (无音频文件，零加载开销)
-// 强反馈优先: 打击感靠「低频冲击 + 高频 tick + 噪声层」叠加
-// 音量/静音配置存 localStorage，与设置界面联动
+import * as Tone from 'tone';
 
 export type SoundType = 'click' | 'attack' | 'hit' | 'skill' | 'kill' | 'countdown' | 'go' | 'victory' | 'defeat';
-/** 音效主题: classic=现有 9 音原样保留 / new=完全重做 (默认) */
 export type SoundTheme = 'classic' | 'new';
 
-const LS_VOL = 'yjh-volume';
-const LS_MUTE = 'yjh-mute';
+const LS_VOL = 'yjh-sound-vol';
+const LS_MUTE = 'yjh-sound-mute';
 const LS_THEME = 'yjh-sound-theme';
 
+/** 新版素材音 (public/assets/sfx/, CC0 Kenney) */
+const SFX: Array<[string, string]> = [
+  ['click1', 'click1.ogg'],
+  ['genericLight', 'impactGeneric_light_000.ogg'],
+  ['metalMedium', 'impactMetal_medium_000.ogg'],
+  ['metalLight', 'impactMetal_light_000.ogg'],
+  ['metalHeavy', 'impactMetal_heavy_000.ogg'],
+  ['bellHeavy', 'impactBell_heavy_000.ogg'],
+];
+
 class SoundManager {
+  // ===== classic 原路径 (v0.91-0.92 手搓合成, 零改动保留) =====
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
+  private _noiseBuf: AudioBuffer | null = null;
+
+  // ===== 新版混合路线 (Tone.js: 素材 Player + 效果链 + 合成器) =====
+  private _toneReady = false;
+  /** 效果链输入汇流点: 各声源 → chainIn → Compressor → EQ → Reverb → Limiter → outGain → destination */
+  private chainIn: Tone.Gain | null = null;
+  /** 主音量节点 (链尾, 音量/静音联动) */
+  private outGain: Tone.Gain | null = null;
+  private players = new Map<string, Tone.Player>();
+
   private _volume = 0.8;
   private _muted = false;
-  private _noiseBuf: AudioBuffer | null = null;
   private _theme: SoundTheme;
 
   constructor() {
@@ -34,6 +51,7 @@ class SoundManager {
     this._volume = Math.max(0, Math.min(1, v));
     localStorage.setItem(LS_VOL, String(this._volume));
     if (this.master) this.master.gain.value = this._muted ? 0 : this._volume;
+    if (this.outGain) this.outGain.gain.value = this._muted ? 0 : this._volume;
   }
 
   get muted(): boolean { return this._muted; }
@@ -41,29 +59,58 @@ class SoundManager {
     this._muted = m;
     localStorage.setItem(LS_MUTE, m ? '1' : '0');
     if (this.master) this.master.gain.value = m ? 0 : this._volume;
+    if (this.outGain) this.outGain.gain.value = m ? 0 : this._volume;
   }
 
-  /** 初始化音频上下文 (必须在用户手势中调用，移动端才能解锁音频) */
+  /** 初始化音频 (必须在用户手势中调用, 移动端才能解锁); 经典路径 + Tone 链同时就绪 */
   init(): void {
     if (this.ctx) {
       this.resume(); // 已创建但可能被浏览器挂起，趁机恢复
-      return;
+    } else {
+      try {
+        const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (!AC) return;
+        this.ctx = new AC();
+        this.master = this.ctx.createGain();
+        this.master.gain.value = this._muted ? 0 : this._volume;
+        // v0.92.1: 全局低通滤波 — 振荡器(square/sawtooth)谐波丰富, 无滤波直通扬声器是「刺耳」主因
+        const masterFilter = this.ctx.createBiquadFilter();
+        masterFilter.type = 'lowpass';
+        masterFilter.frequency.value = 8000;
+        this.master.connect(masterFilter).connect(this.ctx.destination);
+        this.resume(); // 手势中立即解锁 (iOS/移动端关键)
+      } catch {
+        /* 不支持 Web Audio: 静默 */
+      }
     }
+    void this._initTone();
+  }
+
+  /** 新版 Tone 路线: 效果链 + 素材预载 (50KB, 毫秒级无感知); 素材 fetch 最先发, 链构建不依赖解锁 */
+  private async _initTone(): Promise<void> {
+    if (this._toneReady) return;
     try {
-      const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!AC) return;
-      this.ctx = new AC();
-      this.master = this.ctx.createGain();
-      this.master.gain.value = this._muted ? 0 : this._volume;
-      // v0.92.1: 全局低通滤波 — 振荡器(square/sawtooth)谐波丰富, 无滤波直通扬声器是「刺耳」主因;
-      // 8kHz 低通削掉刺耳高频尖峰, 保留听感厚度 (两主题共用, 经典略软化同样受益)
-      const masterFilter = this.ctx.createBiquadFilter();
-      masterFilter.type = 'lowpass';
-      masterFilter.frequency.value = 8000;
-      this.master.connect(masterFilter).connect(this.ctx.destination);
-      this.resume(); // 手势中立即解锁 (iOS/移动端关键)
+      // 1. 素材预载 (Player 构造即 fetch; CC0 6 个 ~50KB)
+      for (const [name, file] of SFX) {
+        const p = new Tone.Player(`/assets/sfx/${file}`);
+        p.autostart = false;
+        this.players.set(name, p);
+      }
+      // 2. 效果链: Compressor(防爆) → EQ(去刺) → Reverb(空间) → Limiter(限幅) → 主音量 → 输出
+      const comp = new Tone.Compressor(-18, 4);
+      const eqLp = new Tone.Filter(10000, 'lowpass'); // 去刺: 削 10kHz 以上尖峰
+      const eqHp = new Tone.Filter(30, 'highpass');   // 去次声
+      const rev = new Tone.Reverb({ decay: 1.1, wet: 0.18 }); // 全局轻微混响 (空间质感)
+      const lim = new Tone.Limiter(-1);               // 安全限幅
+      this.outGain = new Tone.Gain(this._muted ? 0 : this._volume);
+      this.chainIn = new Tone.Gain(1);
+      this.chainIn.chain(comp, eqLp, eqHp, rev, lim, this.outGain, Tone.Destination);
+      // 3. 解锁 (await 确保 Tone.now() 时间轴正常; 真机总在用户手势后调用)
+      await Tone.start();
+      for (const p of this.players.values()) p.connect(this.chainIn);
+      this._toneReady = true;
     } catch {
-      /* 不支持 Web Audio: 静默 */
+      /* Tone 不可用: 新版静默, 经典路径不受影响 */
     }
   }
 
@@ -82,10 +129,15 @@ class SoundManager {
   }
 
   play(type: SoundType): void {
-    if (!this.ctx || !this.master || this._muted) return;
-    this.resume();
-    if (this._theme === 'classic') this.playClassic(type);
-    else this.playNew(type);
+    if (this._muted) return;
+    if (this._theme === 'classic') {
+      if (!this.ctx || !this.master) return;
+      this.resume();
+      this.playClassic(type);
+    } else {
+      if (!this._toneReady || !this.chainIn) return;
+      this.playNew(type);
+    }
   }
 
   /** classic 音效: 现有 9 音原样保留 (零改动, 保证老玩家听感完全一致) */
@@ -149,92 +201,113 @@ class SoundManager {
   }
 
   /**
-   * 新版音效: 9 音完全重做 (2026-08-10 用户验收定稿, 全新创作, 不参考旧音色结构)
-   * 设计取向: 打击感更重 (更低低频/更亮高频) + 技能威能感 + 击杀爽快 + 结算电影感
-   * 纯 WebAudio 合成 (tone/slide/noise), 零音频文件
+   * 新版音效 (混合路线 v0.93): 真实素材 (CC0 Kenney) + Tone.js 效果链 + Tone 合成器
+   * - click/attack/hit: 素材直接播 (detune 变化避免同质化)
+   * - skill/kill: 重金属素材叠层 + 合成亮尾 + 混响
+   * - countdown/go/victory/defeat: Tone 合成器 (音乐性音源, 素材包没有)
+   * 全链路 Compressor → EQ(去刺) → Reverb → Limiter, 不刺耳不爆音
    */
   private playNew(type: SoundType): void {
-    const t = this.ctx!.currentTime;
+    const t = Tone.now();
     switch (type) {
       case 'click':
-        // 原创式 UI 点击: 主音高方波(脆) + 八度泛音(晶亮) + 高频噪声瞬态(嗒)
-        this.tone(1320, 0.04, 'square', 0.26, t);
-        this.tone(2640, 0.06, 'sine', 0.14, t);
-        this.noise(0.02, 0.18, 7000, t);
+        this.sample('click1', t, 1, 0);
         break;
       case 'attack':
-        // 原创式普攻「啪」: 低方波下滑冲击 + 高频刺 + 中/高双噪声 + 超低体感
-        this.slide(240, 90, 0.07, 'square', 0.5, t);
-        this.tone(60, 0.12, 'sine', 0.5, t);
-        this.tone(1500, 0.035, 'sine', 0.16, t);
-        this.noise(0.05, 0.42, 4000, t);
-        this.noise(0.06, 0.22, 1400, t);
+        // 普攻命中: 轻冲击素材降音高 (更「实」)
+        this.sample('genericLight', t, 1, -250);
         break;
       case 'hit':
-        // 原创式受击: 更低的双低频砸击 + 骨裂中频 + 低频噪声体 + 高频擦响
-        this.tone(58, 0.22, 'sine', 0.95, t);
-        this.tone(34, 0.32, 'sine', 0.7, t);
-        this.tone(210, 0.05, 'square', 0.2, t);
-        this.noise(0.14, 0.55, 800, t);
-        this.noise(0.05, 0.35, 4200, t);
+        // 受击: 中金属冲击素材
+        this.sample('metalMedium', t, 1, 0);
         break;
       case 'skill':
-        // 原创式大招: 双锯齿错时大滑升(威能+厚度) + 金属谐波 + 空气高频 + 噪声爆发
-        this.slide(140, 1800, 0.3, 'sawtooth', 0.45, t);
-        this.slide(280, 2400, 0.24, 'sawtooth', 0.22, t + 0.06);
-        this.tone(1800, 0.16, 'square', 0.2, t + 0.08);
-        this.tone(3600, 0.12, 'sine', 0.1, t + 0.12);
-        this.noise(0.28, 0.35, 2400, t);
+        // 技能: 重金属冲击 + 钟声叠层 (错 30ms)
+        this.sample('metalHeavy', t, 1, 0);
+        this.sample('bellHeavy', t + 0.03, 0.9, 150);
         break;
       case 'kill':
-        // 原创式击杀「哒哒哒叮」: 三音密集上行(50ms 间隔) + C6 亮尾 + 根音 + 双噪声
-        this.tone(523, 0.06, 'square', 0.42, t);
-        this.tone(659, 0.06, 'square', 0.42, t + 0.05);
-        this.tone(784, 0.06, 'square', 0.42, t + 0.1);
-        this.tone(1046, 0.22, 'triangle', 0.5, t + 0.15);
-        this.tone(262, 0.28, 'sine', 0.55, t);
-        this.noise(0.12, 0.32, 5200, t);
-        this.noise(0.1, 0.22, 1800, t);
+        // 击杀: 重金属冲击 + 合成亮尾「叮」(C6)
+        this.sample('metalHeavy', t, 1, -80);
+        this.note(1046, 0.25, 'triangle', 0.45, t + 0.05);
         break;
       case 'countdown':
-        // 原创式倒计时: 高方波主音 + 更高亮层 + 回声次音(紧凑双嗒)
-        this.tone(880, 0.05, 'square', 0.28, t);
-        this.tone(1320, 0.03, 'square', 0.14, t);
-        this.tone(880, 0.05, 'sine', 0.16, t + 0.04);
+        // 倒计时: 高方波主音 + 更高亮层 + 回声次音(紧凑双嗒)
+        this.note(880, 0.05, 'square', 0.28, t);
+        this.note(1320, 0.03, 'square', 0.14, t);
+        this.note(880, 0.05, 'sine', 0.16, t + 0.04);
         break;
       case 'go':
-        // 原创式开局号角: 双锯齿错峰大冲 + 着陆方波击打 + 噪声冲刺
-        this.slide(300, 1200, 0.18, 'sawtooth', 0.42, t);
-        this.slide(450, 1600, 0.18, 'sawtooth', 0.3, t + 0.02);
-        this.tone(1200, 0.12, 'square', 0.26, t + 0.18);
-        this.noise(0.3, 0.34, 3000, t);
+        // 开局号角: 双锯齿错峰大冲 + 着陆方波击打
+        this.sweep(300, 1200, 0.18, 'sawtooth', 0.42, t);
+        this.sweep(450, 1600, 0.18, 'sawtooth', 0.3, t + 0.02);
+        this.note(1200, 0.12, 'square', 0.26, t + 0.18);
         break;
       case 'victory':
-        // 原创式胜利: 低音双根(气势) + 宽大调琶音 + 高频闪耀 C7 + 高低双噪声
-        this.tone(131, 1.2, 'sine', 0.65, t);   // C3 根音
-        this.tone(262, 0.9, 'sine', 0.35, t);   // C4 八度加厚
-        this.tone(523, 0.12, 'square', 0.32, t);
-        this.tone(659, 0.12, 'square', 0.32, t + 0.1);
-        this.tone(784, 0.12, 'square', 0.32, t + 0.2);
-        this.tone(1046, 0.2, 'triangle', 0.4, t + 0.3);
-        this.tone(1319, 0.5, 'triangle', 0.36, t + 0.42);
-        this.tone(2093, 0.35, 'sine', 0.1, t + 0.4); // C7 空气闪耀
-        this.noise(0.55, 0.3, 4000, t);
-        this.noise(0.3, 0.15, 900, t);           // 低频大气铺垫
+        // 胜利: 低音双根(气势) + 宽大调琶音 + 高频闪耀
+        this.note(131, 1.2, 'sine', 0.65, t);   // C3 根音
+        this.note(262, 0.9, 'sine', 0.35, t);   // C4 八度加厚
+        this.note(523, 0.12, 'square', 0.32, t);
+        this.note(659, 0.12, 'square', 0.32, t + 0.1);
+        this.note(784, 0.12, 'square', 0.32, t + 0.2);
+        this.note(1046, 0.2, 'triangle', 0.4, t + 0.3);
+        this.note(1319, 0.5, 'triangle', 0.36, t + 0.42);
+        this.note(2093, 0.35, 'sine', 0.1, t + 0.4); // 空气闪耀
         break;
       case 'defeat':
-        // 原创式失败: 更沉双根 + 小调下行 + 沉底滑音 + 低频噪声收尾
-        this.tone(110, 1.4, 'sine', 0.62, t);   // A2
-        this.tone(55, 1.4, 'sine', 0.4, t);     // A1 极低 sub
-        this.tone(440, 0.16, 'triangle', 0.32, t);
-        this.tone(349, 0.16, 'triangle', 0.32, t + 0.16);
-        this.tone(294, 0.24, 'sine', 0.34, t + 0.32);
-        this.tone(220, 0.6, 'sine', 0.38, t + 0.5);
-        this.slide(220, 110, 0.5, 'sine', 0.3, t + 0.7); // 沉到底
-        this.noise(0.5, 0.22, 500, t + 0.1);
+        // 失败: 沉双根 + 小调下行 + 沉底滑音
+        this.note(110, 1.4, 'sine', 0.62, t);   // A2
+        this.note(55, 1.4, 'sine', 0.4, t);     // A1 极低 sub
+        this.note(440, 0.16, 'triangle', 0.32, t);
+        this.note(349, 0.16, 'triangle', 0.32, t + 0.16);
+        this.note(294, 0.24, 'sine', 0.34, t + 0.32);
+        this.sweep(220, 110, 0.5, 'sine', 0.3, t + 0.7); // 沉到底
         break;
     }
   }
+
+  private _lastPlay = new Map<string, number>();
+
+  /** 播放素材 (Player playbackRate 做音高变化, cents→rate; 未预载完成则静默; per-Player 时间递增防断言) */
+  private sample(name: string, at: number, vol: number, cents: number): void {
+    const p = this.players.get(name);
+    if (!p) return;
+    p.playbackRate = Math.pow(2, cents / 1200);
+    p.volume.value = 20 * Math.log10(Math.max(vol, 0.001));
+    const safe = Math.max(at, Tone.now() + 0.002, (this._lastPlay.get(name) ?? 0) + 0.012);
+    this._lastPlay.set(name, safe);
+    p.start(safe); // 同素材连发 (如 skill+kill 共用 metalHeavy) 时间递增, 不触发 Tone 时间轴断言
+  }
+
+  /** Tone 合成单音 (快起 + 指数衰减包络, 一次性实例用完销毁) */
+  private note(freq: number, dur: number, type: OscillatorType, gain: number, at: number): void {
+    if (!this.chainIn) return;
+    const s = new Tone.Synth({
+      oscillator: { type },
+      envelope: { attack: 0.003, decay: Math.max(dur, 0.05), sustain: 0, release: 0.05 },
+    });
+    const g = new Tone.Gain(gain);
+    s.connect(g).connect(this.chainIn);
+    s.triggerAttackRelease(freq, dur, at);
+    setTimeout(() => { s.dispose(); g.dispose(); }, (dur + 0.4) * 1000);
+  }
+
+  /** Tone 合成滑音 (频率指数渐变) */
+  private sweep(f0: number, f1: number, dur: number, type: OscillatorType, gain: number, at: number): void {
+    if (!this.chainIn) return;
+    const osc = new Tone.Oscillator(f0, type);
+    const g = new Tone.Gain(0.0001);
+    osc.connect(g).connect(this.chainIn);
+    osc.frequency.exponentialRampToValueAtTime(f1, at + dur);
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(gain, at + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.001, at + dur);
+    osc.start(at);
+    osc.stop(at + dur + 0.05);
+    setTimeout(() => { osc.dispose(); g.dispose(); }, (dur + 0.4) * 1000);
+  }
+
+  // ===== 以下为 classic 原路径手搓合成 (保留, 供 playClassic 使用) =====
 
   private tone(freq: number, dur: number, type: OscillatorType, gain: number, at: number): void {
     if (!this.ctx || !this.master) return;

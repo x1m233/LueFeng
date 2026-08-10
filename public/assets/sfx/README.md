@@ -13,7 +13,6 @@ CC0 声明：https://kenney.nl/content/3-license/CC0 1.0.txt
 |---|---|
 | `click1.ogg` | UI 点击（新版 click） |
 | `impactGeneric_light_000.ogg` | 普攻命中（attack） |
-| `impactGeneric_medium_000.ogg` | 受击（hit）轻档 |
 | `impactMetal_light_000.ogg` | 技能命中轻档 |
 | `impactMetal_medium_000.ogg` | 受击（hit）主档 |
 | `impactMetal_heavy_000.ogg` | 技能释放 / 击杀（skill/kill） |
