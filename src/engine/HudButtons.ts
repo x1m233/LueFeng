@@ -205,7 +205,7 @@ export class HudButtons {
     const g = btn.icon;
     const s = this.scale;
     g.clear();
-    // 第三套 · 王者意象风: 实物剪影 + 双色体积 + 高光点 (主色 m / 暗部 d / 高光 l)
+    // 第三套 · 双色意象风: 实物剪影 + 双色体积 + 高光点 (主色 m / 暗部 d / 高光 l)
     const pal = this.hero.id === 'wuxiaojun' ? { m: 0xff6a00, d: 0xc75a00, l: 0xffd9a0 }
       : this.hero.id === 'huyufan' ? { m: 0xffc84a, d: 0xc78a1a, l: 0xffd166 }
       : this.hero.id === 'wanghaozhe' ? { m: 0x9a4dff, d: 0x6f2fbf, l: 0xc9a3ff }
@@ -221,7 +221,7 @@ export class HudButtons {
     const line = (x1: number, y1: number, x2: number, y2: number, color: number, w: number): void => {
       g.moveTo((x1 - 24) * s, (y1 - 24) * s).lineTo((x2 - 24) * s, (y2 - 24) * s).stroke({ width: w * s, color });
     };
-    // 大招八角金框 (王者大招强化框)
+    // 大招八角金框 (大招强化框)
     const ultFrame = (): void => {
       g.poly(T([[24, 4], [33, 9], [41, 16], [44, 26], [40, 36], [32, 42], [24, 44], [16, 42], [8, 36], [4, 26], [7, 16], [15, 9]]));
       g.stroke({ width: 1.5 * s, color: Theme.color.score.pixi });

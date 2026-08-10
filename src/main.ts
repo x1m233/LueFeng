@@ -983,7 +983,7 @@ export async function startMatch(playerHeroId: HeroId, mapId: MapId = 'standard'
     },
   );
 
-  // 10. 胜负结算: 出现胜者后停止循环并弹出结算界面 (瓦风全屏: 左立绘 + 右信息, 三态 胜主题/败暗/平中性)
+  // 10. 胜负结算: 出现胜者后停止循环并弹出结算界面 (原创风格全屏: 左立绘 + 右信息, 三态 胜主题/败暗/平中性)
   setCurrentLoop(loop);
   // v0.72.8: 统一独立 rAF 双循环 — 单机与在线同结构 (v0.60 node 版机制, 高刷屏手机走路/移动最稳)
   loop.start();

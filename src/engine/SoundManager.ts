@@ -152,70 +152,81 @@ class SoundManager {
     const t = this.ctx!.currentTime;
     switch (type) {
       case 'click':
-        // 清脆 UI 反馈: 高频圆润短音 + 金属泛音
-        this.tone(1760, 0.035, 'sine', 0.2, t);
-        this.tone(2640, 0.05, 'square', 0.09, t);
+        // 原创式 UI 点击: 主音高方波(脆) + 八度泛音(晶亮) + 高频噪声瞬态(嗒)
+        this.tone(1320, 0.04, 'square', 0.26, t);
+        this.tone(2640, 0.06, 'sine', 0.14, t);
+        this.noise(0.02, 0.18, 7000, t);
         break;
       case 'attack':
-        // 普攻命中「啪」: 短促方波下滑 + 高频噪声爆破
-        this.slide(320, 110, 0.06, 'square', 0.5, t);
-        this.noise(0.045, 0.45, 4200, t);
-        this.tone(1400, 0.03, 'sine', 0.12, t);
+        // 原创式普攻「啪」: 低方波下滑冲击 + 高频刺 + 中/高双噪声 + 超低体感
+        this.slide(240, 90, 0.07, 'square', 0.5, t);
+        this.tone(60, 0.12, 'sine', 0.5, t);
+        this.tone(1500, 0.035, 'sine', 0.16, t);
+        this.noise(0.05, 0.42, 4000, t);
+        this.noise(0.06, 0.22, 1400, t);
         break;
       case 'hit':
-        // 受击重冲击: 极低双音 + 中低频噪声 + 高频擦响 (打击感拉满)
-        this.tone(62, 0.2, 'sine', 0.92, t);
-        this.tone(38, 0.3, 'sine', 0.62, t);
-        this.noise(0.12, 0.5, 900, t);
-        this.noise(0.05, 0.3, 3600, t);
+        // 原创式受击: 更低的双低频砸击 + 骨裂中频 + 低频噪声体 + 高频擦响
+        this.tone(58, 0.22, 'sine', 0.95, t);
+        this.tone(34, 0.32, 'sine', 0.7, t);
+        this.tone(210, 0.05, 'square', 0.2, t);
+        this.noise(0.14, 0.55, 800, t);
+        this.noise(0.05, 0.35, 4200, t);
         break;
       case 'skill':
-        // 大招威能: 锯齿大滑升 + 金属谐波闪耀 + 噪声能量爆发
-        this.slide(180, 1500, 0.26, 'sawtooth', 0.42, t);
-        this.tone(1500, 0.14, 'square', 0.18, t + 0.06);
-        this.tone(3000, 0.1, 'sine', 0.1, t + 0.1);
-        this.noise(0.22, 0.3, 2000, t);
+        // 原创式大招: 双锯齿错时大滑升(威能+厚度) + 金属谐波 + 空气高频 + 噪声爆发
+        this.slide(140, 1800, 0.3, 'sawtooth', 0.45, t);
+        this.slide(280, 2400, 0.24, 'sawtooth', 0.22, t + 0.06);
+        this.tone(1800, 0.16, 'square', 0.2, t + 0.08);
+        this.tone(3600, 0.12, 'sine', 0.1, t + 0.12);
+        this.noise(0.28, 0.35, 2400, t);
         break;
       case 'kill':
-        // 击杀爽快感: 快速大调琶音 (更亮) + 低音根音 + 金属爆裂
-        this.tone(523, 0.08, 'square', 0.42, t);
-        this.tone(659, 0.08, 'square', 0.42, t + 0.06);
-        this.tone(784, 0.08, 'square', 0.42, t + 0.12);
-        this.tone(1046, 0.22, 'triangle', 0.5, t + 0.18);
-        this.tone(262, 0.3, 'sine', 0.55, t);
-        this.noise(0.15, 0.35, 4500, t);
+        // 原创式击杀「哒哒哒叮」: 三音密集上行(50ms 间隔) + C6 亮尾 + 根音 + 双噪声
+        this.tone(523, 0.06, 'square', 0.42, t);
+        this.tone(659, 0.06, 'square', 0.42, t + 0.05);
+        this.tone(784, 0.06, 'square', 0.42, t + 0.1);
+        this.tone(1046, 0.22, 'triangle', 0.5, t + 0.15);
+        this.tone(262, 0.28, 'sine', 0.55, t);
+        this.noise(0.12, 0.32, 5200, t);
+        this.noise(0.1, 0.22, 1800, t);
         break;
       case 'countdown':
-        // 倒计时节拍: 双音回声式 (更明确的「嗒-嗒」)
-        this.tone(660, 0.06, 'square', 0.3, t);
-        this.tone(660, 0.06, 'sine', 0.18, t + 0.04);
+        // 原创式倒计时: 高方波主音 + 更高亮层 + 回声次音(紧凑双嗒)
+        this.tone(880, 0.05, 'square', 0.28, t);
+        this.tone(1320, 0.03, 'square', 0.14, t);
+        this.tone(880, 0.05, 'sine', 0.16, t + 0.04);
         break;
       case 'go':
-        // 开局号角: 双锯齿上升 + 噪声冲刺
-        this.slide(360, 950, 0.16, 'sawtooth', 0.4, t);
-        this.tone(950, 0.14, 'square', 0.22, t + 0.16);
-        this.noise(0.24, 0.28, 3200, t);
+        // 原创式开局号角: 双锯齿错峰大冲 + 着陆方波击打 + 噪声冲刺
+        this.slide(300, 1200, 0.18, 'sawtooth', 0.42, t);
+        this.slide(450, 1600, 0.18, 'sawtooth', 0.3, t + 0.02);
+        this.tone(1200, 0.12, 'square', 0.26, t + 0.18);
+        this.noise(0.3, 0.34, 3000, t);
         break;
       case 'victory':
-        // 胜利电影感: 宽大调琶音 (C3 根音 + C4-E4-G4-C5 上行 + C6/E6 明亮收尾) + 噪声爆裂
-        this.tone(131, 1.1, 'sine', 0.62, t);
-        this.tone(262, 0.7, 'sine', 0.3, t);
-        this.tone(523, 0.14, 'square', 0.3, t);
-        this.tone(659, 0.14, 'square', 0.3, t + 0.1);
-        this.tone(784, 0.14, 'square', 0.3, t + 0.2);
-        this.tone(1046, 0.16, 'triangle', 0.36, t + 0.3);
-        this.tone(1319, 0.5, 'triangle', 0.34, t + 0.42);
-        this.noise(0.5, 0.26, 4000, t);
+        // 原创式胜利: 低音双根(气势) + 宽大调琶音 + 高频闪耀 C7 + 高低双噪声
+        this.tone(131, 1.2, 'sine', 0.65, t);   // C3 根音
+        this.tone(262, 0.9, 'sine', 0.35, t);   // C4 八度加厚
+        this.tone(523, 0.12, 'square', 0.32, t);
+        this.tone(659, 0.12, 'square', 0.32, t + 0.1);
+        this.tone(784, 0.12, 'square', 0.32, t + 0.2);
+        this.tone(1046, 0.2, 'triangle', 0.4, t + 0.3);
+        this.tone(1319, 0.5, 'triangle', 0.36, t + 0.42);
+        this.tone(2093, 0.35, 'sine', 0.1, t + 0.4); // C7 空气闪耀
+        this.noise(0.55, 0.3, 4000, t);
+        this.noise(0.3, 0.15, 900, t);           // 低频大气铺垫
         break;
       case 'defeat':
-        // 失败电影感: 更沉小调下行 (A2 长低音 + A3-F3-D3 慢下行 + 低频噪声收尾)
-        this.tone(110, 1.3, 'sine', 0.6, t);
-        this.tone(55, 1.3, 'sine', 0.4, t);
-        this.tone(440, 0.18, 'triangle', 0.3, t);
-        this.tone(349, 0.18, 'triangle', 0.3, t + 0.18);
-        this.tone(294, 0.24, 'sine', 0.32, t + 0.36);
-        this.tone(220, 0.6, 'sine', 0.36, t + 0.56);
-        this.noise(0.4, 0.2, 600, t + 0.1);
+        // 原创式失败: 更沉双根 + 小调下行 + 沉底滑音 + 低频噪声收尾
+        this.tone(110, 1.4, 'sine', 0.62, t);   // A2
+        this.tone(55, 1.4, 'sine', 0.4, t);     // A1 极低 sub
+        this.tone(440, 0.16, 'triangle', 0.32, t);
+        this.tone(349, 0.16, 'triangle', 0.32, t + 0.16);
+        this.tone(294, 0.24, 'sine', 0.34, t + 0.32);
+        this.tone(220, 0.6, 'sine', 0.38, t + 0.5);
+        this.slide(220, 110, 0.5, 'sine', 0.3, t + 0.7); // 沉到底
+        this.noise(0.5, 0.22, 500, t + 0.1);
         break;
     }
   }

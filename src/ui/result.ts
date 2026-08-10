@@ -1,4 +1,4 @@
-// AI-1 独占 (ADR-0006): 结算界面 (瓦风全屏) + 终结演出 (Finisher)
+// AI-1 独占 (ADR-0006): 结算界面 (原创风格全屏) + 终结演出 (Finisher)
 // 自 src/main.ts 纯搬移 (拆分瘦身工单 v0.90.0), 行为零变化 — 禁止顺手重构
 import { HEROES } from '@config/heroes';
 import type { HeroId } from '@core/types';
@@ -57,7 +57,7 @@ export function setCurrentEffectRenderer(v: EffectRenderer | null): void { curre
 export let matchEnded = false;
 export function setMatchEnded(v: boolean): void { matchEnded = v; }
 
-/* ==================== 结算界面 (瓦风全屏): 辅助函数 ==================== */
+/* ==================== 结算界面 (原创风格全屏): 辅助函数 ==================== */
 export const NAME_TO_HERO_ID: Record<string, HeroId> = (() => {
   const m: Record<string, HeroId> = {};
   for (const k of Object.keys(HEROES) as HeroId[]) m[HEROES[k].name] = k;
@@ -384,7 +384,7 @@ export function showResult2v2(data: {
   showOverlay('match-result', true);
 }
 
-/** 1v1 结算 (瓦风全屏): 三态 胜主题/败暗/平中性 + 训练营统计分支
+/** 1v1 结算 (原创风格全屏): 三态 胜主题/败暗/平中性 + 训练营统计分支
  *  自 startMatch 闭包参数化拆出 (拆分瘦身工单 v0.90.0), 行为零变化
  *  @param sim 对局驱动 (TSMatch=单机 / NetMatch=在线)
  *  @param playerHeroId 玩家英雄 id

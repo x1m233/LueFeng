@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.91.0';
+export const CURRENT_VERSION = '0.92.0';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,14 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.92.0',
+    title: '音效原创风格全面强化',
+    items: [
+      '音效二次打磨：受击更厚重、技能更有威能、击杀更爽快、结算更有电影感，原创风格全面强化',
+      '经典音效照常在设置 → 声音 → 音效版本 切换',
+    ],
+  },
   {
     version: '0.91.0',
     title: '音效全新重做（双版本可选）',
@@ -72,7 +80,7 @@ export const CHANGELOG: VersionEntry[] = [
       '自定义规则：练习目标击杀数（1/3/5/10）、AI 难度、对手英雄均可选',
       '训练营中我方技能无限冷却，可以任意连招；木桩被击杀原地满血重置，练习不中断',
       '一键结束对局：随时可结束并查看完整训练统计（总伤害 / DPS / 技能命中 / 时长），无胜负压力',
-      '目标击杀达成自动收尾，完整终结演出 + 瓦风结算，横屏沉浸式布局',
+      '目标击杀达成自动收尾，完整终结演出 + 原创风格结算，横屏沉浸式布局',
     ],
   },
   {

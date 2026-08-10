@@ -14,7 +14,7 @@ export interface HeroSelectCallbacks {
 const ROLE_LABEL: Record<string, string> = { burst: '爆发型', sustain: '持续型', marksman: '射手型', assassin: '刺客型' };
 const STAT_MAX: Record<string, number> = { maxHp: 1000, attackDamage: 100, attackSpeed: 1.6, moveSpeed: 400 };
 
-// 第三套 · 王者意象风技能图标 (V3 设计稿内联 SVG, viewBox 0-48; 与对局 HUD HudButtons 同源)
+// 第三套 · 双色意象风技能图标 (V3 设计稿内联 SVG, viewBox 0-48; 与对局 HUD HudButtons 同源)
 const IC = (inner: string): string => `<svg viewBox="0 0 48 48" aria-hidden="true">${inner}</svg>`;
 const SKILL_ICONS: Record<string, string> = {
   // 武小钧 · 烈焰 (橙 #ff6a00 / 暗 #c75a00 / 高光 #ffd9a0)
