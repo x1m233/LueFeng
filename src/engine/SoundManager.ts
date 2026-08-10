@@ -1,6 +1,6 @@
 import * as Tone from 'tone';
 
-export type SoundType = 'click' | 'attack' | 'hit' | 'skill' | 'kill' | 'countdown' | 'go' | 'victory' | 'defeat';
+export type SoundType = 'click' | 'attack' | 'hit' | 'skill' | 'kill' | 'countdown' | 'go' | 'victory' | 'defeat' | 'footstep';
 export type SoundTheme = 'classic' | 'new';
 
 const LS_VOL = 'yjh-sound-vol';
@@ -15,6 +15,7 @@ const SFX: Array<[string, string]> = [
   ['metalLight', 'impactMetal_light_000.ogg'],
   ['metalHeavy', 'impactMetal_heavy_000.ogg'],
   ['bellHeavy', 'impactBell_heavy_000.ogg'],
+  ['footstep', 'footstep_concrete_000.ogg'],
 ];
 
 class SoundManager {
@@ -200,6 +201,11 @@ class SoundManager {
         this.tone(294, 0.3, 'sine', 0.36, t + 0.32);  // D4
         this.tone(220, 0.55, 'sine', 0.34, t + 0.5);  // A3 沉底
         break;
+      case 'footstep':
+        // 微弱脚步声 (手搓): 短促低频下滑 + 低通噪声叠层, 音量低
+        this.slide(95, 55, 0.09, 'sine', 0.18, t);
+        this.noise(0.06, 0.08, 300, t);
+        break;
     }
   }
 
@@ -267,6 +273,10 @@ class SoundManager {
         this.note(294, 0.24, 'sine', 0.34, t + 0.32);
         this.sweep(220, 110, 0.5, 'sine', 0.3, t + 0.7); // 沉到底
         break;
+      case 'footstep':
+        // 微弱脚步声: 素材降音高 + 明显低于其他音效 (vol 0.25 ≈ -12dB)
+        this.sample('footstep', t, 0.25, -85);
+        break;
     }
   }
 
@@ -327,6 +337,89 @@ class SoundManager {
     osc.start(at);
     osc.stop(at + dur + 0.05);
     setTimeout(() => { osc.dispose(); g.dispose(); }, (dur + 0.4) * 1000);
+  }
+
+  /** Tone 噪声层 (低通滤波, 一次性实例用完销毁) */
+  private noiseTone(dur: number, gain: number, filterFreq: number, at: number): void {
+    if (!this.chainIn) return;
+    const n = new Tone.Noise('white');
+    const f = new Tone.Filter(filterFreq, 'lowpass');
+    const g = new Tone.Gain(0.0001);
+    n.connect(f).connect(g).connect(this.chainIn);
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(gain, at + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.001, at + dur);
+    n.start(at);
+    n.stop(at + dur + 0.05);
+    setTimeout(() => { n.dispose(); f.dispose(); g.dispose(); }, (dur + 0.4) * 1000);
+  }
+
+  /**
+   * 技能专属音效 (v0.93.0): 每技能独有, 走 Tone 合成 + 素材 (classic 主题下技能音同样专属)
+   * 由 main.ts 事件流 skillId 驱动; 无匹配 skillId 时静默 (主调方保证有值)
+   */
+  playSkill(skillId: string): void {
+    if (this._muted) return;
+    if (!this._toneReady || !this.chainIn) return;
+    const t = Tone.now();
+    switch (skillId) {
+      case 'wj-s1': // 掠影疾冲: 冲刺呼啸 (快速上滑 + 风噪声)
+        this.sweep(400, 1600, 0.22, 'sawtooth', 0.32, t);
+        this.noiseTone(0.2, 0.12, 3500, t);
+        break;
+      case 'wj-s2': // 瞬锋淬势: 火刃摩擦 (金属上滑 + 低频火燃噪声)
+        this.sweep(800, 2400, 0.18, 'square', 0.2, t);
+        this.noiseTone(0.3, 0.15, 500, t);
+        break;
+      case 'wj-ult': // 蚀骨羁敌: 烈焰爆发 (双低频重砸 + 火浪 + 噼啪噪声)
+        this.note(58, 0.25, 'sine', 0.85, t);
+        this.note(34, 0.3, 'sine', 0.6, t);
+        this.sweep(200, 800, 0.3, 'sawtooth', 0.25, t);
+        this.noiseTone(0.4, 0.18, 6000, t);
+        break;
+      case 'zx-s1': // 磐石重击: 地震重锤 (极低重砸 + 碎石碎裂)
+        this.note(50, 0.3, 'sine', 0.8, t);
+        this.noiseTone(0.25, 0.2, 800, t);
+        break;
+      case 'zx-s2': // 坚韧护盾: 石盾凝成 (低频实心咚 + 岩层噪声)
+        this.note(90, 0.16, 'sine', 0.55, t);
+        this.noiseTone(0.2, 0.12, 400, t);
+        break;
+      case 'zx-ult': // 大地回春: 生命涌泉 (温暖上行琶音 + 柔和噪声)
+        this.note(262, 0.18, 'triangle', 0.35, t);
+        this.note(330, 0.18, 'triangle', 0.35, t + 0.1);
+        this.note(392, 0.3, 'triangle', 0.4, t + 0.2);
+        this.noiseTone(0.4, 0.08, 1200, t);
+        break;
+      case 'hyf-s1': // 击退弹: 冲击枪响 (短促爆裂 + 金属弹壳)
+        this.noiseTone(0.06, 0.35, 5000, t);
+        this.note(1200, 0.08, 'square', 0.22, t);
+        break;
+      case 'hyf-s2': // 疾风骤雨: 风刃连斩 (多段快速 slash ×3)
+        this.noiseTone(0.06, 0.22, 4000, t);
+        this.noiseTone(0.06, 0.22, 4000, t + 0.06);
+        this.noiseTone(0.06, 0.22, 4000, t + 0.12);
+        break;
+      case 'hyf-ult': // 致命狙击: 狙击重响 (高能爆点 + 长尾)
+        this.sample('metalHeavy', t, 1, -60);
+        this.note(523, 0.4, 'triangle', 0.35, t + 0.02);
+        this.noiseTone(0.3, 0.2, 4500, t);
+        break;
+      case 'whz-s1': // 影袭: 暗影穿梭 (密集短促切割 ×4)
+        for (let i = 0; i < 4; i++) this.note(1400, 0.04, 'square', 0.2, t + i * 0.045);
+        break;
+      case 'whz-s2': // 破军斩: 斩杀巨响 (低频重斩 + 金属刃鸣长尾)
+        this.sweep(200, 80, 0.15, 'square', 0.4, t);
+        this.note(1800, 0.3, 'triangle', 0.3, t + 0.03);
+        break;
+      case 'whz-ult': // 绝影: 瞬移幻响 (快速上滑 + 隐形嗡嗡 + 现身冲击)
+        this.sweep(300, 1200, 0.15, 'sawtooth', 0.3, t);
+        this.note(400, 0.25, 'sine', 0.2, t);
+        this.noiseTone(0.2, 0.2, 2500, t + 0.05);
+        break;
+      default:
+        break; // 未知 skillId: 静默 (不打扰)
+    }
   }
 
   // ===== 以下为 classic 原路径手搓合成 (保留, 供 playClassic 使用) =====

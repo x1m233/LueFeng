@@ -123,6 +123,7 @@ function pushSkillEvent(events: NetEvent[], e: SkillEffectData): void {
     team: e.team,
     duration: e.duration,
     direction: e.direction ? { ...e.direction } : undefined,
+    skillId: e.skillId, // v0.94.0: 透传技能 id → 客户端专属特效/音效路由
   });
 }
 
@@ -173,8 +174,8 @@ export class MatchSim {
     this.blue.onDamaged = onDamaged(this.blue, 'blue');
     this.red.onDamaged = onDamaged(this.red, 'red');
     // 普攻命中 → attack 事件 (蓝方视角 side)
-    this.blue.onAttack = () => this.events.push({ type: 'attack', side: 'player' });
-    this.red.onAttack = () => this.events.push({ type: 'attack', side: 'enemy' });
+    this.blue.onAttack = (empowered) => this.events.push({ type: 'attack', side: 'player', empowered: !!empowered });
+    this.red.onAttack = (empowered) => this.events.push({ type: 'attack', side: 'enemy', empowered: !!empowered });
 
     this.pickups = new PickupManager(this.map);
   }
@@ -338,7 +339,7 @@ export class TeamSim {
         this.events.push({ type: 'popup', pos: { x: hero.pos.x, y: hero.pos.y }, dmg, kind, heal: false, team: hero.team });
       };
       // 普攻命中 → attack 事件 (蓝方=player, 红方=enemy)
-      hero.onAttack = () => this.events.push({ type: 'attack', side: idx < 2 ? 'player' : 'enemy' });
+      hero.onAttack = (empowered) => this.events.push({ type: 'attack', side: idx < 2 ? 'player' : 'enemy', empowered: !!empowered });
       this.heroes.push(hero);
     }
     this.pickups = new PickupManager(this.map);

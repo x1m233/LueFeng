@@ -18,6 +18,8 @@ export interface SkillEffectData {
   duration: number; // 秒
   /** 方向型特效 (如朝指定方向释放的火浪) */
   direction?: Vec2;
+  /** 技能 id (如 'wj-s1'): 专属特效/音效路由 (v0.93.0 加); 无则走通用原语 */
+  skillId?: string;
 }
 
 /** 技能执行上下文 — 提供技能所需的游戏操作接口 */
@@ -84,7 +86,7 @@ export class SkillExecutor {
           }
         }
 
-        ctx.emitEffect({ type: 'dash', pos: { ...hero.pos }, color: 0xff6a00, team: hero.team, duration: 0.3 });
+        ctx.emitEffect({ type: 'dash', pos: { ...hero.pos }, color: 0xff6a00, team: hero.team, duration: 0.3, skillId: 'wj-s1' });
         return true;
       }
       case 1: { // 瞬锋淬势: 下次普攻 +50% 伤害 + 灼烧 (视觉反馈: 英雄身上出现火环)
@@ -105,10 +107,10 @@ export class SkillExecutor {
         // 从英雄脚下朝目标喷出火浪 + 目标身上持续火苗
         const tl = dist || 1;
         ctx.emitEffect({
-          type: 'wave', pos: { ...hero.pos }, radius, color: 0xff4400, team: hero.team, duration: 0.5,
+          type: 'wave', pos: { ...hero.pos }, radius, color: 0xff4400, team: hero.team, duration: 0.5, skillId: 'wj-ult',
           direction: { x: (target.pos.x - hero.pos.x) / tl, y: (target.pos.y - hero.pos.y) / tl },
         });
-        ctx.emitEffect({ type: 'burn', pos: { ...target.pos }, color: 0xff4400, team: hero.team, duration: 2 });
+        ctx.emitEffect({ type: 'burn', pos: { ...target.pos }, color: 0xff4400, team: hero.team, duration: 2, skillId: 'wj-ult' });
 
         // v0.51.0: 目标有护盾时 50% 概率完全抵抗大招
         if (target.tryResistUlt()) {
@@ -142,19 +144,19 @@ export class SkillExecutor {
         if (hero.skillCooldowns[2] > 0) {
           hero.skillCooldowns[2] *= 0.8;
         }
-        ctx.emitEffect({ type: 'ground-slam', pos: { ...hero.pos }, radius, color: 0x8a5a30, team: hero.team, duration: 0.5 });
+        ctx.emitEffect({ type: 'ground-slam', pos: { ...hero.pos }, radius, color: 0x8a5a30, team: hero.team, duration: 0.5, skillId: 'zx-s1' });
         return true;
       }
       case 1: { // 坚韧护盾: 150 护盾(不可叠加, 重置) + 2倍加速 3 秒 + 50% 抗大招 (v0.51.0 重做)
         hero.shield = hero.shieldMax; // 重置护盾, 不叠加
         hero.speedBuffFactor = 2;
         hero.speedBuffTimer = 3;
-        ctx.emitEffect({ type: 'shield', pos: { ...hero.pos }, color: 0x60a060, team: hero.team, duration: 0.5 });
+        ctx.emitEffect({ type: 'shield', pos: { ...hero.pos }, color: 0x60a060, team: hero.team, duration: 0.5, skillId: 'zx-s2' });
         return true;
       }
       case 2: { // 大地回春: 持续治疗 100/s × 4s (v0.51.0: 30→100 加强续航对抗武小钧灼烧)
         hero._healOverTime = { perSecond: 100, remaining: 4 };
-        ctx.emitEffect({ type: 'heal', pos: { ...hero.pos }, color: 0x40ff60, team: hero.team, duration: 5 });
+        ctx.emitEffect({ type: 'heal', pos: { ...hero.pos }, color: 0x40ff60, team: hero.team, duration: 5, skillId: 'zx-ult' });
         return true;
       }
       default:
@@ -177,7 +179,7 @@ export class SkillExecutor {
         const tl = dist || 1;
         target.pos.x += (dx / tl) * 120;
         target.pos.y += (dy / tl) * 120;
-        ctx.emitEffect({ type: 'wave', pos: { ...hero.pos }, radius: 120, color: 0xffc84a, team: hero.team, duration: 0.4, direction: { x: dx / tl, y: dy / tl } });
+        ctx.emitEffect({ type: 'wave', pos: { ...hero.pos }, radius: 120, color: 0xffc84a, team: hero.team, duration: 0.4, skillId: 'hyf-s1', direction: { x: dx / tl, y: dy / tl } });
         return true;
       }
       case 1: { // 疾风骤雨: 攻速 +35% 移速 +30% 3s (v0.60 平衡: 攻速 50%→35%, 降爆发)
@@ -185,7 +187,7 @@ export class SkillExecutor {
         hero.attackSpeedBuffTimer = 3;
         hero.speedBuffFactor = 1.3;
         hero.speedBuffTimer = 3;
-        ctx.emitEffect({ type: 'dash', pos: { ...hero.pos }, color: 0xffc84a, team: hero.team, duration: 0.4 });
+        ctx.emitEffect({ type: 'dash', pos: { ...hero.pos }, color: 0xffc84a, team: hero.team, duration: 0.4, skillId: 'hyf-s2' });
         return true;
       }
       case 2: { // 致命狙击: 自动锁敌, 210 伤害 + 减速 50% 3s (v0.60 平衡: 260→210, 收窄斩杀线)
@@ -195,7 +197,7 @@ export class SkillExecutor {
         if (dist > radius) return false; // 射程外不消耗冷却
         target.takeDamage(210);
         this.applySlow(target, 0.5, 3);
-        ctx.emitEffect({ type: 'aoe-burst', pos: { ...target.pos }, radius: 46, color: 0xffc84a, team: hero.team, duration: 0.4 });
+        ctx.emitEffect({ type: 'aoe-burst', pos: { ...target.pos }, radius: 46, color: 0xffc84a, team: hero.team, duration: 0.4, skillId: 'hyf-ult' });
         return true;
       }
       default:
@@ -227,7 +229,7 @@ export class SkillExecutor {
           }
         }
         if (hit) {
-          ctx.emitEffect({ type: 'slash', pos: { ...target.pos }, color: 0x9a5aff, team: hero.team, duration: 0.3 });
+          ctx.emitEffect({ type: 'slash', pos: { ...target.pos }, color: 0x9a5aff, team: hero.team, duration: 0.3, skillId: 'whz-s1' });
         }
         return true;
       }
@@ -244,7 +246,7 @@ export class SkillExecutor {
         } else {
           target.takeDamage(140);
         }
-        ctx.emitEffect({ type: 'slash', pos: { ...target.pos }, color: 0x9a5aff, team: hero.team, duration: 0.4 });
+        ctx.emitEffect({ type: 'slash', pos: { ...target.pos }, color: 0x9a5aff, team: hero.team, duration: 0.4, skillId: 'whz-s2' });
         return true;
       }
       case 2: { // 绝影(平衡 B 0.73.0): 瞬移至目标身后 60px + 攻速 1.4×1.5s + 隐身 1.5s (原 1.6×3s 完全无敌)
@@ -259,7 +261,7 @@ export class SkillExecutor {
         hero.attackSpeedBuffTimer = 1.5;
         hero.invisible = true;
         hero.invisibleTimer = 1.5;
-        ctx.emitEffect({ type: 'dash', pos: { ...hero.pos }, color: 0x9a5aff, team: hero.team, duration: 0.4 });
+        ctx.emitEffect({ type: 'dash', pos: { ...hero.pos }, color: 0x9a5aff, team: hero.team, duration: 0.4, skillId: 'whz-ult' });
         return true;
       }
       default:

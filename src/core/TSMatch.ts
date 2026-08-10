@@ -128,8 +128,8 @@ export class TSMatch {
         }
       }
     };
-    this.player.onAttack = () => {
-      this.pending.push({ type: 'attack', side: 'player' });
+    this.player.onAttack = (empowered) => {
+      this.pending.push(empowered ? { type: 'attack', side: 'player', empowered: true } : { type: 'attack', side: 'player' });
     };
     this.enemy.onAttack = () => this.pending.push({ type: 'attack', side: 'enemy' });
   }
@@ -286,6 +286,7 @@ export class TSMatch {
     };
     if (eff.radius !== undefined) e.radius = eff.radius;
     if (eff.direction) e.direction = eff.direction;
+    if (eff.skillId) e.skillId = eff.skillId;
     this.pending.push(e);
   }
 

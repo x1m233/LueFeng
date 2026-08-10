@@ -76,6 +76,8 @@ export interface NetEvent {
   killerName?: string;
   victimName?: string;
   side?: 'player' | 'enemy';
+  skillId?: string;
+  empowered?: boolean;
 }
 
 /** 客户端 → 服务器 */

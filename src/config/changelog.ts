@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.93.1';
+export const CURRENT_VERSION = '0.94.0';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,16 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.94.0',
+    title: '技能专属特效与音效 + 脚步声',
+    items: [
+      '12 个技能全部拥有专属打击特效与专属音效：烈焰拖拽/地裂冲击/狙击射线/暗影穿梭……每个技能形态与声音都独一无二',
+      '普攻出手按英雄专属色；受击命中特效升级（星芒/震动）；击杀有爆点闪光',
+      '新增玩家脚步声（移动时微弱反馈）',
+      '在线对战与单机体验一致',
+    ],
+  },
   {
     version: '0.93.1',
     title: '音效响应提速',

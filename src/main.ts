@@ -46,6 +46,7 @@ import { createPopupSystem, createToastSystem, createHintTip } from './ui/feedba
 import { createLayoutEditor } from './ui/layoutEditor';
 export { createLayoutEditor };
 import { cleanupMatch, createMatchScene, syncPickupLayer } from './ui/matchScene';
+import { HERO_COLOR } from './engine/EffectRenderer';
 
 /** 触屏设备检测 (手机/平板) */
 export const IS_TOUCH = typeof window !== 'undefined' && matchMedia('(pointer: coarse)').matches;
@@ -53,6 +54,9 @@ export const IS_TOUCH = typeof window !== 'undefined' && matchMedia('(pointer: c
 /** 全局共享: 引擎 + 输入 (对局重开时复用，不重建) */
 export let gameApp: GameApp;
 const inputState = createEmptyInput();
+let lastFootstepAt = 0; // 脚步声节流 (移动中每 ~0.35s 一脚)
+const FOOTSTEP_GAP = 350;
+let lastSkillSfx = { id: '', at: 0 }; // 技能音效同帧去重 (一技能多特效只播一次)
 export let input: InputManager;
 export let currentLoop: FixedTimestepLoop | null = null;
 export function setCurrentLoop(v: FixedTimestepLoop | null): void { currentLoop = v; }
@@ -285,7 +289,17 @@ export async function startMatch2v2(mapId: MapId, info: NetMatchStart): Promise<
     switch (e.type) {
       case 'skill': {
         const eff = toRenderEffect(e);
-        if (eff) effectRenderer.emit(eff);
+        if (eff) {
+          effectRenderer.emit(eff);
+          // 技能专属音效: 同帧同 skillId 去重 (如 wj-ult 的 wave+burn 只播一次)
+          if (eff.skillId) {
+            const now = performance.now();
+            if (!(eff.skillId === lastSkillSfx.id && now - lastSkillSfx.at < 120)) {
+              lastSkillSfx = { id: eff.skillId, at: now };
+              sound.playSkill(eff.skillId);
+            }
+          }
+        }
         break;
       }
       case 'attack': {
@@ -318,6 +332,10 @@ export async function startMatch2v2(mapId: MapId, info: NetMatchStart): Promise<
             const dy = teamHeroes[best].pos.y - e.pos.y;
             const dl = Math.hypot(dx, dy) || 1;
             renderers[best].hitPush(dx / dl, dy / dl, dmg >= 70);
+            // v0.93.0 2v2 对齐 1v1: 命中星芒 + 受击音 + 镜头震动 (在线不顿帧)
+            effectRenderer.emitHitSpark(e.pos.x, e.pos.y, dmg >= 70, 1, 0);
+            sound.play('hit');
+            camera.shake(dmg >= 70 ? 6 : 3, dmg >= 70 ? 0.14 : 0.1);
           }
         }
         break;
@@ -328,6 +346,14 @@ export async function startMatch2v2(mapId: MapId, info: NetMatchStart): Promise<
       }
       case 'kill': {
         sound.play('kill');
+        // v0.93.0 击杀视觉特效: 爆点大星芒 + 十字闪光 (victim 位置, 英雄色)
+        const victim2 = teamHeroes.find((h) => h.def.name === e.victimName);
+        if (victim2) {
+          const vcol = HERO_COLOR[victim2.id] ?? 0xffffff;
+          effectRenderer.emitHitSpark(victim2.pos.x, victim2.pos.y, true, 1, 0);
+          effectRenderer.emitSlash(victim2.pos.x, victim2.pos.y, 0, true, vcol);
+          effectRenderer.emitSlash(victim2.pos.x, victim2.pos.y, Math.PI / 2, true, vcol);
+        }
         // 全量播报: 按名字匹配我方 (2v2 无 killerSide 翻转)
         const killerIsMine = teamHeroes.some((h, i) => (i < 2 ? 'blue' : 'red') === myTeam && h.def.name === e.killerName);
         if (killerIsMine) {
@@ -410,6 +436,12 @@ export async function startMatch2v2(mapId: MapId, info: NetMatchStart): Promise<
         if (finisherTick(dt, () => net.step(dt * FINISHER_TIME_SCALE, { ...ZERO_INPUT, switchTarget: false }, onTeamEvent))) return;
         const polled = input.poll();
         Object.assign(inputState, polled);
+        // 微弱脚步声: 仅玩家自身移动, 节流 0.35s (2v2)
+        const fNow = performance.now();
+        if ((inputState.moveX !== 0 || inputState.moveY !== 0) && fNow - lastFootstepAt > FOOTSTEP_GAP) {
+          lastFootstepAt = fNow;
+          sound.play('footstep');
+        }
 
         net.step(
           dt,
@@ -612,16 +644,37 @@ export async function startMatch(playerHeroId: HeroId, mapId: MapId = 'standard'
     switch (e.type) {
       case 'skill': {
         const eff = toRenderEffect(e);
-        if (eff) effectRenderer.emit(eff);
+        if (eff) {
+          effectRenderer.emit(eff);
+          // 技能专属音效: 同帧同 skillId 去重 (如 wj-ult 的 wave+burn 只播一次)
+          if (eff.skillId) {
+            const now = performance.now();
+            if (!(eff.skillId === lastSkillSfx.id && now - lastSkillSfx.at < 120)) {
+              lastSkillSfx = { id: eff.skillId, at: now };
+              sound.playSkill(eff.skillId);
+            }
+          }
+        }
         break;
       }
       case 'attack': {
         sound.play('attack');
-        // v0.63 打击特效: 出手斩击线 — 沿攻击者 facing 方向一道硬边刀光
+        // v0.63 打击特效: 出手斩击线 — 沿攻击者 facing 方向一道硬边刀光 (v0.93.0 英雄专属色)
         if (e.side === 'player') {
-          effectRenderer.emitSlash(playerHero.pos.x, playerHero.pos.y, playerHero.facing, false);
+          const col = HERO_COLOR[playerHero.id] ?? 0xffffff;
+          effectRenderer.emitSlash(playerHero.pos.x, playerHero.pos.y, playerHero.facing, false, col);
+          // v0.93.0 强化普攻 (wj-s2 瞬锋淬势): 火刃斩特效 + 专属音效
+          if (e.empowered) {
+            effectRenderer.emit({ type: 'slash', pos: { x: playerHero.pos.x, y: playerHero.pos.y }, color: 0xff6a00, team: 'blue', duration: 0.3, skillId: 'wj-s2' });
+            sound.playSkill('wj-s2');
+          }
         } else {
-          effectRenderer.emitSlash(enemyHero.pos.x, enemyHero.pos.y, enemyHero.facing, false);
+          const col = HERO_COLOR[enemyHero.id] ?? 0xffffff;
+          effectRenderer.emitSlash(enemyHero.pos.x, enemyHero.pos.y, enemyHero.facing, false, col);
+          if (e.empowered) {
+            effectRenderer.emit({ type: 'slash', pos: { x: enemyHero.pos.x, y: enemyHero.pos.y }, color: 0xff6a00, team: 'red', duration: 0.3, skillId: 'wj-s2' });
+            sound.playSkill('wj-s2');
+          }
         }
         break;
       }
@@ -669,6 +722,12 @@ export async function startMatch(playerHeroId: HeroId, mapId: MapId = 'standard'
       }
       case 'kill': {
         sound.play('kill');
+        // v0.93.0 击杀视觉特效: 爆点大星芒 + 十字闪光 (victim 位置, 英雄色)
+        const vp = e.killerSide === 'player' ? enemyHero : playerHero;
+        const vcol = HERO_COLOR[vp.id] ?? 0xffffff;
+        effectRenderer.emitHitSpark(vp.pos.x, vp.pos.y, true, 1, 0);
+        effectRenderer.emitSlash(vp.pos.x, vp.pos.y, 0, true, vcol);
+        effectRenderer.emitSlash(vp.pos.x, vp.pos.y, Math.PI / 2, true, vcol);
         if (e.killerSide === 'player') {
           toasts.spawn(`击杀了 ${e.victimName}！`, Theme.color.score.pixi);
         } else {
@@ -824,8 +883,13 @@ export async function startMatch(playerHeroId: HeroId, mapId: MapId = 'standard'
 
         const polled = input.poll();
         Object.assign(inputState, polled);
+        // 微弱脚步声: 仅玩家自身移动, 节流 0.35s (1v1)
+        const fNow = performance.now();
+        if ((inputState.moveX !== 0 || inputState.moveY !== 0) && fNow - lastFootstepAt > FOOTSTEP_GAP) {
+          lastFootstepAt = fNow;
+          sound.play('footstep');
+        }
 
-        // 对局驱动: 输入 → step → 事件消费 (AI=TS 模拟 / 在线=服务器)
         sim.step(
           dt,
           {

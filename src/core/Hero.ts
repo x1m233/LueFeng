@@ -82,7 +82,7 @@ export class Hero {
   /** 受击回调 (供技能系统挂钩，不直接依赖 SkillExecutor 以避免循环依赖) */
   onDamaged?: (dmg: number, kind: DamageKind) => void;
   /** 普攻命中回调 (音效等由入口注入) */
-  onAttack?: () => void;
+  onAttack?: (empowered?: boolean) => void;
   /** 掩体 LOS 检测 (v0.75.0): 普攻发射点→目标 线段是否被掩体截断; 未注入=不检测 */
   losBlocked?: (ax: number, ay: number, bx: number, by: number) => boolean;
 
@@ -189,9 +189,11 @@ export class Hero {
         }
         let dmg = this.stats.attackDamage;
         // 强化普攻
+        let wasEmpowered = false;
         if (this._empoweredAttack) {
           dmg = Math.round(dmg * 2.0);
           this._empoweredAttack = false;
+          wasEmpowered = true;
         }
         // 被动: 猎杀 (王浩哲) — 普攻 +20% 伤害 (对齐 Rust heroes.rs)
         if (this.id === 'wanghaozhe') {
@@ -199,7 +201,7 @@ export class Hero {
         }
         this.attackTarget.takeDamage(dmg);
         this.heal(this.stats.lifesteal);
-        this.onAttack?.();
+        this.onAttack?.(wasEmpowered);
         // 被动: 猎手本能 (胡宇帆) — 普攻命中后移速 +15% 2s (疾风骤雨中不覆盖, 避免把 1.3 降成 1.15)
         if (this.id === 'huyufan' && this.speedBuffFactor <= 1.15) {
           this.speedBuffFactor = 1.15;

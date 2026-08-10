@@ -33,6 +33,10 @@ export interface WasmEvent {
   victimName?: string;
   // attack
   side?: 'player' | 'enemy';
+  // skill 专属路由 (v0.93.0): 技能 id → 专属特效/音效
+  skillId?: string;
+  // attack 强化普攻标记 (wj-s2 火刃斩)
+  empowered?: boolean;
 }
 
 /** 把事件转成渲染层特效数据 (wasm kind → TS type) */
@@ -49,5 +53,6 @@ export function toRenderEffect(e: WasmEvent): SkillEffectData | null {
   };
   if (e.radius !== undefined) eff.radius = e.radius;
   if (e.direction) eff.direction = { x: e.direction.x, y: e.direction.y };
+  if (e.skillId) eff.skillId = e.skillId;
   return eff;
 }
