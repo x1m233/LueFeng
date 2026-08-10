@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.94.8';
+export const CURRENT_VERSION = '0.94.9';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,13 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.94.9',
+    title: '稳定性清理',
+    items: [
+      '移除调试信息，对局体验更干净；服务器日志自动限容',
+    ],
+  },
   {
     version: '0.94.8',
     title: '修复 2v2 匹配等待被踢出队列',
