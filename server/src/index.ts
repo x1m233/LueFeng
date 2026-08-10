@@ -132,7 +132,8 @@ for (const cfg of PORTS) {
   const distDir = findDist(PROJECT_ROOT, cfg.distName);
   const srv = createServer(makeHandler(distDir));
   if (cfg.ws) {
-    const wss = new WebSocketServer({ server: srv, path: '/ws' });
+    // v0.94.5-fix: 开 WS 压缩 (permessage-deflate) — 快照 JSON 高度可压缩, 带宽降 70%+ (小带宽服务器多人对局不拥塞)
+    const wss = new WebSocketServer({ server: srv, path: '/ws', perMessageDeflate: { threshold: 128 } });
     setupGateway(wss, matchmaking); // 心跳/失联扫描在 matchmaking 内 (P0-4 协议层 ping)
   }
 
