@@ -2,6 +2,7 @@
 // 收集输入 → 64Hz 权威模拟 (MatchSim/TeamSim) → 32Hz 快照广播 (seq 递增) → 胜负判定
 // v0.75.0 删除重连机制: 任一方退出/掉线 → 立即判负 (退出方判负, 存活方胜)
 import { WebSocket } from 'ws';
+import { appendFileSync } from 'node:fs';
 import { MatchSim, TeamSim, emptyInput, heroSnapshot } from './sim';
 import type { NetInput } from './sim';
 import type { HeroId } from '../../src/core/types';
@@ -11,6 +12,13 @@ import type { NetEvent, NetGameSnap, NetMatchHero, NetRoomPlayer, NetSnap2v2, S2
 const TICK_MS = 1000 / 64; // 64Hz 权威模拟
 /** 快照广播: 每 N tick 一次 (64Hz → 32Hz) */
 const SNAPSHOT_EVERY_TICKS = 2;
+
+/** v0.94.4-diag: 同步写盘日志 (stdout 重定向到文件是全缓冲, console.log 不落盘; 绝对路径防 cwd 差异; 失败转 stderr 实时可见) */
+function diag(msg: string): void {
+  const line = `[${new Date().toISOString()}] ${msg}\n`;
+  try { appendFileSync('C:/wwwroot/game60/server/diag.log', line); }
+  catch (e) { console.error('[diag-fail] ' + (e as Error).message + ' :: ' + line.trim()); }
+}
 
 export interface RoomPlayer {
   id: number;
@@ -98,7 +106,7 @@ export class Room {
       this.sim = new MatchSim(h0, h1, this.mapId);
     }
     this.started = true;
-    console.log(`[diag] room=${this.id} START mode=${this.mode} players=${this.players.map((p) => (p ? p.name + '/' + p.slot : 'x')).join(',')}`);
+    diag(`START room=${this.id} mode=${this.mode} players=${this.players.map((p) => (p ? p.name + '/' + p.slot + ':' + p.heroId : 'x')).join(',')}`);
     // 重置双方保活计时: 房主等待期可能已超 6s, 开局后从零计时 (否则开局即被扫描判掉线)
     for (const p of this.players) if (p) p.lastSeen = Date.now();
     // 每玩家视角: 1v1 个性化 (playerHeroId/enemyHeroId); 2v2 全量 heroes + me
@@ -157,11 +165,11 @@ export class Room {
       this.broadcastState();
     }
 
-    // v0.94.4-diag: 对局心跳日志 (每秒 2 次, 英文防编码) — 定位「进对局定格 5:00」: 看 timeLeft/seq 是否推进
-    if (this.tickCount % 64 === 0) {
+    // v0.94.4-diag: 对局心跳日志 (每秒 2 次) — 定位「进对局定格 5:00」: 看 timeLeft/seq 是否推进
+    if (this.tickCount % 32 === 0) {
       const tl = (this.sim as unknown as { match?: { timeLeft: number } }).match?.timeLeft;
       const online = this.players.filter((p) => p && p.ws.readyState === 1).length;
-      console.log(`[diag] room=${this.id} mode=${this.mode} tick=${this.tickCount} seq=${this.seq} tl=${tl ?? '?'} online=${online}/${this.players.filter(Boolean).length} evt=${this.pendingEvents.length}`);
+      diag(`tick room=${this.id} mode=${this.mode} n=${this.tickCount} seq=${this.seq} tl=${tl ?? '?'} online=${online}/${this.players.filter(Boolean).length} evt=${this.pendingEvents.length}`);
     }
 
     // 胜负判定 (正常: 1v1 3 杀 / 2v2 队伍 10 分, 超时按击杀)
