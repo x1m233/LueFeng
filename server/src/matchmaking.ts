@@ -395,11 +395,12 @@ export class Matchmaking {
           room.onPlayerDisconnect(sess.slot);
           this.removePlayer(p);
         } else if (idle > LOBBY_IDLE_MS) {
-          // 大厅态 (room 未开局) 失联 → 立即清理, 无宽限
-          this.removePlayer(p);
+          // 大厅态 (room 未开局) 失联 → 清理; v0.94.7-fix: 匹配队列中的玩家跳过 (等待匹配=有效状态, 否则 25s 凑不齐被踢)
+          if (!this.queue.some((q) => q.playerId === p.id)) this.removePlayer(p);
         }
       } else if (idle > LOBBY_IDLE_MS) {
-        this.removePlayer(p);
+        // v0.94.7-fix: 匹配队列中的玩家不因失联清理被踢 (等待匹配 = 有效在线; 真离开由 ws close 处理)
+        if (!this.queue.some((q) => q.playerId === p.id)) this.removePlayer(p);
       }
     }
   }
