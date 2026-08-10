@@ -281,6 +281,20 @@ function setupSettings(): void {
     updateMute();
   });
 
+  // v0.91.0: 音效版本 — 新版(重做, 默认) / 经典(原样保留), 实时切换 + 点击试听
+  const themeBtns = document.querySelectorAll<HTMLElement>('[data-theme]');
+  const refreshThemeBtns = (): void => {
+    themeBtns.forEach((el) => el.classList.toggle('active', el.dataset.theme === sound.theme));
+  };
+  refreshThemeBtns();
+  themeBtns.forEach((el) => el.addEventListener('click', () => {
+    const v = el.dataset.theme;
+    if (v !== 'new' && v !== 'classic') return;
+    sound.setTheme(v);
+    refreshThemeBtns();
+    sound.play('click'); // 实时试听 (新版/经典各播一次, 听感即所得)
+  }));
+
   // v0.68.6: 音乐音量 (独立于音效, 控制开场/大厅背景音乐)
   const bgmSlider = document.getElementById('bgm-slider') as HTMLInputElement | null;
   if (bgmSlider) {
