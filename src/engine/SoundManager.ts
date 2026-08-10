@@ -99,7 +99,7 @@ class SoundManager {
       }
       // 2. 效果链: Compressor(防爆) → EQ(去刺) → Reverb(空间) → Limiter(限幅) → 主音量 → 输出
       const comp = new Tone.Compressor(-18, 1.5); // v0.93.1: attack 4→1.5ms 更抓瞬态 (打击更跟手)
-      const eqLp = new Tone.Filter(10000, 'lowpass'); // 去刺: 削 10kHz 以上尖峰
+      const eqLp = new Tone.Filter(6000, 'lowpass'); // 去刺: 削 6kHz 以上尖峰 (v0.94.1 10k→6k, 挡高频方波谐波/亮噪声)
       const eqHp = new Tone.Filter(30, 'highpass');   // 去次声
       const rev = new Tone.Reverb({ decay: 1.1, wet: 0.18 }); // 全局轻微混响 (空间质感)
       const lim = new Tone.Limiter(-1);               // 安全限幅
@@ -242,24 +242,24 @@ class SoundManager {
         this.note(1046, 0.25, 'triangle', 0.45, t + 0.05);
         break;
       case 'countdown':
-        // 倒计时: 高方波主音 + 更高亮层 + 回声次音(紧凑双嗒)
-        this.note(880, 0.05, 'square', 0.28, t);
-        this.note(1320, 0.03, 'square', 0.14, t);
+        // 倒计时: 高方波主音 + 更高亮层 + 回声次音 (v0.94.1: 880 方波→triangle 去刺)
+        this.note(880, 0.05, 'triangle', 0.28, t);
+        this.note(1320, 0.03, 'triangle', 0.14, t); // 1kHz 上仅 triangle
         this.note(880, 0.05, 'sine', 0.16, t + 0.04);
         break;
       case 'go':
-        // 开局号角: 双锯齿错峰大冲 + 着陆方波击打
-        this.sweep(300, 1200, 0.18, 'sawtooth', 0.42, t);
-        this.sweep(450, 1600, 0.18, 'sawtooth', 0.3, t + 0.02);
-        this.note(1200, 0.12, 'square', 0.26, t + 0.18);
+        // 开局号角: 双锯齿错峰大冲 + 着陆击打 (v0.94.1: 锯齿/方波→triangle 去刺)
+        this.sweep(300, 1200, 0.18, 'triangle', 0.42, t);
+        this.sweep(450, 1600, 0.18, 'triangle', 0.3, t + 0.02);
+        this.note(1200, 0.12, 'triangle', 0.26, t + 0.18);
         break;
       case 'victory':
-        // 胜利: 低音双根(气势) + 宽大调琶音 + 高频闪耀
+        // 胜利: 低音双根(气势) + 宽大调琶音 + 高频闪耀 (v0.94.1: 琶音方波→triangle 去刺)
         this.note(131, 1.2, 'sine', 0.65, t);   // C3 根音
         this.note(262, 0.9, 'sine', 0.35, t);   // C4 八度加厚
-        this.note(523, 0.12, 'square', 0.32, t);
-        this.note(659, 0.12, 'square', 0.32, t + 0.1);
-        this.note(784, 0.12, 'square', 0.32, t + 0.2);
+        this.note(523, 0.12, 'triangle', 0.32, t);
+        this.note(659, 0.12, 'triangle', 0.32, t + 0.1);
+        this.note(784, 0.12, 'triangle', 0.32, t + 0.2);
         this.note(1046, 0.2, 'triangle', 0.4, t + 0.3);
         this.note(1319, 0.5, 'triangle', 0.36, t + 0.42);
         this.note(2093, 0.35, 'sine', 0.1, t + 0.4); // 空气闪耀
@@ -362,60 +362,57 @@ class SoundManager {
     if (this._muted) return;
     if (!this._toneReady || !this.chainIn) return;
     const t = Tone.now();
+    // v0.94.1 去刺铁律: 1kHz 以上仅 sine/triangle; 方波/锯齿 ≤300Hz; 噪声 ≤2500Hz; 每音 ≤2 层; gain ≤0.5; 素材优先
     switch (skillId) {
-      case 'wj-s1': // 掠影疾冲: 冲刺呼啸 (快速上滑 + 风噪声)
-        this.sweep(400, 1600, 0.22, 'sawtooth', 0.32, t);
-        this.noiseTone(0.2, 0.12, 3500, t);
+      case 'wj-s1': // 掠影疾冲: 冲刺呼啸 (triangle 上滑 + 低频风噪声)
+        this.sweep(400, 1200, 0.22, 'triangle', 0.3, t);
+        this.noiseTone(0.2, 0.1, 1800, t);
         break;
-      case 'wj-s2': // 瞬锋淬势: 火刃摩擦 (金属上滑 + 低频火燃噪声)
-        this.sweep(800, 2400, 0.18, 'square', 0.2, t);
-        this.noiseTone(0.3, 0.15, 500, t);
+      case 'wj-s2': // 瞬锋淬势: 火刃摩擦 (金属素材 + 低频 triangle 刃鸣)
+        this.sample('metalMedium', t, 1, -60);
+        this.note(500, 0.15, 'triangle', 0.28, t + 0.01);
         break;
-      case 'wj-ult': // 蚀骨羁敌: 烈焰爆发 (双低频重砸 + 火浪 + 噼啪噪声)
-        this.note(58, 0.25, 'sine', 0.85, t);
-        this.note(34, 0.3, 'sine', 0.6, t);
-        this.sweep(200, 800, 0.3, 'sawtooth', 0.25, t);
-        this.noiseTone(0.4, 0.18, 6000, t);
+      case 'wj-ult': // 蚀骨羁敌: 烈焰爆发 (双低频 sine 重砸)
+        this.note(58, 0.25, 'sine', 0.5, t);
+        this.note(34, 0.3, 'sine', 0.4, t);
         break;
-      case 'zx-s1': // 磐石重击: 地震重锤 (极低重砸 + 碎石碎裂)
-        this.note(50, 0.3, 'sine', 0.8, t);
-        this.noiseTone(0.25, 0.2, 800, t);
+      case 'zx-s1': // 磐石重击: 地震重锤 (极低 sine 重砸 + 碎石噪声)
+        this.note(50, 0.3, 'sine', 0.5, t);
+        this.noiseTone(0.25, 0.18, 800, t);
         break;
       case 'zx-s2': // 坚韧护盾: 石盾凝成 (低频实心咚 + 岩层噪声)
-        this.note(90, 0.16, 'sine', 0.55, t);
+        this.note(90, 0.16, 'sine', 0.5, t);
         this.noiseTone(0.2, 0.12, 400, t);
         break;
-      case 'zx-ult': // 大地回春: 生命涌泉 (温暖上行琶音 + 柔和噪声)
-        this.note(262, 0.18, 'triangle', 0.35, t);
-        this.note(330, 0.18, 'triangle', 0.35, t + 0.1);
-        this.note(392, 0.3, 'triangle', 0.4, t + 0.2);
-        this.noiseTone(0.4, 0.08, 1200, t);
+      case 'zx-ult': // 大地回春: 生命涌泉 (triangle 上行琶音 + 柔和低频噪声)
+        this.note(262, 0.18, 'triangle', 0.32, t);
+        this.note(330, 0.18, 'triangle', 0.32, t + 0.1);
+        this.note(392, 0.3, 'triangle', 0.36, t + 0.2);
+        this.noiseTone(0.4, 0.07, 1200, t);
         break;
-      case 'hyf-s1': // 击退弹: 冲击枪响 (短促爆裂 + 金属弹壳)
-        this.noiseTone(0.06, 0.35, 5000, t);
-        this.note(1200, 0.08, 'square', 0.22, t);
+      case 'hyf-s1': // 击退弹: 冲击枪响 (素材爆裂 + triangle 弹壳)
+        this.sample('genericLight', t, 1, -80);
+        this.note(900, 0.06, 'triangle', 0.25, t);
         break;
-      case 'hyf-s2': // 疾风骤雨: 风刃连斩 (多段快速 slash ×3)
-        this.noiseTone(0.06, 0.22, 4000, t);
-        this.noiseTone(0.06, 0.22, 4000, t + 0.06);
-        this.noiseTone(0.06, 0.22, 4000, t + 0.12);
+      case 'hyf-s2': // 疾风骤雨: 风刃连斩 (金属素材 ×3 错峰)
+        this.sample('metalLight', t, 1, -100);
+        this.sample('metalLight', t + 0.06, 1, -100);
+        this.sample('metalLight', t + 0.12, 1, -100);
         break;
-      case 'hyf-ult': // 致命狙击: 狙击重响 (高能爆点 + 长尾)
+      case 'hyf-ult': // 致命狙击: 狙击重响 (重素材 + triangle 长尾)
         this.sample('metalHeavy', t, 1, -60);
-        this.note(523, 0.4, 'triangle', 0.35, t + 0.02);
-        this.noiseTone(0.3, 0.2, 4500, t);
+        this.note(523, 0.4, 'triangle', 0.32, t + 0.02);
         break;
-      case 'whz-s1': // 影袭: 暗影穿梭 (密集短促切割 ×4)
-        for (let i = 0; i < 4; i++) this.note(1400, 0.04, 'square', 0.2, t + i * 0.045);
+      case 'whz-s1': // 影袭: 暗影穿梭 (金属素材 ×4 密发切割)
+        for (let i = 0; i < 4; i++) this.sample('metalLight', t + i * 0.045, 1, -120);
         break;
-      case 'whz-s2': // 破军斩: 斩杀巨响 (低频重斩 + 金属刃鸣长尾)
+      case 'whz-s2': // 破军斩: 斩杀巨响 (低频方波重斩 ≤300Hz + triangle 刃鸣长尾)
         this.sweep(200, 80, 0.15, 'square', 0.4, t);
         this.note(1800, 0.3, 'triangle', 0.3, t + 0.03);
         break;
-      case 'whz-ult': // 绝影: 瞬移幻响 (快速上滑 + 隐形嗡嗡 + 现身冲击)
-        this.sweep(300, 1200, 0.15, 'sawtooth', 0.3, t);
-        this.note(400, 0.25, 'sine', 0.2, t);
-        this.noiseTone(0.2, 0.2, 2500, t + 0.05);
+      case 'whz-ult': // 绝影: 瞬移幻响 (triangle 上滑 + sine 嗡嗡)
+        this.sweep(300, 900, 0.15, 'triangle', 0.28, t);
+        this.note(400, 0.25, 'sine', 0.18, t);
         break;
       default:
         break; // 未知 skillId: 静默 (不打扰)

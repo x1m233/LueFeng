@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.94.0';
+export const CURRENT_VERSION = '0.94.1';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,13 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.94.1',
+    title: '音效去刺优化',
+    items: [
+      '12 个技能音效全面柔化：消除高频刺耳感，保留打击力度与专属辨识度，更耐听',
+    ],
+  },
   {
     version: '0.94.0',
     title: '技能专属特效与音效 + 脚步声',
