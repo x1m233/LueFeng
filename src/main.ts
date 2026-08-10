@@ -555,6 +555,12 @@ export function startCampaign(battle: CampaignBattleDef, nodeId: string): void {
   const hud = buildCampaignHud(gameApp, campaign);
   gameApp.hud.addChild(hud.container);
 
+  // v0.96.2-fix: 战役战斗操作按钮 (摇杆 + 普攻 + 技能1/2/大招) — 此前只有切换轮盘, 打不了怪
+  let hudButtons = new HudButtons(campaign.allies[0], input, gameApp);
+  gameApp.hud.addChild(hudButtons.container);
+  lastHud = hudButtons;
+  if (IS_TOUCH) input.ensureJoystickVisible();
+
   // 渲染镜像: allies 固定 + enemies 每波动态重建
   const heroRenders = new Map<object, HeroRenderer>();
   const allyRenders = campaign.allies.map((h) => {
@@ -595,6 +601,12 @@ export function startCampaign(battle: CampaignBattleDef, nodeId: string): void {
         break;
       case 'switch':
         toast(`切换操控：${e.toName}`);
+        // v0.96.2-fix: 切换操控 → 重建操作按钮绑定新英雄 (技能/大招跟随)
+        hudButtons.destroy();
+        gameApp.hud.removeChild(hudButtons.container);
+        hudButtons = new HudButtons(campaign.allies[campaign.activeAllyIndex] ?? campaign.allies[0], input, gameApp);
+        gameApp.hud.addChild(hudButtons.container);
+        lastHud = hudButtons;
         break;
       case 'attack':
         sound.play('attack');
@@ -706,6 +718,7 @@ export function startCampaign(battle: CampaignBattleDef, nodeId: string): void {
       if (campaign.done) {
         currentLoop?.stop();
         hud.teardown();
+        hudButtons.destroy(); // v0.96.2-fix: 结束清操作按钮监听
         const victory = campaign.result === 'victory';
         endCampaignBattle(nodeId, victory);
         const allyRes: CampaignAllyResult[] = campaign.allies.map((h) => ({ name: h.def.name, alive: h.state === 'alive' }));

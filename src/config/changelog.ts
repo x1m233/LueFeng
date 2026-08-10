@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.96.1';
+export const CURRENT_VERSION = '0.96.2';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,13 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.96.2',
+    title: '修复战役战斗缺操作按钮',
+    items: [
+      '修复：战役战斗补全移动摇杆、普攻与技能按钮（此前只有切换轮盘无法攻击）；切换操控时技能按钮跟随新英雄',
+    ],
+  },
   {
     version: '0.96.1',
     title: '修复战役出战不进入对局',
