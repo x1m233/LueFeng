@@ -37,7 +37,8 @@ export class InputManager {
   private joyActive = false;
   private joyStartX = 0;
   private joyStartY = 0;
-  private joyRadius = 90; // 摇杆半径 (px) — 同步正式版 0.73.2: 60→90 增大控制范围, 微操更精细
+  private joyRadius = 90; // 摇杆半径 (px) — v0.90.1 起可自定义 (yjh-joystick-size, 60~140)
+  private joySensitivity = 1; // 摇杆灵敏度 (0.5~2, 归一化倍率 — v0.90.1 可自定义)
   /** 摇杆死区比例 (半径的 %): 内圈轻触不产生移动, 防漂移/误触 (同步正式版 0.73.2) */
   private readonly joyDeadzoneRatio = 0.12;
   /** 摇杆自定义偏移 (自定义按键编辑器, localStorage yjh-joystick-offset) */
@@ -56,6 +57,15 @@ export class InputManager {
 
   constructor(hudLayer: Container) {
     this.hudLayer = hudLayer;
+    // 读取摇杆大小/灵敏度偏好 (设置面板, v0.90.1)
+    try {
+      const sz = Number(localStorage.getItem('yjh-joystick-size'));
+      if (sz >= 60 && sz <= 140) this.joyRadius = sz;
+      const sn = Number(localStorage.getItem('yjh-joystick-sensitivity'));
+      if (sn >= 50 && sn <= 200) this.joySensitivity = sn / 100;
+    } catch {
+      /* 默认值兜底 */
+    }
     // 读取自定义摇杆偏移 (自定义按键编辑器保存)
     try {
       const raw = localStorage.getItem('yjh-joystick-offset');
@@ -118,6 +128,28 @@ export class InputManager {
     if (!this.joyBase || this.joyBase.destroyed) return null;
     this.joyBase.hitArea = new Circle(0, 0, this.joyRadius);
     return this.joyBase;
+  }
+
+  /** 设置用: 重读摇杆大小/灵敏度偏好并重绘摇杆 (实时生效) */
+  applyJoystickPrefs(): void {
+    try {
+      const sz = Number(localStorage.getItem('yjh-joystick-size'));
+      if (sz >= 60 && sz <= 140) this.joyRadius = sz;
+      const sn = Number(localStorage.getItem('yjh-joystick-sensitivity'));
+      if (sn >= 50 && sn <= 200) this.joySensitivity = sn / 100;
+    } catch {
+      /* 默认值兜底 */
+    }
+    this.ensureJoystick();
+    if (this.joyBase && !this.joyBase.destroyed) {
+      this.joyBase.clear();
+      this.joyBase.circle(0, 0, this.joyRadius).stroke({ width: 2, color: 0xffffff, alpha: 0.3 });
+    }
+    if (this.joyStick && !this.joyStick.destroyed) {
+      this.joyStick.clear();
+      this.joyStick.circle(0, 0, Math.max(14, this.joyRadius / 4.5)).fill({ color: 0xffffff, alpha: 0.5 });
+    }
+    this.layoutJoystick();
   }
 
   /** 编辑器用: 设置/退出编辑模式 (暂停对局摇杆输入, 避免拖动时两套逻辑互相干扰) */
@@ -364,7 +396,7 @@ export class InputManager {
     }
     if (!this.joyStick || this.joyStick.destroyed) {
       this.joyStick = new Graphics();
-      this.joyStick.circle(0, 0, 20).fill({ color: 0xffffff, alpha: 0.5 });
+      this.joyStick.circle(0, 0, Math.max(14, this.joyRadius / 4.5)).fill({ color: 0xffffff, alpha: 0.5 });
       this.joyStick.visible = false;
     }
     // 若被移出场景 (cleanupMatch 的 removeChildren), 重新挂回 HUD 层
@@ -398,9 +430,9 @@ export class InputManager {
       this.state.moveX = 0;
       this.state.moveY = 0;
     } else {
-      // 死区外归一化 (0~1), 起点从死区边缘算起 → 越出死区立即响应
+      // 死区外归一化 (0~1), 起点从死区边缘算起 → 越出死区立即响应; 乘灵敏度 (v0.90.1)
       const range = this.joyRadius - dead;
-      const norm = Math.min(1, (active - dead) / range);
+      const norm = Math.min(1, ((active - dead) / range) * this.joySensitivity);
       this.state.moveX = (dx / active) * norm;
       this.state.moveY = (dy / active) * norm;
     }

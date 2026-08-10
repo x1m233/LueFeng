@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.90.0';
+export const CURRENT_VERSION = '0.90.1';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,13 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.90.1',
+    title: '摇杆自定义（大小 + 灵敏度）',
+    items: [
+      '设置 → 按键与HUD 新增「摇杆大小」与「摇杆灵敏度」滑杆，实时生效，适应不同手型与手感',
+    ],
+  },
   {
     version: '0.90.0',
     title: '底层结构优化（体验无感）',
