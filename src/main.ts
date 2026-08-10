@@ -48,6 +48,9 @@ import { createLayoutEditor } from './ui/layoutEditor';
 export { createLayoutEditor };
 import { cleanupMatch, createMatchScene, syncPickupLayer } from './ui/matchScene';
 import { HERO_COLOR } from './engine/EffectRenderer';
+import { CampaignSim, type CampaignEvent, type CampaignBattleDef } from './core/CampaignSim';
+import { buildCampaignHud } from './ui/campaignHud';
+import { initCampaignUI, showCampaignResult, endCampaignBattle, openMap, type CampaignAllyResult } from './ui/campaign';
 
 /** 触屏设备检测 (手机/平板) */
 export const IS_TOUCH = typeof window !== 'undefined' && matchMedia('(pointer: coarse)').matches;
@@ -167,6 +170,7 @@ async function main() {
   });
   setupLobby();
   setupTrainingCamp(); // v0.88 训练营 (ADR-0008): 设置浮层绑定
+  initCampaignUI(startCampaign); // v0.95 战役模式 (AI-1): 入口/节点地图/对白接线
   initLobbyBg(); // 大厅背景灯明暗闪烁 (lobby-bg demo 实装: 蓝灯呼吸 + 粒子, 只渲染不改判定)
   setupOnlinePanel();
   setupSettings();
@@ -529,6 +533,198 @@ export async function startMatch2v2(mapId: MapId, info: NetMatchStart): Promise<
 
   setCurrentLoop(loop);
   // v0.72.8: 在线也统一独立 rAF 双循环 (与单机同结构, 高刷屏更稳)
+  loop.start();
+}
+
+/**
+ * 战役战斗 (v0.95 AI-1): 本地 CampaignSim 小队 + 波次/Boss + 长按轮盘切换 + 战役 HUD/结算
+ * 仿 startMatch 单机骨架: createMatchScene + FixedTimestepLoop + 事件消费; 零在线改动
+ */
+export function startCampaign(battle: CampaignBattleDef, nodeId: string): void {
+  cleanupMatch();
+  getIntroBgm()?.stop();
+
+  const { camera, effectRenderer } = createMatchScene(battle.mapId);
+  const campaign = new CampaignSim(battle);
+  const popups = createPopupSystem();
+  const hud = buildCampaignHud(gameApp, campaign);
+  gameApp.hud.addChild(hud.container);
+
+  // 渲染镜像: allies 固定 + enemies 每波动态重建
+  const heroRenders = new Map<object, HeroRenderer>();
+  const allyRenders = campaign.allies.map((h) => {
+    const r = new HeroRenderer(h, true);
+    gameApp.world.addChild(r.container);
+    heroRenders.set(h, r);
+    return r;
+  });
+  let enemyRenders: HeroRenderer[] = [];
+  const syncEnemies = (): void => {
+    if (enemyRenders.length === campaign.enemies.length) return;
+    for (const r of enemyRenders) {
+      r.container.destroy();
+      heroRenders.delete(r);
+    }
+    enemyRenders = campaign.enemies.map((h) => {
+      const r = new HeroRenderer(h, false);
+      gameApp.world.addChild(r.container);
+      heroRenders.set(h, r);
+      return r;
+    });
+  };
+  syncEnemies();
+
+  let elapsed = 0;
+  // 开局默认显示「波 1 / N」(CampaignSim 构造已生成第 1 波, 不额外发 wave-start 事件)
+  hud.onWaveStart(0, battle.waves.length);
+
+  /** 战役事件消费 (NetEvent 战斗事件 + wave-start/boss-rage/switch) */
+  const consumeCampaignEvent = (e: CampaignEvent): void => {
+    switch (e.type) {
+      case 'wave-start':
+        hud.onWaveStart(e.wave, e.total);
+        break;
+      case 'boss-rage':
+        hud.onBossRage();
+        toast('暗影统帅进入狂暴状态！');
+        break;
+      case 'switch':
+        toast(`切换操控：${e.toName}`);
+        break;
+      case 'attack':
+        sound.play('attack');
+        break;
+      case 'skill': {
+        const eff = toRenderEffect(e);
+        if (eff) {
+          effectRenderer.emit(eff);
+          if (eff.skillId) {
+            const now = performance.now();
+            if (!(eff.skillId === lastSkillSfx.id && now - lastSkillSfx.at < 120)) {
+              lastSkillSfx = { id: eff.skillId, at: now };
+              sound.playSkill(eff.skillId);
+            }
+          }
+        }
+        break;
+      }
+      case 'pickup':
+        sound.play('skill');
+        break;
+      case 'popup': {
+        if (!e.pos) break;
+        if (e.heal) {
+          popups.spawn(e.pos.x, e.pos.y - 30, e.dmg ?? 0, 0x40ff60, false, true);
+          break;
+        }
+        const dmg = e.dmg ?? 0;
+        if (dmg <= 0) break;
+        const big = dmg >= 70;
+        popups.spawn(e.pos.x, e.pos.y, dmg, e.team === 'blue' ? Theme.color.danger.pixi : Theme.color.score.pixi, big);
+        // 受击反馈: 就近英雄白闪 + 命中星芒 + 震动 (顿帧由 CampaignSim 内部 hitStop)
+        let best: HeroRenderer | null = null;
+        let bestD = Infinity;
+        for (const r of heroRenders.values()) {
+          const d = Math.hypot(r.container.x - e.pos.x, r.container.y - e.pos.y);
+          if (d < bestD) {
+            bestD = d;
+            best = r;
+          }
+        }
+        best?.flash();
+        effectRenderer.emitHitSpark(e.pos.x, e.pos.y, big, 1, 0);
+        sound.play('hit');
+        camera.shake(big ? 6 : 3, big ? 0.14 : 0.1);
+        break;
+      }
+      case 'kill': {
+        sound.play('kill');
+        // 击杀视觉: victim 位置按名字匹配
+        const victim = campaign.allHeroes.find((h) => h.def.name === e.victimName);
+        if (victim) {
+          const vcol = HERO_COLOR[victim.id] ?? 0xffffff;
+          effectRenderer.emitHitSpark(victim.pos.x, victim.pos.y, true, 1, 0);
+          effectRenderer.emitSlash(victim.pos.x, victim.pos.y, 0, true, vcol);
+          effectRenderer.emitSlash(victim.pos.x, victim.pos.y, Math.PI / 2, true, vcol);
+        }
+        const killerIsAlly = campaign.allies.some((h) => h.def.name === e.killerName);
+        if (killerIsAlly) {
+          toasts.spawn(`击杀了 ${e.victimName}！`, Theme.color.score.pixi);
+        } else {
+          toasts.spawn(`${e.killerName} 击杀了 ${e.victimName}`, Theme.color.textSecondary.pixi);
+        }
+        break;
+      }
+    }
+  };
+
+  const toasts = createToastSystem(42);
+
+  const loop = new FixedTimestepLoop({
+    tick: (dt) => {
+      const polled = input.poll();
+      Object.assign(inputState, polled);
+
+      const dir = hud.consumeSwitchDirection();
+      campaign.step(
+        dt,
+        {
+          moveX: inputState.moveX,
+          moveY: inputState.moveY,
+          skill1: inputState.skill1,
+          skill2: inputState.skill2,
+          skillUlt: inputState.skillUlt,
+          attack: inputState.attack,
+          switchTarget: false,
+        },
+        { direction: dir },
+      );
+
+      // 事件消费
+      for (const e of campaign.events) consumeCampaignEvent(e);
+
+      // 渲染同步
+      syncEnemies();
+      const active = campaign.allies[campaign.activeAllyIndex];
+      if (active) camera.follow(active.pos);
+      camera.update(gameApp.screen);
+      camera.applyToWorld(gameApp.world);
+      for (let i = 0; i < allyRenders.length; i++) allyRenders[i].update(campaign.allies[i].pos);
+      for (let i = 0; i < enemyRenders.length; i++) enemyRenders[i].update(campaign.enemies[i].pos);
+      effectRenderer.update(dt);
+      hud.update(dt, campaign);
+      popups.update();
+      toasts.update();
+      elapsed += dt;
+
+      // 战役胜负 → 结算
+      if (campaign.done) {
+        currentLoop?.stop();
+        hud.teardown();
+        const victory = campaign.result === 'victory';
+        endCampaignBattle(nodeId, victory);
+        const allyRes: CampaignAllyResult[] = campaign.allies.map((h) => ({ name: h.def.name, alive: h.state === 'alive' }));
+        showCampaignResult(
+          victory,
+          allyRes,
+          elapsed,
+          () => startCampaign(battle, nodeId), // 再来一局: 重打当前节点
+          () => {
+            // 返回: 打开节点地图
+            cleanupMatch();
+            openMap();
+          },
+        );
+        return;
+      }
+      input.clearTriggers();
+    },
+  },
+  () => {
+    /* 渲染已并入 tick, onRender 空实现 */
+  },
+  );
+  currentLoop = loop;
   loop.start();
 }
 

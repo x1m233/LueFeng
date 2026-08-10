@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.95.0';
+export const CURRENT_VERSION = '0.96.0';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,15 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.96.0',
+    title: '战役模式第 1 章上线',
+    items: [
+      '新玩法「战役」：单人剧情模式——节点地图闯关、多英雄小队切换操控、Boss 战与过场演出',
+      '两张战役专属地图：旧城烽火（残垣战场）与遗迹祭坛（Boss 战场）',
+      '大厅新增「战役」入口，第 1 章可完整游玩',
+    ],
+  },
   {
     version: '0.95.0',
     title: '战役模式核心开发推进',
