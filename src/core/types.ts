@@ -89,7 +89,7 @@ export interface SkillDef {
 
 /** 英雄定义 */
 export interface HeroDef {
-  id: HeroId;
+  id: string;              // 英雄 id (正式英雄=HeroId; 战役杂兵/Boss 模板用 campaign-* 自定义)
   name: string;
   title: string;         // 称号
   portrait: string;      // 立绘路径

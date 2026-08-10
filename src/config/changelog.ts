@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.94.9';
+export const CURRENT_VERSION = '0.95.0';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,13 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.95.0',
+    title: '战役模式核心开发推进',
+    items: [
+      '战役（剧情）模式核心开发完成（界面与玩法将于后续版本上线）',
+    ],
+  },
   {
     version: '0.94.9',
     title: '稳定性清理',

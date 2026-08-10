@@ -2,7 +2,7 @@
 // 包含: 移动、血量、普攻、死亡/复活、技能冷却、等级
 // ADR-0001: 可被 Node.js 服务器复用
 
-import type { Vec2, Team, HeroId, HeroStats, HeroDef } from './types';
+import type { Vec2, Team, HeroStats, HeroDef } from './types';
 import type { InputState } from '@engine/Input';
 
 export type HeroState = 'alive' | 'dead';
@@ -16,7 +16,7 @@ export type HeroState = 'alive' | 'dead';
 export type DamageKind = 'hit' | 'dot' | 'silent';
 
 export class Hero {
-  readonly id: HeroId;
+  readonly id: string;
   readonly team: Team;
   readonly def: HeroDef;
   readonly stats: HeroStats;

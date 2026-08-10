@@ -1413,6 +1413,67 @@
     }
     .lb-train-btn:hover { border-color: var(--primary); color: var(--primary); }
     .lb-train-btn:active { transform: translateY(2px); filter: brightness(1.25); }
+    /* 战役模式 v0.95 (AI-1): 入口/章节浮层/节点地图/对白框 — 瓦风硬边 + 横屏一屏装下 */
+    #campaign-menu .cm-card {
+      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      width: min(760px, 92vw); height: min(420px, 80vh);
+      display: flex; flex-direction: column; gap: 12px; padding: 22px 30px;
+      background: rgba(10, 14, 20, .95); border: 1px solid var(--border-hi); box-shadow: 0 0 70px rgba(0, 0, 0, .65);
+    }
+    #campaign-menu .cm-title { font: 800 24px var(--font-heading); letter-spacing: .3em; color: var(--text-primary); }
+    #campaign-menu .cm-sub { font: 600 12px var(--font-label); letter-spacing: .2em; color: var(--text-muted); }
+    #campaign-menu .cm-chapter {
+      flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 8px;
+      border: 1px solid var(--border); padding: 18px 22px; background: rgba(255, 255, 255, .02);
+    }
+    #campaign-menu .cm-ch-title { font: 800 18px var(--font-heading); letter-spacing: .2em; color: var(--primary); }
+    #campaign-menu .cm-ch-desc { font: 500 13px var(--font-label); line-height: 1.7; color: var(--text-secondary); }
+    #campaign-menu .cm-ch-meta { font: 700 11px var(--font-label); letter-spacing: .18em; color: var(--text-muted); }
+    #campaign-menu .cm-actions { display: flex; justify-content: flex-end; gap: 12px; }
+    /* 节点地图: 横向节点卡 + 连线, 一屏装下 */
+    #campaign-map .cmap-head {
+      position: absolute; left: 3vw; right: 3vw; top: 3vh; display: flex; align-items: center; justify-content: space-between;
+    }
+    #campaign-map .cmap-title { font: 800 20px var(--font-heading); letter-spacing: .25em; color: var(--text-primary); }
+    #campaign-map .cmap-nodes {
+      position: absolute; left: 3vw; right: 3vw; top: 22vh; bottom: 6vh;
+      display: flex; align-items: center; justify-content: space-around; gap: 8px;
+    }
+    .cmap-node {
+      flex: 1; max-width: 150px; aspect-ratio: 1 / 1.15;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+      border: 2px solid var(--border); background: rgba(255, 255, 255, .03); cursor: pointer;
+      clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+      transition: border-color .15s, transform .15s;
+    }
+    .cmap-node:hover { border-color: var(--primary); transform: translateY(-3px); }
+    .cmap-node .cn-ico { font-size: 22px; }
+    .cmap-node .cn-name { font: 800 13px var(--font-heading); letter-spacing: .12em; color: var(--text-primary); }
+    .cmap-node .cn-state { font: 700 10px var(--font-label); letter-spacing: .15em; }
+    .cmap-node.current { border-color: var(--primary); box-shadow: 0 0 22px rgba(255, 70, 85, .35); }
+    .cmap-node.current .cn-state { color: var(--primary); }
+    .cmap-node.done { border-color: var(--ally, #4caf50); }
+    .cmap-node.done .cn-state { color: var(--ally, #4caf50); }
+    .cmap-node.locked { opacity: .35; cursor: not-allowed; }
+    /* 对白框: 底部横幅, 立绘 + 说话人 + 字幕 */
+    #campaign-dialog .cd-frame {
+      position: absolute; left: 6vw; right: 6vw; bottom: 5vh; height: min(190px, 26vh);
+      display: flex; align-items: center; gap: 18px; padding: 14px 22px;
+      background: rgba(10, 14, 20, .96); border: 1px solid var(--border-hi); box-shadow: 0 -8px 40px rgba(0, 0, 0, .55);
+    }
+    #campaign-dialog .cd-portrait { height: 100%; aspect-ratio: 1; object-fit: cover; border: 2px solid var(--border-hi); }
+    #campaign-dialog .cd-body { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    #campaign-dialog .cd-speaker { font: 800 15px var(--font-heading); letter-spacing: .2em; color: var(--primary); }
+    #campaign-dialog .cd-text { font: 500 16px var(--font-label); line-height: 1.8; color: var(--text-primary); }
+    #campaign-dialog .cd-hint { font: 700 11px var(--font-label); letter-spacing: .15em; color: var(--text-muted); white-space: nowrap; }
+    /* 战役结算战损区 (瓦风, 与训练统计同排) */
+    .mr-campaign { margin-top: 8px; }
+    .mr-campaign .mrc-title { font: 800 13px var(--font-heading); letter-spacing: .25em; color: var(--primary); margin-bottom: 6px; }
+    .mr-campaign .mrc-lines { display: flex; gap: 14px; flex-wrap: wrap; }
+    .mr-campaign .mrc-line { font: 700 13px var(--font-label); letter-spacing: .1em; }
+    .mr-campaign .mrc-line.alive { color: var(--ally, #4caf50); }
+    .mr-campaign .mrc-line.dead { color: var(--danger, #e5484d); }
+    .mr-campaign .mrc-grid { display: flex; gap: 10px; margin-top: 6px; }
     /* 训练营设置浮层 (一屏装下, 零溢出铁律) */
     #training-camp .tc-card {
       position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
@@ -1543,6 +1604,7 @@
       </div>
     </div>
     <button class="lb-train-btn" id="btn-training">训练营</button>
+    <button class="lb-train-btn" id="btn-campaign" style="right: calc(6% + 104px)">战役</button>
     <div class="lb-modes">
       <!-- AI 难度 (v0.60.0): 仅单人 AI 对决显示, localStorage 持久化 -->
       <div class="lb-diff hidden" id="lb-diff">
@@ -1785,6 +1847,40 @@
       </div>
     </div>
   </div>
+  <!-- 战役模式 v0.95 (AI-1): 章节浮层 → 节点地图 → 对白框; 战斗 HUD (轮盘/Boss 血条) 为 Pixi 层见 campaignHud.ts -->
+  <div id="campaign-menu" class="overlay hidden">
+    <div class="cm-card">
+      <div class="cm-title">战役模式</div>
+      <div class="cm-sub">单机剧情 · 多英雄小队 · Boss 战</div>
+      <div class="cm-chapter">
+        <div class="cm-ch-title">第 1 章 · 前哨突击</div>
+        <div class="cm-ch-desc">掠锋边境风沙骤起。武小钧孤身开路，张轩浩入队同行——清剿军团杂兵，击破暗影统帅。
+          多英雄小队作战：长按「切换」轮盘自由操控任意队员，队友 AI 自动配合作战。</div>
+        <div class="cm-ch-meta">节点 ×7 · 可用英雄 2/4 · Boss：暗影统帅</div>
+      </div>
+      <div class="cm-actions">
+        <button class="ov-btn" id="btn-cm-back">返回大厅</button>
+        <button class="lb-play-btn" id="btn-cm-start">进入第 1 章</button>
+      </div>
+    </div>
+  </div>
+  <div id="campaign-map" class="overlay hidden">
+    <div class="cmap-head">
+      <div class="cmap-title">第 1 章 · 前哨突击</div>
+      <button class="lb-train-btn" id="btn-cmap-back">返回大厅</button>
+    </div>
+    <div class="cmap-nodes" id="cmap-nodes"></div>
+  </div>
+  <div id="campaign-dialog" class="overlay hidden">
+    <div class="cd-frame">
+      <img class="cd-portrait" id="cd-portrait" alt="">
+      <div class="cd-body">
+        <div class="cd-speaker" id="cd-speaker"></div>
+        <div class="cd-text" id="cd-text"></div>
+      </div>
+      <div class="cd-hint" id="cd-hint">点击继续 · 点右上角跳过</div>
+    </div>
+  </div>
   <!-- 训练营 HUD 一键结束按钮 v0.88 (ADR-0008): 训练营对局常驻, 随时结束 -->
   <button id="btn-training-end" class="hidden">一键结束</button>
   <!-- 选人界面 v0.55.9 (main.ts 动态填充): 原创竞技风 — 左侧英雄列表 + 右侧大立绘 -->
@@ -1885,6 +1981,15 @@
           <div class="mrt-cell"><span class="mrt-v" id="mrt-dps">0</span><span class="mrt-k">DPS</span></div>
           <div class="mrt-cell"><span class="mrt-v" id="mrt-hits">0</span><span class="mrt-k">技能命中</span></div>
           <div class="mrt-cell"><span class="mrt-v" id="mrt-time">0:00</span><span class="mrt-k">时长</span></div>
+        </div>
+      </div>
+      <!-- 战役结算战损区 v0.95 (AI-1): 存活/阵亡 + 时长 (仅战役显示) -->
+      <div class="mr-campaign hidden" id="mr-campaign">
+        <div class="mrc-title">战 报</div>
+        <div class="mrc-lines" id="mrc-lines"></div>
+        <div class="mrc-grid">
+          <div class="mrt-cell"><span class="mrt-v" id="mrc-time">0:00</span><span class="mrt-k">时长</span></div>
+          <div class="mrt-cell"><span class="mrt-v" id="mrc-ally">0/0</span><span class="mrt-k">存活</span></div>
         </div>
       </div>
       <!-- 2v2 结算分支: 队伍比分 + 总伤害 + 个人击杀 (仅 2v2 显示) -->
