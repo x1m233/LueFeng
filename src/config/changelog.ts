@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.94.5';
+export const CURRENT_VERSION = '0.94.6';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,13 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.94.6',
+    title: '修复 2v2 匹配不进',
+    items: [
+      '修复：匹配队列幽灵玩家污染导致 2v2 凑满 4 人却不开局，多人匹配更稳定',
+    ],
+  },
   {
     version: '0.94.5',
     title: '修复 2v2 走路卡顿',

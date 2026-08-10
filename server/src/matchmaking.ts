@@ -269,14 +269,19 @@ export class Matchmaking {
     const modes: ('1v1' | '2v2')[] = ['1v1', '2v2'];
     for (const mode of modes) {
       const need = mode === '2v2' ? 4 : 2;
-      const pool = this.queue.filter((q) => q.mode === mode).slice(0, need);
+      // v0.94.6-fix: 只取「真人」入池 (byId 存在; 幽灵已被 removePlayer 清出 queue, 双保险过滤)
+      const pool = this.queue.filter((q) => q.mode === mode && this.byId.has(q.playerId)).slice(0, need);
       mlog(`TRY mode=${mode} need=${need} pool=${pool.length} queueTotal=${this.queue.length}`);
       if (pool.length < need) continue;
       const pids = new Set(pool.map((q) => q.playerId));
       this.queue = this.queue.filter((q) => !pids.has(q.playerId));
       // 房主 a 建房 (自动下发 room_created), 其余按序加入 → 满员自动开局
       const a = this.byId.get(pool[0].playerId);
-      if (!a) continue;
+      if (!a) {
+        // v0.94.6-fix: 房主异常 → 退回队列 (此前直接 continue 丢人)
+        this.queue.push(...pool);
+        continue;
+      }
       this.createRoomFor(a, pool[0].mapId, pool[0].heroId, mode);
       const room = a.room?.room;
       if (!room) {
@@ -319,6 +324,8 @@ export class Matchmaking {
   private removePlayer(p: Player): void {
     this.leaveRoom(p.id);
     p.room = undefined;
+    // v0.94.6-fix: 移除时必须清匹配队列 (此前残留幽灵 → 池子被污染 → 配对拿幽灵当房主 → 4 人全丢)
+    this.queue = this.queue.filter((q) => q.playerId !== p.id);
     this.byId.delete(p.id);
     this.players.delete(p.ws);
     this.broadcastPlayers();
