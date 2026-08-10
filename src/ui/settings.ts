@@ -368,7 +368,7 @@ function setupSettings(): void {
   // 摇杆大小 (v0.90.1: 60~140px, 实时生效)
   const joySizeSlider = document.getElementById('joy-size-slider') as HTMLInputElement | null;
   if (joySizeSlider) {
-    joySizeSlider.value = String(Number(localStorage.getItem('yjh-joystick-size')) || 90);
+    joySizeSlider.value = String(Number(localStorage.getItem('yjh-joystick-size')) || 75);
     joySizeSlider.addEventListener('input', () => {
       localStorage.setItem('yjh-joystick-size', joySizeSlider.value);
       input.applyJoystickPrefs();
@@ -378,7 +378,7 @@ function setupSettings(): void {
   // 摇杆灵敏度 (v0.90.1: 50~200 = 0.5x~2x, 实时生效)
   const joySensSlider = document.getElementById('joy-sens-slider') as HTMLInputElement | null;
   if (joySensSlider) {
-    joySensSlider.value = String(Number(localStorage.getItem('yjh-joystick-sensitivity')) || 100);
+    joySensSlider.value = String(Number(localStorage.getItem('yjh-joystick-sensitivity')) || 120);
     joySensSlider.addEventListener('input', () => {
       localStorage.setItem('yjh-joystick-sensitivity', joySensSlider.value);
       input.applyJoystickPrefs();

@@ -37,8 +37,8 @@ export class InputManager {
   private joyActive = false;
   private joyStartX = 0;
   private joyStartY = 0;
-  private joyRadius = 90; // 摇杆半径 (px) — v0.90.1 起可自定义 (yjh-joystick-size, 60~140)
-  private joySensitivity = 1; // 摇杆灵敏度 (0.5~2, 归一化倍率 — v0.90.1 可自定义)
+  private joyRadius = 75; // 摇杆半径 (px) — v0.90.2 默认缩小 90→75; 可自定义 (yjh-joystick-size, 60~140)
+  private joySensitivity = 1.2; // 摇杆灵敏度 (0.5~2, 归一化倍率 — v0.90.2 默认提高至 1.2x)
   /** 摇杆死区比例 (半径的 %): 内圈轻触不产生移动, 防漂移/误触 (同步正式版 0.73.2) */
   private readonly joyDeadzoneRatio = 0.12;
   /** 摇杆自定义偏移 (自定义按键编辑器, localStorage yjh-joystick-offset) */
