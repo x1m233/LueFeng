@@ -9,6 +9,8 @@ import {
   createStandardMap,
   createRingArenaMap,
   createEpochRiftMap,
+  createCampaignMap,
+  createBossArenaMap,
   clampRingPosition,
   segmentBlockedByObstacle,
 } from './MapDef';
@@ -88,7 +90,7 @@ export class CampaignSim {
 
   constructor(battle: CampaignBattleDef) {
     this.battle = battle;
-    this.map = battle.mapId === 'ring' ? createRingArenaMap() : battle.mapId === 'epoch' ? createEpochRiftMap() : createStandardMap();
+    this.map = battle.mapId === 'ring' ? createRingArenaMap() : battle.mapId === 'epoch' ? createEpochRiftMap() : battle.mapId === 'bossarena' ? createBossArenaMap() : battle.mapId === 'campaign' ? createCampaignMap() : createStandardMap();
     this.activeAllyIndex = battle.activeAlly ?? 0;
     this.pickups = new PickupManager(this.map);
 

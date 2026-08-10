@@ -5,13 +5,13 @@
 
 import type { Hero } from '@core/Hero';
 import type { HeroId } from '@core/types';
-import { normalizeMapId } from '@core/MapDef';
+import { normalizeMapId, type MapId } from '@core/MapDef';
 import { WsClient } from './WsClient';
 import { serverUrl, type NetEvent, type NetGameSnap, type NetHeroSnap, type NetRoomPlayer, type NetSnap2v2, type PlayerInfo, type S2C } from './protocol';
 
 /** 对局开始信息 (服务器 MatchStart; 1v1 用 playerHeroId/enemyHeroId, 2v2 用 heroes/me) */
 export interface NetMatchStart {
-  mapId: 'standard' | 'ring' | 'epoch';
+  mapId: MapId;
   mode: '1v1' | '2v2';
   playerHeroId: HeroId;
   enemyHeroId: HeroId;

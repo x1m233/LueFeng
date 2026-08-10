@@ -4,11 +4,11 @@
 
 import type { Vec2 } from './types';
 
-export type MapId = 'standard' | 'ring' | 'epoch';
+export type MapId = 'standard' | 'ring' | 'epoch' | 'campaign' | 'bossarena';
 
 /** 地图 ID 归一 (v0.78.0: 收敛散落的三目映射 — 非法/未知值回退 standard) */
 export function normalizeMapId(id: string | undefined | null): MapId {
-  return id === 'ring' ? 'ring' : id === 'epoch' ? 'epoch' : 'standard';
+  return id === 'ring' ? 'ring' : id === 'epoch' ? 'epoch' : id === 'campaign' ? 'campaign' : id === 'bossarena' ? 'bossarena' : 'standard';
 }
 
 export interface BridgeRect {
@@ -291,4 +291,67 @@ export function segmentBlockedByObstacle(
     if (clipped && t0 <= t1) return true;
   }
   return false;
+}
+
+/** 战役地图: 旧城烽火 (第 1 章教学/清剿通用战场) — 废弃城郊战场, 残墙掩体 + 焦土走位 */
+export function createCampaignMap(): MapDef {
+  const width = 2600;
+  const height = 1400;
+  const cx = width / 2;   // 1300
+  const cy = height / 2;  // 700
+  // 残墙掩体: 4 角不对称 + 中央断墙 (教学走位层次; 避开出生点 r95 / 血包 r50)
+  const obstacles: ObstacleRect[] = [
+    { x: 480, y: 360, w: 90, h: 260 },     // 左上方残墙
+    { x: 980, y: 1000, w: 90, h: 260 },    // 左下方残墙
+    { x: 1580, y: 360, w: 90, h: 260 },    // 右上方残墙
+    { x: 2080, y: 1000, w: 90, h: 260 },   // 右下方残墙
+    { x: 1240, y: 620, w: 120, h: 140 },   // 中央断墙方柱 (可绕行)
+  ];
+  return {
+    id: 'campaign',
+    name: '旧城烽火',
+    description: '废弃城郊战场：残垣断壁与焦土，掩体穿插利于走位拉扯',
+    width, height,
+    center: { x: cx, y: cy },
+    arenaRadius: 320,
+    blueSpawn: { x: 400, y: cy },
+    redSpawn: { x: width - 400, y: cy },
+    pickupSpawns: [
+      { x: 850, y: 700 },   // 中场左侧
+      { x: 1750, y: 700 },  // 中场右侧
+    ],
+    superPickupIndex: -1,
+    obstacles,
+  };
+}
+
+/** 战役地图: 遗迹祭坛 (第 1 章 Boss 战场地) — 古祭坛广场, 开阔走位 + 中央石台 */
+export function createBossArenaMap(): MapDef {
+  const width = 2400;
+  const height = 1400;
+  const cx = width / 2;   // 1200
+  const cy = height / 2;  // 700
+  // 中央祭坛石台 (不可穿越) + 两侧残柱 (Boss 战绕柱拉扯; 避开出生点/血包)
+  const obstacles: ObstacleRect[] = [
+    { x: 1120, y: 620, w: 160, h: 160 },   // 中央祭坛核心
+    { x: 340, y: 430, w: 80, h: 250 },     // 左侧残柱
+    { x: 1980, y: 1020, w: 80, h: 250 },   // 右侧残柱
+  ];
+  return {
+    id: 'bossarena',
+    name: '遗迹祭坛',
+    description: '古祭坛广场：开阔场地中央石台矗立，残柱环绕（Boss 战走位）',
+    width, height,
+    center: { x: cx, y: cy },
+    arenaRadius: 380,   // 大祭坛圆 (Boss 战仪式感)
+    blueSpawn: { x: 350, y: cy },
+    redSpawn: { x: width - 350, y: cy },
+    pickupSpawns: [
+      { x: 520, y: 300 },   // 左上
+      { x: 1880, y: 300 },  // 右上
+      { x: cx, y: 1190 },   // 下方 (Boss 战续航支援)
+    ],
+    superPickupIndex: -1,
+    obstacles,
+  };
 }

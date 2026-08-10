@@ -58,25 +58,25 @@ const MOB_2P = makeMob(600);   // 队伍战/Boss 战前波 (2 人, ×1.2)
 const BOSS_2P = makeBoss(2640); // Boss (2 人, 2200×1.2)
 
 // —— 战斗定义 ——
-/** 战斗① 教学: 武小钧 solo vs 1 杂兵 */
+/** 战斗① 教学: 武小钧 solo vs 1 杂兵 (旧城烽火) */
 export const BATTLE_TUTORIAL: CampaignBattleDef = {
-  mapId: 'standard',
+  mapId: 'campaign',
   allies: [WUXIAOJUN_DEF],
   waves: [{ enemies: [MOB_1P] }],
   difficulty: 'rookie',
 };
 
-/** 战斗② 清剿 (选择 A 路线): 2 人队伍 vs 2 杂兵 */
+/** 战斗② 清剿 (选择 A 路线): 2 人队伍 vs 2 杂兵 (旧城烽火) */
 export const BATTLE_CLEAR: CampaignBattleDef = {
-  mapId: 'standard',
+  mapId: 'campaign',
   allies: [WUXIAOJUN_DEF, ZHANGXUANHAO_DEF],
   waves: [{ enemies: [MOB_2P, MOB_2P] }],
   difficulty: 'normal',
 };
 
-/** Boss 战: 2 人队伍, 波1×1 → 波2×2 → Boss (狂暴) */
+/** Boss 战: 2 人队伍, 波1×1 → 波2×2 → Boss (狂暴) — 遗迹祭坛 */
 export const BATTLE_BOSS: CampaignBattleDef = {
-  mapId: 'standard',
+  mapId: 'bossarena',
   allies: [WUXIAOJUN_DEF, ZHANGXUANHAO_DEF],
   waves: [
     { enemies: [MOB_2P] },

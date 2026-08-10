@@ -17,7 +17,7 @@ import {
 } from '../main';
 
 /** 地图显示名 (v0.82.0: 修正 epoch 在顶部状态栏显示成「标准竞技场」的 bug) */
-const MAP_NAMES: Record<MapId, string> = { standard: '标准竞技场', ring: '环形竞技场', epoch: '时光裂隙' };
+const MAP_NAMES: Record<MapId, string> = { standard: '标准竞技场', ring: '环形竞技场', epoch: '时光裂隙', campaign: '旧城烽火', bossarena: '遗迹祭坛' };
 
 /** 设置界面返回目标: 大厅 / 本地对局 */
 export let settingsReturnTo: 'lobby' | 'match' = 'lobby';
