@@ -1,0 +1,392 @@
+// AI-1 独占 (ADR-0006): 设置界面 (画质/主题/声音/按键与HUD) + 主题弹窗 + 更新日志
+// 自 src/main.ts 纯搬移 (拆分瘦身工单 v0.90.0), 行为零变化 — 禁止顺手重构
+import { CHANGELOG, CURRENT_VERSION } from '@config/changelog';
+import type { VersionEntry } from '@config/changelog';
+import {
+  Theme, applyThemeToDOM, setPalette, PALETTES, PALETTE_NAMES,
+} from '@ui/theme/Theme';
+import type { PaletteKey, PaletteColor } from '@ui/theme/Theme';
+import type { QualityTier } from '@core/types';
+import { sound } from '@engine/SoundManager';
+import { getIntroBgm } from '@ui/intro';
+import { getQualityConfig, setQualityTier, detectQualityTier } from '@engine/QualityTier';
+import {
+  resumeLobbyBgm, readBgmLobby, readLobbyBgm, readLobbyStream, readBgmVolume, applyBgmVolume,
+  BGM_LOBBY_KEY, LOBBY_BGM_KEY, LOBBY_STREAM_KEY,
+} from './bgm';
+import { anchorOldMatchPanel, showOverlay } from './lobby';
+import {
+  createLayoutEditor, gameApp, toast,
+  applyFontSelection, applyGlassSelection, FONT_KEY, GLASS_KEY,
+} from '../main';
+import { currentEffectRenderer } from './result';
+
+/** UI 版本 localStorage key (v0.68): 新版(联机大厅并入首页) / 旧版(经典布局无真人在线入口) */
+const UI_VERSION_KEY = 'yjh-ui-version';
+type UiVersion = 'new' | 'old';
+
+/** 读取 UI 版本 (缺省新版) */
+function readUiVersion(): UiVersion {
+  return localStorage.getItem(UI_VERSION_KEY) === 'old' ? 'old' : 'new';
+}
+
+/** 应用 UI 版本: 切 html.ui-old class + 标题 DOM 位置(新版→玩家卡上方, 旧版→PLAY 区) + 设置页选中态; 旧版强制回单人 (真人在线入口不可用) */
+function applyUiVersion(v: UiVersion): void {
+  localStorage.setItem(UI_VERSION_KEY, v);
+  document.documentElement.classList.toggle('ui-old', v === 'old');
+  // 标题 DOM 位置: 新版→hero 顶部; 旧版→PLAY 区 (SELECT MODE 之后, 与服务器 v0.60.2 一致)
+  const title = document.querySelector<HTMLElement>('.lb-hero .lb-title, .lb-play .lb-title');
+  const hero = document.querySelector<HTMLElement>('.lb-hero');
+  const playTag = document.querySelector<HTMLElement>('.lb-p-tag');
+  if (title) {
+    if (v === 'old' && playTag) playTag.after(title);
+    else if (v === 'new' && hero) hero.prepend(title);
+  }
+  document.querySelectorAll<HTMLElement>('.set-tag[data-ui]').forEach((el) => {
+    el.classList.toggle('active', el.dataset.ui === v);
+  });
+  // v0.69.8: 旧版匹配面板锚定到「取消匹配」按钮正下方 (标题 DOM 移动可能改变 PLAY 区高度)
+  anchorOldMatchPanel();
+}
+
+/** 统一主题切换: 持久化 + 注入 DOM 变量 + 同步所有入口 active 态 */
+function applyPaletteSelection(key: PaletteKey): void {
+  setPalette(key);
+  applyThemeToDOM();
+  refreshThemeSelection();
+  toast(`主题已切换：${PALETTE_NAMES[key]}`);
+}
+
+/** 刷新所有主题入口 (设置页 set-tag + 大厅弹窗 tp-item) 的选中态 */
+function refreshThemeSelection(): void {
+  const key = Theme.paletteKey;
+  document.querySelectorAll<HTMLElement>('.set-tag[data-palette], .tp-item[data-palette]').forEach((el) => {
+    el.classList.toggle('active', el.dataset.palette === key);
+  });
+}
+
+/** 构建大厅主题弹窗选项 (从 PALETTES 动态生成, 增删主题自动同步) */
+function buildThemePicker(): void {
+  const list = document.getElementById('tp-list');
+  if (!list || list.childElementCount > 0) return;
+  const entries = Object.entries(PALETTES) as [PaletteKey, PaletteColor][];
+  for (const [key, p] of entries) {
+    const item = document.createElement('button');
+    item.className = 'tp-item';
+    item.dataset.palette = key;
+    item.innerHTML =
+      `<span class="swatch" style="background:${p.ally.css}"></span>` +
+      `<span class="swatch" style="background:${p.enemy.css}"></span>` +
+      `<span class="tp-name">${PALETTE_NAMES[key]}</span>`;
+    item.addEventListener('click', () => {
+      applyPaletteSelection(key);
+      showOverlay('theme-picker', false);
+    });
+    list.appendChild(item);
+  }
+}
+
+/** 渲染版本更新日志: 左侧版本标签(标题带版本号) + 右侧该版本详细内容 */
+function renderChangelog(): void {
+  const tabs = document.getElementById('changelog-tabs');
+  const body = document.getElementById('changelog-body');
+  if (!tabs || !body || tabs.childElementCount > 0) return;
+
+  // 左侧: 每个版本一个标签, 标题带版本号 (最新版金色高亮)
+  for (const [i, entry] of CHANGELOG.entries()) {
+    const tab = document.createElement('button');
+    tab.className = 'cl-tab' + (i === 0 ? ' active latest' : '');
+    const ver = document.createElement('span');
+    ver.className = 'cl-tab-ver';
+    ver.textContent = `v${entry.version}`;
+    const name = document.createElement('span');
+    name.textContent = entry.title;
+    tab.append(ver, name);
+    tab.addEventListener('click', () => {
+      tabs.querySelectorAll('.cl-tab').forEach((t) => t.classList.remove('active'));
+      tab.classList.add('active');
+      renderChangelogBody(entry);
+    });
+    tabs.appendChild(tab);
+  }
+
+  // 默认展示最新版本
+  renderChangelogBody(CHANGELOG[0]);
+}
+
+/** 渲染单个版本的详细内容 (标题带版本号 + 玩家可读列表) */
+function renderChangelogBody(entry: VersionEntry): void {
+  const body = document.getElementById('changelog-body');
+  if (!body) return;
+  body.innerHTML = '';
+
+  const title = document.createElement('div');
+  title.className = 'cl-body-title';
+  const verTag = document.createElement('span');
+  verTag.className = 'cl-ver-tag';
+  verTag.textContent = `v${entry.version}`;
+  title.append(verTag, document.createTextNode(entry.title));
+  body.appendChild(title);
+
+  const list = document.createElement('div');
+  list.className = 'cl-body-list';
+  for (const item of entry.items) {
+    const li = document.createElement('div');
+    li.className = 'cl-body-item';
+    li.textContent = item;
+    list.appendChild(li);
+  }
+  body.appendChild(list);
+
+  // 重新播放内容淡入动画 (标签切换时内容灵动切换)
+  body.style.animation = 'none';
+  void body.offsetWidth;
+  body.style.animation = '';
+}
+
+// --- 画质设置: 预设档位选中态同步 (还原 60 版: 无性能侦测/自定义锁帧) ---
+function applyQualityUi(): void {
+  const saved = localStorage.getItem('yjh-quality') as QualityTier | null;
+  const cur = saved === 'low' || saved === 'medium' || saved === 'high' ? saved : detectQualityTier();
+  document.getElementById('quality-row')?.querySelectorAll<HTMLElement>('.set-tag').forEach((el) => {
+    el.classList.toggle('active', el.dataset.tier === cur);
+  });
+}
+
+/** 实时应用画质 (分辨率/特效, 无需重进对局) */
+function applyQualityLive(): void {
+  if (!gameApp) return;
+  const q = getQualityConfig();
+  // 分辨率实时生效 (Pixi v8 renderer.resolution setter + 重设 view 尺寸)
+  gameApp.app.renderer.resolution = q.resolution;
+  gameApp.app.renderer.resize(gameApp.screen.width, gameApp.screen.height, q.resolution);
+  // 特效实时生效 (之后新产生的特效按新画质绘制)
+  currentEffectRenderer?.setQuality(q);
+}
+
+/** 设置界面: 标签页(画质/主题/声音/按键与HUD) + 各设置项 */
+function setupSettings(): void {
+  // 左侧标签页切换右侧内容
+  const tabs = document.querySelectorAll<HTMLElement>('.set-tab');
+  const pages = document.querySelectorAll<HTMLElement>('.set-page');
+  tabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const name = tab.dataset.tab;
+      tabs.forEach((t) => t.classList.toggle('active', t === tab));
+      pages.forEach((p) => p.classList.toggle('hidden', p.dataset.page !== name));
+    });
+  });
+
+  // v0.73.0: 游戏标签页 — 缓存清除 (清 Cache Storage + 自动重启, localStorage 设置保留)
+  const btnClearCache = document.getElementById('btn-clear-cache') as HTMLButtonElement | null;
+  btnClearCache?.addEventListener('click', async () => {
+    if (btnClearCache.disabled) return;
+    btnClearCache.textContent = '正在清除...';
+    btnClearCache.disabled = true;
+    try {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((k) => caches.delete(k)));
+    } catch {
+      /* 无 Cache Storage 则忽略 */
+    }
+    // 清掉版本刷新标记, 让重启后能再次检测 (与 versionCheck 共用)
+    sessionStorage.removeItem('yjh-version-refreshed');
+    location.reload(); // 自动重启网站 (加载最新资源)
+  });
+  // 版本信息 (游戏标签页)
+  const verEl = document.getElementById('set-game-version');
+  if (verEl) verEl.textContent = `掠锋 v${CURRENT_VERSION}`;
+
+  // UI 版本 (v0.68): 新版(联机并入首页) / 旧版(经典布局无在线)
+  applyUiVersion(readUiVersion());
+  document.querySelectorAll<HTMLElement>('.set-tag[data-ui]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const v = el.dataset.ui as UiVersion | undefined;
+      if (!v || v === readUiVersion()) return;
+      applyUiVersion(v);
+      toast(v === 'new' ? '已切换新版 UI' : '已切换旧版 UI');
+    });
+  });
+
+  // 画质档位 (v0.61.0-beta23: 预设低/中/高/自定义 + 自定义分辨率/特效, 实时生效)
+  const qualityRow = document.getElementById('quality-row');
+  applyQualityUi();
+  qualityRow?.querySelectorAll<HTMLElement>('.set-tag').forEach((el) => {
+    el.addEventListener('click', () => {
+      const t = el.dataset.tier as QualityTier | undefined;
+      if (!t) return;
+      setQualityTier(t);
+      applyQualityUi();
+      applyQualityLive();
+    });
+  });
+
+  // 主题配色 (v0.55.8: 与大厅弹窗共用统一切换逻辑)
+  document.querySelectorAll<HTMLElement>('.set-tag[data-palette]').forEach((el) => {
+    const p = el.dataset.palette as PaletteKey | undefined;
+    el.classList.toggle('active', p === Theme.paletteKey);
+    el.addEventListener('click', () => {
+      if (!p) return;
+      applyPaletteSelection(p);
+    });
+  });
+
+  // v0.70.3: 字体选择 (MiSans 内置 / 系统字体) — DOM 即时生效, 对局 HUD 重进生效
+  const fontBtns = document.querySelectorAll<HTMLElement>('#font-row .set-tag');
+  const refreshFont = (): void => {
+    const cur = localStorage.getItem(FONT_KEY) ?? 'misans';
+    fontBtns.forEach((el) => el.classList.toggle('active', el.dataset.font === cur));
+  };
+  fontBtns.forEach((el) => el.addEventListener('click', () => {
+    localStorage.setItem(FONT_KEY, el.dataset.font ?? 'misans');
+    applyFontSelection();
+    refreshFont();
+    toast(el.dataset.font === 'system' ? '已切换为系统字体' : '已切换为 MiSans 字体');
+  }));
+  refreshFont();
+
+  // v0.71.5: 界面质感 (毛玻璃测试版 / 标准) — DOM 即时生效; 默认标准(实色背景)
+  const glassBtns = document.querySelectorAll<HTMLElement>('#glass-row .set-tag');
+  const refreshGlass = (): void => {
+    const cur = localStorage.getItem(GLASS_KEY) ?? 'off';
+    glassBtns.forEach((el) => el.classList.toggle('active', el.dataset.glass === cur));
+  };
+  glassBtns.forEach((el) => el.addEventListener('click', () => {
+    localStorage.setItem(GLASS_KEY, el.dataset.glass ?? 'off');
+    applyGlassSelection();
+    refreshGlass();
+    toast(el.dataset.glass === 'on' ? '已开启毛玻璃效果（测试版，可能影响流畅度）' : '已切换为标准界面');
+  }));
+  refreshGlass();
+
+  // 音量
+  const volSlider = document.getElementById('vol-slider') as HTMLInputElement | null;
+  if (volSlider) {
+    volSlider.value = String(Math.round(sound.volume * 100));
+    volSlider.addEventListener('input', () => {
+      sound.volume = Number(volSlider.value) / 100;
+    });
+  }
+
+  // 音效开关 (文字直接反映当前声音状态，避免"开启/关闭"歧义)
+  const muteBtn = document.getElementById('btn-mute') as HTMLButtonElement | null;
+  const updateMute = (): void => {
+    if (!muteBtn) return;
+    muteBtn.textContent = sound.muted ? '声音：关' : '声音：开';
+    muteBtn.style.background = sound.muted ? '#3a2020' : '';
+  };
+  updateMute();
+  muteBtn?.addEventListener('click', () => {
+    sound.muted = !sound.muted;
+    updateMute();
+  });
+
+  // v0.68.6: 音乐音量 (独立于音效, 控制开场/大厅背景音乐)
+  const bgmSlider = document.getElementById('bgm-slider') as HTMLInputElement | null;
+  if (bgmSlider) {
+    bgmSlider.value = String(readBgmVolume());
+    applyBgmVolume(readBgmVolume()); // 应用持久化音量 (BGM 未就绪时 intro.ts 起播会用 localStorage 值)
+    bgmSlider.addEventListener('input', () => applyBgmVolume(Number(bgmSlider.value)));
+  }
+
+  // v0.68.6: 大厅播放音乐开关 (开: 大厅/设置也播; 关: 仅入场动画播放)
+  const bgmLobbyBtn = document.getElementById('btn-bgm-lobby') as HTMLButtonElement | null;
+  const refreshBgmLobbyBtn = (): void => {
+    if (bgmLobbyBtn) bgmLobbyBtn.textContent = readBgmLobby() === '1' ? '开' : '关';
+  };
+  bgmLobbyBtn?.addEventListener('click', () => {
+    const on = readBgmLobby() === '1';
+    localStorage.setItem(BGM_LOBBY_KEY, on ? '0' : '1');
+    if (on) {
+      getIntroBgm()?.stop(); // 关闭: 立即停止大厅音乐
+    } else {
+      resumeLobbyBgm(); // 开启: 立即恢复大厅音乐
+    }
+    refreshBgmLobbyBtn();
+  });
+  refreshBgmLobbyBtn();
+
+  // v0.69.3: 大厅专属音乐开关 (测试版, 默认关)
+  // 开 → 进大厅 crossfade 到专属音乐; 关 → 开场曲延续(从开场界面一路播到大厅, 进对局才停)
+  const lobbyBgmBtn = document.getElementById('btn-lobby-bgm') as HTMLButtonElement | null;
+  const refreshLobbyBgmBtn = (): void => {
+    if (lobbyBgmBtn) lobbyBgmBtn.textContent = readLobbyBgm() === '1' ? '开' : '关';
+  };
+  lobbyBgmBtn?.addEventListener('click', () => {
+    const on = readLobbyBgm() === '1';
+    localStorage.setItem(LOBBY_BGM_KEY, on ? '0' : '1');
+    if (on) {
+      // 关闭: 立即停全部音乐(含专属曲), 从开场曲 0 重播 → 回归开场曲延续 (v0.72.5: stopNow 防叠播)
+      getIntroBgm()?.stopNow();
+      void getIntroBgm()?.start();
+      toast('已切换为开场曲延续');
+    } else {
+      // 开启: 立即切换到大厅专属音乐 (crossfade)
+      resumeLobbyBgm();
+      toast('已开启大厅专属音乐（测试版）');
+    }
+    refreshLobbyBgmBtn();
+  });
+  refreshLobbyBgmBtn();
+
+  // v0.69.7: 音乐流式传输开关 (默认关=完整版单文件循环; 开=分段流式)
+  // v0.72.3: 移除"开流式联动开专属音乐" — 流式仅在大厅专属音乐开启时生效, 未开启时给出提示
+  const lobbyStreamBtn = document.getElementById('btn-lobby-stream') as HTMLButtonElement | null;
+  const refreshLobbyStreamBtn = (): void => {
+    if (lobbyStreamBtn) lobbyStreamBtn.textContent = readLobbyStream() === '1' ? '开' : '关';
+  };
+  lobbyStreamBtn?.addEventListener('click', () => {
+    const on = readLobbyStream() === '1';
+    localStorage.setItem(LOBBY_STREAM_KEY, on ? '0' : '1');
+    const intro = getIntroBgm();
+    if (readLobbyBgm() === '1' && intro) {
+      // 专属音乐开启: 立即停旧曲, 重启专属音乐, 按新传输方式(完整/流式)重新播放 (v0.72.5: stopNow 防叠播)
+      intro.stopNow();
+      resumeLobbyBgm();
+      toast(on ? '已切换为完整音乐' : '已切换为分段流式音乐');
+    } else if (intro) {
+      // 专属音乐关: 立即停旧曲, 重启开场曲, 按新传输方式(完整/流式)立即生效
+      intro.stopNow();
+      void intro.start();
+      toast(on ? '已关闭流式传输（开场曲已切换为完整版）' : '已开启流式传输（开场曲已切换为分段）');
+    } else {
+      toast(on ? '已关闭流式传输' : '已开启流式传输');
+    }
+    refreshLobbyStreamBtn();
+  });
+  refreshLobbyStreamBtn();
+
+  // 安全区 (按钮向屏幕中心内缩量)
+  const safeSlider = document.getElementById('safe-slider') as HTMLInputElement | null;
+  if (safeSlider) {
+    safeSlider.value = String(Number(localStorage.getItem('yjh-safe-offset')) || 0);
+    safeSlider.addEventListener('input', () => {
+      localStorage.setItem('yjh-safe-offset', safeSlider.value);
+    });
+  }
+
+  // 自定义按键 → 进入编辑场景
+  document.getElementById('btn-edit-layout')?.addEventListener('click', () => {
+    createLayoutEditor();
+  });
+
+  // 返回: 大厅进设置→回大厅; 本地对局→恢复; 在线对局→恢复输入
+  // (顶部固定状态栏的"游戏"标签 #nav-lobby 承担返回; v0.78.0 竖屏设置界面已恢复 topbar 显示)
+
+  // 版本更新日志
+  document.getElementById('btn-changelog')?.addEventListener('click', () => {
+    renderChangelog();
+    showOverlay('settings', false);
+    showOverlay('changelog', true);
+  });
+  document.getElementById('btn-changelog-back')?.addEventListener('click', () => {
+    showOverlay('changelog', false);
+    showOverlay('settings', true);
+  });
+}
+
+// 导出供 main / lobby 使用
+export {
+  setupSettings, renderChangelog, renderChangelogBody, applyPaletteSelection, refreshThemeSelection,
+  buildThemePicker, readUiVersion, applyUiVersion, applyQualityUi, applyQualityLive,
+};

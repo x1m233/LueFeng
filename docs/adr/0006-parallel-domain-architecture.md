@@ -59,4 +59,6 @@
 
 **v0.58.2 协作模式变更（作者确认，省成本）**：默认由**集成者直接实施**各域工作（含 UI/地图/玩法/服务器/片头日常改动与修复），不再为每个改动启用独立域 AI；仅两类情况才派域：① 大而独立、需长时间专注的需求（如克制设计+新英雄素材全流程、HUD 重构）② 用户明确要求多需求并行加速时。文件所有权表仍有效（作为读写边界与交接依据），但"谁实施"以工单中枢（集成者）判断为准。
 
+**v0.90.0 追加（main.ts 拆分瘦身工单，AI-1 实施）**：`src/main.ts` 2788 行按域拆分至 `src/ui/**`，拆分后 main.ts ≤1000 行（装配 glue + 对局流程）。新增 AI-1 独占文件：`src/ui/lobby.ts`（大厅+在线面板）、`src/ui/settings.ts`（设置+主题+更新日志）、`src/ui/result.ts`（结算+终结演出，含 `playFinisher/showResult2v2/showResult1v1` 导出）、`src/ui/training.ts`（训练营+状态）、`src/ui/bgm.ts`（BGM 控制，打破 result↔lobby 环）、`src/ui/heroStatus.ts`（英雄状态栏+2v2 HUD，`build2v2Hud` 导出保持）、`src/ui/feedback.ts`（飘字/toast/提示）、`src/ui/watermark.ts`（水印+加载）、`src/ui/matchScene.ts`（场景/清理/血包）、`src/ui/layoutEditor.ts`（按键编辑）、`src/ui/misc.ts`（toast/全屏/字体质感）。共享状态经 export + setter（`setMatchEnded/setCurrentLoop/setLastHud` 等）；`showResult1v1` 由 startMatch 闭包参数化拆出。纯搬移、行为零变化（tsc/build/CDP 全流程/5 个 verify 工具全绿）。
+
 首个并行批次可基于此文件所有权表启动。

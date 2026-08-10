@@ -1,0 +1,461 @@
+// AI-1 独占 (ADR-0006): 游戏大厅 (AI 对决/真人在线) + 在线面板 + 主题弹窗入口 + 旧版面板锚定
+// 自 src/main.ts 纯搬移 (拆分瘦身工单 v0.90.0), 行为零变化 — 禁止顺手重构
+import { NetMatch } from '@net/NetMatch';
+import { getSelectedMapId } from '@ui/mapSelect';
+import { CURRENT_VERSION } from '@config/changelog';
+import { sound } from '@engine/SoundManager';
+import { HEROES } from '@config/heroes';
+import type { HeroId } from '@core/types';
+import type { AIDifficulty } from '@core/AIState';
+import type { MapId } from '@core/MapDef';
+import { resumeLobbyBgm } from './bgm';
+import { playFinisher, showResult2v2, matchEnded, currentMatchCamera, currentTeamHeroes } from './result';
+import { buildThemePicker, refreshThemeSelection } from './settings';
+import { clearPendingTraining } from './training';
+import {
+  toast, enterFullscreen, currentLoop, startMatch, startMatch2v2,
+} from '../main';
+
+/** 地图显示名 (v0.82.0: 修正 epoch 在顶部状态栏显示成「标准竞技场」的 bug) */
+const MAP_NAMES: Record<MapId, string> = { standard: '标准竞技场', ring: '环形竞技场', epoch: '时光裂隙' };
+
+/** 设置界面返回目标: 大厅 / 本地对局 */
+export let settingsReturnTo: 'lobby' | 'match' = 'lobby';
+export function setSettingsReturnTo(v: 'lobby' | 'match'): void { settingsReturnTo = v; }
+
+/** 当前在线会话 (服务器连接; 大厅/对局共用) */
+export let currentNetMatch: NetMatch | null = null;
+export function setCurrentNetMatch(v: NetMatch | null): void { currentNetMatch = v; }
+
+/** 在线模式待执行动作: 快速匹配 (选人流程透传) */
+export let onlineAction: 'queue' | null = null;
+export function setOnlineAction(v: 'queue' | null): void { onlineAction = v; }
+
+/** 在线人数模式 (2v2): 默认 1v1, 只影响入口与对局内 HUD 分支 (工单 2V2 前端 UI) */
+export let onlineSize: '1v1' | '2v2' = '1v1';
+
+/** 当前大厅模式 (solo=AI 对决 / multi=真人在线) — v0.68 联机大厅并入首页 */
+export let lobbyMode: 'solo' | 'multi' = 'solo';
+
+/** 在线匹配中标志: PLAY 大按钮切换为「取消匹配」, 由 queue 生命周期控制 (v0.68) */
+export let onlineMatching = false;
+export function setOnlineMatching(v: boolean): void { onlineMatching = v; }
+
+/** 我方槽位 (0=蓝方 1=红方; 服务器 RoomJoined 下发) */
+export let onlineMyIndex = 0;
+export function setOnlineMyIndex(v: number): void { onlineMyIndex = v; }
+
+/** 本机玩家名 (localStorage 持久化) */
+let playerName = localStorage.getItem('yjh-player-name') ?? '';
+
+/** AI 难度 localStorage key (v0.60.0) */
+const AI_DIFF_KEY = 'yjh-ai-difficulty';
+
+let oldPanelObserver: ResizeObserver | null = null;
+
+/** 顶部固定状态栏 (v0.68): 右侧内容随 大厅/设置 切换 (ID/主题/改名 ⇄ 更新日志) */
+function updateTopbar(active: 'lobby' | 'settings'): void {
+  const user = document.getElementById('topbar-user');
+  const changelog = document.getElementById('btn-changelog');
+  if (user) user.style.display = active === 'lobby' ? '' : 'none';
+  if (changelog) changelog.style.display = active === 'settings' ? '' : 'none';
+}
+
+/** 显示/隐藏 DOM 遮罩层 (大厅显示时刷新玩家 ID/版本/地图; 顶部状态栏仅大厅/设置/弹窗显示, 选人/地图等界面隐藏) */
+export function showOverlay(id: string, visible: boolean): void {
+  document.getElementById(id)?.classList.toggle('hidden', !visible);
+  const topbar = document.getElementById('topbar');
+  if (topbar) {
+    if (id === 'lobby' || id === 'settings') {
+      topbar.classList.toggle('hidden', !visible);
+    } else if (id === 'theme-picker' || id === 'rename-dialog') {
+      if (visible) topbar.classList.remove('hidden'); // 弹窗打开: 固定状态栏保留; 关闭: 不动 (底下仍是大厅/设置)
+    } else if (visible) {
+      topbar.classList.add('hidden'); // 选人/地图等界面有自己的顶部栏
+    }
+  }
+  if (id === 'lobby' && visible) {
+    refreshLobby();
+    setNavTab('lobby');
+    resumeLobbyBgm(); // v0.68.4: 回到大厅重新播放开场音乐 (start 幂等, 已在播不重复)
+  }
+}
+
+/** 顶部导航标签激活态: 大厅与设置界面的"游戏/设置"标签联动 (v0.54.3) */
+export function setNavTab(active: 'lobby' | 'settings'): void {
+  document.querySelectorAll<HTMLElement>('.nav-tab').forEach((el) => {
+    el.classList.toggle('on', el.dataset.tab === active);
+  });
+  updateTopbar(active); // 顶部固定状态栏右侧内容跟随界面
+}
+
+/** 从设置界面返回: 按进入来源恢复大厅/本地对局/在线对局 (v0.54.3; v0.75.0 健壮化: 对局已结束则回大厅) */
+function backFromSettings(): void {
+  showOverlay('settings', false);
+  const matchAlive =
+    settingsReturnTo === 'match' && currentLoop &&
+    // 在线对局: 必须未结束 (winner 未定) 才恢复; 本地对局: currentLoop 存在即可
+    (!currentNetMatch || !currentNetMatch.winner);
+  if (matchAlive) {
+    currentLoop!.start(); // 恢复暂停的对局
+    currentNetMatch?.stopHeartbeat(); // 恢复后停止保活心跳
+  } else {
+    showOverlay('lobby', true);
+  }
+}
+
+/** 刷新大厅动态信息: 玩家在线 ID / 版本 / 当前地图 (v0.54.0) */
+function refreshLobby(): void {
+  const name = playerName || '新玩家';
+  const idEl = document.getElementById('lobby-player-id');
+  if (idEl) idEl.textContent = name;
+  const nameEl = document.getElementById('lb-player-name');
+  if (nameEl) nameEl.textContent = name;
+  const verEl = document.getElementById('lb-ver');
+  if (verEl) verEl.textContent = `v${CURRENT_VERSION}`;
+  const mapEl = document.getElementById('lb-map');
+  if (mapEl) mapEl.textContent = MAP_NAMES[getSelectedMapId()] ?? '标准竞技场';
+}
+
+/** 读取 AI 难度 (大厅选择, localStorage 持久化; 缺省 normal) */
+export function readAIDifficulty(): AIDifficulty {
+  const v = localStorage.getItem(AI_DIFF_KEY);
+  return v === 'rookie' || v === 'normal' || v === 'hard' ? v : 'normal';
+}
+
+/** 统一 PLAY 大按钮文案 (v0.68.8): solo=开始对局 / multi 匹配中=取消匹配 / multi 空闲=开始匹配(2v2) */
+export function updatePlayBtn(): void {
+  const playBtn = document.getElementById('btn-play');
+  if (!playBtn) return;
+  if (lobbyMode === 'solo') {
+    playBtn.textContent = '开始对局';
+  } else if (onlineMatching) {
+    playBtn.textContent = '取消匹配'; // 匹配中 PLAY 即取消按钮 (无独立取消钮, 面板只显示状态)
+  } else {
+    playBtn.textContent = onlineSize === '2v2' ? '开始匹配 (2v2)' : '开始匹配';
+  }
+}
+
+/** 设置大厅模式 (v0.68): 模式卡选中态 / PLAY 文案 / AI 难度显隐 / 在线子面板显隐 统一联动 */
+export function setLobbyMode(m: 'solo' | 'multi'): void {
+  lobbyMode = m;
+  document.querySelectorAll<HTMLElement>('.lb-mode[data-mode]').forEach((el) => {
+    el.classList.toggle('selected', el.dataset.mode === m);
+  });
+  const subEl = document.getElementById('lb-mode-sub');
+  const diffEl = document.getElementById('lb-diff');
+  const onlinePanel = document.getElementById('lb-online');
+  updatePlayBtn();
+  if (subEl) subEl.textContent = m === 'solo' ? '单人对决 · 先击杀 3 次获胜' : '在线对战 · 快速匹配';
+  diffEl?.classList.toggle('hidden', m !== 'solo'); // AI 难度仅在 AI 对决模式显示
+  onlinePanel?.classList.toggle('hidden', m !== 'multi'); // 在线子面板仅在真人在线模式显示
+  // 匹配中切回单人 → 取消匹配 (防止匹配队列悬挂)
+  if (m === 'solo' && onlineMatching) {
+    currentNetMatch?.cancelQueue();
+    onlineMatching = false;
+    hideOnlinePanels();
+    setOnlineStatus(currentNetMatch ? '已连接 · 可快速匹配' : '未连接');
+    updatePlayBtn();
+  }
+}
+
+/** 游戏大厅: 原创硬边竞技风格 — AI 对决 / 真人在线 + PLAY 按钮 + 设置 (v0.54.0, v0.68 联机并入首页) */
+function setupLobby(): void {
+  refreshLobby();
+  const playBtn = document.getElementById('btn-play');
+  // v0.60.0: AI 难度选择 (仅单人显示, 选中态持久化)
+  const diffBtns = document.querySelectorAll<HTMLElement>('.lb-diff-btn');
+  const setDifficulty = (d: AIDifficulty): void => {
+    localStorage.setItem(AI_DIFF_KEY, d);
+    diffBtns.forEach((el) => el.classList.toggle('selected', el.dataset.diff === d));
+  };
+  setDifficulty(readAIDifficulty());
+  diffBtns.forEach((el) => el.addEventListener('click', () => setDifficulty((el.dataset.diff as AIDifficulty) ?? 'normal')));
+
+  // 模式切换: 单人(AI 对决) / 多人(真人在线) — 联动由 setLobbyMode 统一处理
+  document.querySelectorAll<HTMLElement>('.lb-mode[data-mode]').forEach((el) => {
+    el.addEventListener('click', () => setLobbyMode(el.dataset.mode === 'multi' ? 'multi' : 'solo'));
+  });
+  setLobbyMode('solo');
+
+  // PLAY: 单人→选人; 多人→连接+进选人 (匹配中再点=取消, 取消走 PLAY 大按钮)
+  playBtn?.addEventListener('click', () => {
+    sound.init();
+    if (lobbyMode === 'solo') {
+      clearPendingTraining(); // AI 对决: 训练营配置不残留 (训练营走左侧小按钮)
+      const sub = document.getElementById('select-sub');
+      if (sub) sub.textContent = '先击杀对方 3 次获胜';
+      showOverlay('lobby', false);
+      showOverlay('hero-select', true);
+      return;
+    }
+    // 多人在线: 匹配中 → 取消
+    if (onlineMatching) {
+      clearPendingTraining(); // 在线路径不残留训练营配置
+      currentNetMatch?.cancelQueue();
+      onlineMatching = false;
+      hideOnlinePanels();
+      setOnlineStatus(currentNetMatch ? '已连接 · 可快速匹配' : '未连接');
+      updatePlayBtn();
+      toast('已取消匹配');
+      return;
+    }
+    // 未连接 → 先连接再进选人 (连接失败留在首页)
+    if (!currentNetMatch) {
+      toast('正在连接服务器，请稍候');
+      void connectOnline();
+      return;
+    }
+    const sub = document.getElementById('select-sub');
+    if (sub) sub.textContent = onlineSize === '2v2' ? '2V2 快速匹配 · 选择你的英雄' : '快速匹配 · 选择你的英雄';
+    enterOnlineSelect();
+  });
+
+  document.getElementById('nav-settings')?.addEventListener('click', () => {
+    sound.init();
+    settingsReturnTo = 'lobby';
+    setNavTab('settings');
+    showOverlay('lobby', false);
+    showOverlay('settings', true);
+  });
+
+  // 大厅"游戏"标签: 若正停留在设置界面则切回 (兜底, 通常设置界面的"游戏"标签负责返回)
+  document.getElementById('nav-lobby')?.addEventListener('click', () => {
+    if (document.getElementById('settings')?.classList.contains('hidden')) return;
+    backFromSettings();
+  });
+
+  // 更改名称 (v0.54.1): 大厅入口弹窗, 与在线模式共用同一玩家名称
+  document.getElementById('btn-lobby-rename')?.addEventListener('click', () => {
+    sound.init();
+    const input = document.getElementById('rename-input') as HTMLInputElement | null;
+    if (input) input.value = playerName;
+    showOverlay('rename-dialog', true);
+  });
+  document.getElementById('btn-rename-confirm')?.addEventListener('click', () => {
+    const input = document.getElementById('rename-input') as HTMLInputElement | null;
+    const name = (input?.value ?? '').trim().slice(0, 12);
+    if (!name) {
+      toast('名称不能为空');
+      return;
+    }
+    playerName = name;
+    localStorage.setItem('yjh-player-name', name);
+    refreshLobby();
+    showOverlay('rename-dialog', false);
+    toast('名称已保存');
+  });
+  document.getElementById('btn-rename-cancel')?.addEventListener('click', () => {
+    showOverlay('rename-dialog', false);
+  });
+
+  // 主题 (v0.55.8): 大厅顶部入口弹窗, 全局界面 + 对局 HUD 实时切换
+  document.getElementById('btn-lobby-theme')?.addEventListener('click', () => {
+    sound.init();
+    buildThemePicker();
+    refreshThemeSelection();
+    showOverlay('theme-picker', true);
+  });
+  document.getElementById('btn-tp-close')?.addEventListener('click', () => {
+    showOverlay('theme-picker', false);
+  });
+}
+
+// ===== 在线对战 (v0.68 联机大厅并入首页): 连接 → 首页内嵌面板匹配中 → 服务器 MatchStart =====
+
+/** 刷新在线面板状态文本 (首页在线子面板) */
+export function setOnlineStatus(text: string): void {
+  const el = document.getElementById('ol2-status');
+  if (el) el.textContent = text;
+}
+
+/** 隐藏在线工作台面板 (取消匹配/切模式时) */
+export function hideOnlinePanels(): void {
+  document.getElementById('ol2-panel')?.classList.add('hidden');
+}
+
+/** 显示匹配中面板 (服务器 Queueing 确认后) */
+export function showMatchingPanel(heroName: string): void {
+  document.getElementById('ol2-panel')?.classList.remove('hidden');
+  document.getElementById('ol2-match')?.classList.remove('hidden');
+  const hint = document.getElementById('mm-hint');
+  if (hint) hint.textContent = heroName ? `已选择：${heroName} · 正在寻找队友…` : '正在寻找对手…';
+  setOnlineStatus('匹配中…');
+  anchorOldMatchPanel(); // v0.69.8: 旧版面板出现在取消匹配按钮正下方
+}
+
+/** 连接服务器 (PLAY「真人在线」时自动调用; 失败可重试) */
+async function connectOnline(): Promise<void> {
+  if (currentNetMatch) return;
+  setOnlineStatus('连接中…');
+  try {
+    currentNetMatch = await NetMatch.connect(playerName || '新玩家', {
+      onRoom: (room) => {
+        // 快速匹配: 服务器建房后回传槽位 (0=蓝 1=红; 2v2 交替分队) — 仅记录, 无房间等待界面
+        if (!room) return;
+        onlineMyIndex = room.index;
+        setOnlineStatus(onlineMyIndex === 0 ? '匹配成功 · 蓝方' : '匹配成功 · 红方');
+      },
+      onQueueing: () => {
+        onlineMatching = true;
+        updatePlayBtn();
+        showMatchingPanel('');
+      },
+      onQueueCancelled: () => {
+        onlineMatching = false;
+        updatePlayBtn();
+        hideOnlinePanels();
+        setOnlineStatus('已连接 · 可快速匹配');
+      },
+      onPeerLeft: (message) => {
+        // v0.75.0: 服务器已删除重连机制 — 任一方退出即立即判负 (match_end 结算),
+        // 此回调不再被触发, 保留兜底提示
+        if (matchEnded) {
+          toast('对方已离开本局');
+          return;
+        }
+        toast(message);
+      },
+      onDisconnect: () => {
+        toast('与服务器断开连接');
+        setOnlineStatus('已断开');
+        currentNetMatch = null;
+        onlineMatching = false;
+        updatePlayBtn();
+      },
+      onError: (msg) => toast(msg),
+      onEnd2v2: (data) => {
+        // 2v2 结算: 服务器 match_end (mode=2v2) → 有胜负先播终结演出 (v0.86.0) 再展示 2v2 结算画面
+        const showIt = (): void => {
+          showResult2v2({
+            ...data,
+            kills: [data.kills[0] ?? 0, data.kills[1] ?? 0, data.kills[2] ?? 0, data.kills[3] ?? 0],
+          });
+          currentLoop?.stop();
+        };
+        if (data.winner === 'draw') { showIt(); return; } // 平局无决胜击杀
+        const cam = currentMatchCamera;
+        const heroes = currentTeamHeroes;
+        if (!cam || !heroes || heroes.length < 4) { showIt(); return; } // 防御: 无镜头/英雄引用直接结算
+        const winTeam: 'blue' | 'red' = data.winner === 'red' ? 'red' : 'blue';
+        const winHeroIdx = winTeam === 'blue' ? 0 : 2;
+        const winHero = (winTeam === 'blue' ? heroes[0] : heroes[2])!;
+        playFinisher({
+          won: data.winner === data.myTeam,
+          killerPos: { x: winHero.pos.x, y: winHero.pos.y },
+          killerKey: (winHeroNameToId(data.heroNames[winHeroIdx]) ?? 'wuxiaojun') as HeroId,
+          baseZoom: cam.zoom, zoomMul: 1.15,
+          heroNames: data.heroNames, winTeam,
+          onDone: showIt,
+        });
+      },
+    });
+    setOnlineStatus('已连接 · 可快速匹配');
+  } catch (e) {
+    console.error('[在线] 连接失败', e);
+    setOnlineStatus('连接失败');
+    toast('无法连接服务器，请确认服务器已启动');
+    currentNetMatch = null;
+  }
+}
+
+// NAME_TO_HERO_ID 在 result.ts 内部 — 此处经 HEROES 反查 (行为一致: 名字 → id)
+function winHeroNameToId(name: string): HeroId | undefined {
+  for (const k of Object.keys(HEROES) as HeroId[]) if (HEROES[k].name === name) return k;
+  return undefined;
+}
+
+/** 断开服务器连接 */
+export function disconnectOnline(): void {
+  currentNetMatch?.destroy();
+  currentNetMatch = null;
+  onlineAction = null;
+  onlineMatching = false;
+  updatePlayBtn();
+  hideOnlinePanels();
+  setOnlineStatus('未连接');
+}
+
+/** 在线选人流程 (复用 hero-select → map-select, 确认后入快速匹配队列) */
+export function enterOnlineSelect(): void {
+  onlineAction = 'queue';
+  showOverlay('lobby', false);
+  showOverlay('hero-select', true);
+}
+
+/** 在线对局: 等待对手 → 服务器 MatchStart → 开战 (1v1 / 2v2 分流) */
+export function startOnlineMatch(): void {
+  const net = currentNetMatch;
+  if (!net) return;
+  void net.waitForMatchStart().then((info) => {
+    enterFullscreen();
+    onlineMatching = false;
+    updatePlayBtn();
+    showOverlay('lobby', false);
+    if (info.mode === '2v2') {
+      void startMatch2v2(info.mapId, info);
+    } else {
+      startMatch(info.playerHeroId, info.mapId, 'online', info);
+    }
+  });
+}
+
+/** 首页在线子面板接线 (v0.68): 人数切换 (PLAY 开始/取消已由 setupLobby 处理) */
+export function setupOnlinePanel(): void {
+  // 人数模式切换 (2v2): 默认 1v1, 只影响匹配人数与文案
+  const osTags = document.querySelectorAll<HTMLElement>('#ol2-size .os-tag');
+  const refreshSizeTexts = (sz: '1v1' | '2v2'): void => {
+    // 匹配中副文案 (2v2 提示)
+    const hint = document.getElementById('mm-hint');
+    if (hint && hint.textContent) hint.textContent = sz === '2v2' ? '2V2 · 正在寻找队友…' : '正在寻找对手…';
+    hideOnlinePanels();
+  };
+  osTags.forEach((el) => el.addEventListener('click', () => {
+    sound.init();
+    const sz = el.dataset.size === '2v2' ? '2v2' : '1v1';
+    onlineSize = sz;
+    osTags.forEach((t) => t.classList.toggle('active', t === el));
+    // 未匹配中: PLAY 文案随人数切换 (匹配中保持「取消匹配」)
+    if (!onlineMatching && lobbyMode === 'multi') {
+      updatePlayBtn();
+    }
+    refreshSizeTexts(sz);
+  }));
+}
+
+/** v0.69.8: 旧版 UI 匹配面板锚定到「取消匹配」(PLAY 大按钮) 正下方 (右下角) — 不占模式区, 不遮挡真人在线按钮 */
+export function anchorOldMatchPanel(): void {
+  const panel = document.getElementById('ol2-panel');
+  const play = document.querySelector<HTMLElement>('.lb-play');
+  if (!panel || !play) return;
+  // 新版 UI 或竖屏兜底 (纵向堆叠): 保持面板在模式区内文档流, 清除浮动定位
+  if (!document.documentElement.classList.contains('ui-old')
+    || window.matchMedia('(orientation: portrait) and (pointer: coarse)').matches) {
+    panel.style.top = '';
+    panel.style.right = '';
+    panel.style.width = '';
+    return;
+  }
+  // position:fixed 相对视口 (= #lobby inset 0), 面板右缘/宽度与 PLAY 大按钮精确对齐
+  const pr = play.getBoundingClientRect();
+  panel.style.top = `${Math.round(pr.bottom + 8)}px`;
+  panel.style.right = `${Math.round(window.innerWidth - pr.right)}px`;
+  panel.style.width = `${Math.round(pr.width)}px`;
+}
+
+/** 监听 PLAY 区尺寸变化 (切版本/窗口缩放/标题字号) 自动重锚匹配面板 */
+export function initOldMatchPanelAnchor(): void {
+  const play = document.querySelector<HTMLElement>('.lb-play');
+  if (!play || oldPanelObserver) return;
+  oldPanelObserver = new ResizeObserver(() => anchorOldMatchPanel());
+  oldPanelObserver.observe(play);
+  // v0.69.8: 大厅 overlayIn 动画期间 transform 平移会污染 getBoundingClientRect → 动画结束重锚一次
+  document.getElementById('lobby')?.addEventListener('animationend', (e) => {
+    if (e.animationName === 'overlayIn') anchorOldMatchPanel();
+  });
+}
+
+// 导出供 main / settings / result 使用
+export {
+  setupLobby, connectOnline, backFromSettings,
+};
