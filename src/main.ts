@@ -543,6 +543,11 @@ export async function startMatch2v2(mapId: MapId, info: NetMatchStart): Promise<
 export function startCampaign(battle: CampaignBattleDef, nodeId: string): void {
   cleanupMatch();
   getIntroBgm()?.stop();
+  // v0.96.1-fix: 对局全屏切换 — 隐藏大厅/节点地图 overlay + topbar (此前漏切, 大厅露着盖住对局)
+  showOverlay('lobby', false);
+  showOverlay('campaign-map', false);
+  showOverlay('campaign-menu', false);
+  document.getElementById('topbar')?.classList.add('hidden');
 
   const { camera, effectRenderer } = createMatchScene(battle.mapId);
   const campaign = new CampaignSim(battle);

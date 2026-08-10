@@ -1,7 +1,7 @@
 // AI-1 独占 (ADR-0006): 对局公共场景 — 地图/相机/特效/血包层 + 清理 + 血包同步
 // 自 src/main.ts 纯搬移 (拆分瘦身工单 v0.90.0), 行为零变化 — 禁止顺手重构
 import { Container, Graphics } from 'pixi.js';
-import { createStandardMap, createRingArenaMap, createEpochRiftMap } from '@core/MapDef';
+import { createStandardMap, createRingArenaMap, createEpochRiftMap, createCampaignMap, createBossArenaMap } from '@core/MapDef';
 import type { MapDef, MapId } from '@core/MapDef';
 import { MapRenderer } from '@engine/MapRenderer';
 import { Camera } from '@engine/Camera';
@@ -32,7 +32,7 @@ export function cleanupMatch(): void {
 
 /** 创建对局场景: 地图渲染 + 相机 + 特效层 + 血包层 (行为与两处旧实现完全一致) */
 export function createMatchScene(mapId: MapId): { mapDef: MapDef; camera: Camera; effectRenderer: EffectRenderer; pickupLayer: Container } {
-  const mapDef = mapId === 'ring' ? createRingArenaMap() : mapId === 'epoch' ? createEpochRiftMap() : createStandardMap();
+  const mapDef = mapId === 'ring' ? createRingArenaMap() : mapId === 'epoch' ? createEpochRiftMap() : mapId === 'bossarena' ? createBossArenaMap() : mapId === 'campaign' ? createCampaignMap() : createStandardMap();
   const mapRenderer = new MapRenderer(mapDef, gameApp.quality);
   gameApp.world.addChild(mapRenderer.container);
   const camera = new Camera(gameApp.screen, mapDef.width, mapDef.height);

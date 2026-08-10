@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.96.0';
+export const CURRENT_VERSION = '0.96.1';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,13 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.96.1',
+    title: '修复战役出战不进入对局',
+    items: [
+      '修复：战役点「出战」后正确进入对局画面（此前大厅残留遮挡）',
+    ],
+  },
   {
     version: '0.96.0',
     title: '战役模式第 1 章上线',

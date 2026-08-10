@@ -1,0 +1,20 @@
+// 战役过场演出样式 — AI-4 (配合 AI-1 对白框 DOM: #campaign-dialog)
+// 铁律: 只 transform/opacity (无 reflow); 一次性动画, 无长循环
+/* 镜头推拉: 英雄句立绘推近特写 / 旁白句对白框整体拉远全景 (缓动 1.2s) */
+#campaign-dialog.cc-active .cd-frame { transition: transform 1.2s cubic-bezier(.22, 1, .36, 1); }
+#campaign-dialog.cc-shot-close .cd-portrait { transform: scale(1.08); }
+#campaign-dialog.cc-shot-close .cd-frame { transform: scale(1.02); }
+#campaign-dialog.cc-shot-wide .cd-frame { transform: scale(0.96); }
+#campaign-dialog.cc-active .cd-portrait { transition: transform 1.2s cubic-bezier(.22, 1, .36, 1), opacity .3s ease; }
+/* 立绘转场: 淡出 (滑出) → 换图 → 淡入 (滑入) */
+#campaign-dialog .cd-portrait.cc-portrait-out {
+  opacity: 0; transform: translateX(-14px);
+  transition: opacity .26s ease, transform .26s ease;
+}
+#campaign-dialog .cd-portrait.cc-portrait-in {
+  animation: ccPortraitIn .4s cubic-bezier(.22, 1, .36, 1) both;
+}
+@keyframes ccPortraitIn {
+  from { opacity: 0; transform: translateX(18px) scale(.96); }
+  to { opacity: 1; transform: none; }
+}

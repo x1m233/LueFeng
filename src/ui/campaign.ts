@@ -3,9 +3,9 @@
 
 import { CHAPTER1, CHAPTER1_START, chapterNode, type CampaignNode } from '../campaign/chapter1';
 import type { CampaignBattleDef } from '../core/CampaignSim';
-import { campaignScript } from '../campaign/scripts';
 import { showOverlay } from './lobby';
 import { sound } from '@engine/SoundManager';
+import { playCutscene } from './campaignCutscene';
 
 /** 第 1 章进度 (localStorage 持久化) */
 interface CampaignProgress {
@@ -109,7 +109,8 @@ function enterNode(n: CampaignNode): void {
   }
   sound.play('click');
   if (n.type === 'story') {
-    playDialog(n);
+    // v0.97 (AI-4): story 节点改走过场演出 (对白驱动 + 立绘转场 + 镜头 + 跳过), 结束推进下一节点
+    playCutscene(n, () => advanceFrom(n));
   } else if (n.type === 'event') {
     openEventChoices(n);
   } else if (n.type === 'battle' && n.battle) {
@@ -127,53 +128,10 @@ function advanceFrom(node: CampaignNode): void {
   renderMap();
 }
 
-// ===== 对白框 =====
-let dialogAdvance: (() => void) | null = null;
-
-function playDialog(node: CampaignNode): void {
-  const script = campaignScript(node.storyId ?? '');
-  const lines = script?.lines ?? [{ speaker: '旁白', text: `（剧情待补充：${node.storyId ?? node.id}）` }];
-  let idx = 0;
-  const overlay = document.getElementById('campaign-dialog');
-  const portrait = document.getElementById('cd-portrait') as HTMLImageElement | null;
-  const speaker = document.getElementById('cd-speaker');
-  const text = document.getElementById('cd-text');
-  if (!overlay || !speaker || !text) return;
-
-  const render = (): void => {
-    const line = lines[idx];
-    speaker.textContent = line.speaker;
-    text.textContent = line.text;
-    if (portrait) {
-      if (line.portrait) {
-        portrait.src = line.portrait;
-        portrait.style.visibility = 'visible';
-      } else {
-        portrait.style.visibility = 'hidden';
-      }
-    }
-  };
-  dialogAdvance = () => {
-    idx++;
-    if (idx >= lines.length) {
-      closeDialog();
-      advanceFrom(node);
-      return;
-    }
-    render();
-  };
-  render();
-  overlay.classList.remove('hidden');
-  overlay.onclick = (e) => {
-    if ((e.target as HTMLElement)?.id === 'cd-skip') return; // 跳过按钮独立处理
-    dialogAdvance?.();
-  };
-}
-
+// ===== 对白框 (v0.97 AI-4 过场演出接管: story 分支 playCutscene; 本段仅保留 cd-skip 兜底关闭) =====
 function closeDialog(): void {
   const overlay = document.getElementById('campaign-dialog');
   if (overlay) overlay.classList.add('hidden');
-  dialogAdvance = null;
 }
 
 // ===== 事件抉择 =====
