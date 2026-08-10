@@ -2,7 +2,7 @@
 // 收集输入 → 64Hz 权威模拟 (MatchSim/TeamSim) → 32Hz 快照广播 (seq 递增) → 胜负判定
 // v0.75.0 删除重连机制: 任一方退出/掉线 → 立即判负 (退出方判负, 存活方胜)
 import { WebSocket } from 'ws';
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, statSync, writeFileSync } from 'node:fs';
 import { MatchSim, TeamSim, emptyInput, heroSnapshot } from './sim';
 import type { NetInput } from './sim';
 import type { HeroId } from '../../src/core/types';
@@ -13,11 +13,13 @@ const TICK_MS = 1000 / 64; // 64Hz 权威模拟
 /** 快照广播: 每 N tick 一次 (64Hz → 32Hz) */
 const SNAPSHOT_EVERY_TICKS = 2;
 
-/** v0.94.4-diag: 同步写盘日志 (stdout 重定向到文件是全缓冲, console.log 不落盘; 绝对路径防 cwd 差异; 失败转 stderr 实时可见) */
+/** v0.94.9-diag: 同步写盘日志 (stdout 重定向全缓冲; 超 5MB 截断防撑爆磁盘) */
 function diag(msg: string): void {
-  const line = `[${new Date().toISOString()}] ${msg}\n`;
-  try { appendFileSync('C:/wwwroot/game60/server/diag.log', line); }
-  catch (e) { console.error('[diag-fail] ' + (e as Error).message + ' :: ' + line.trim()); }
+  try {
+    const f = 'C:/wwwroot/game60/server/diag.log';
+    try { if (statSync(f).size > 5 * 1024 * 1024) writeFileSync(f, ''); } catch { /* 不存在/读不到 */ }
+    appendFileSync(f, `[${new Date().toISOString()}] ${msg}\n`);
+  } catch { /* ignore */ }
 }
 
 export interface RoomPlayer {

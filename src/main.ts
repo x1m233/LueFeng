@@ -2,33 +2,6 @@
 // 工单#4+#5: 英雄实体 + 战斗系统
 // 工单#10: 对局流程 — 选人 → 先杀 3 次获胜 → 结算
 
-// ===== v0.94.3-diag 诊断插桩 (临时, 定位真机 APK「进对局卡死」; 复现后删除) =====
-function showDiag(msg: string): void {
-  try {
-    const list: string[] = JSON.parse(localStorage.getItem('yjh-diag') || '[]');
-    list.push(new Date().toISOString().slice(11, 23) + ' ' + String(msg).slice(0, 300));
-    localStorage.setItem('yjh-diag', JSON.stringify(list.slice(-12)));
-  } catch { /* ignore */ }
-  let bar = document.getElementById('diag-bar');
-  if (!bar) {
-    bar = document.createElement('div');
-    bar.id = 'diag-bar';
-    bar.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#c00;color:#fff;font:12px monospace;padding:4px 8px;white-space:pre-wrap;word-break:break-all;';
-    document.body.appendChild(bar);
-  }
-  bar.textContent = '🛑 ' + msg;
-}
-window.addEventListener('error', (e) => showDiag('JS: ' + (e.message || e.error?.message || String(e.error))));
-window.addEventListener('unhandledrejection', (e) => showDiag('P: ' + String(e.reason)));
-// 对局循环冻结检测: 独立心跳, 若页面主线程 rAF 停 3s → 报告 (卡死现场)
-let __lastBeat = performance.now();
-(function beat() {
-  const now = performance.now();
-  if (now - __lastBeat > 3000) showDiag(`冻结 ${(now - __lastBeat) / 1000 | 0}s @${new Date().toISOString().slice(11, 19)}`);
-  __lastBeat = now;
-  requestAnimationFrame(beat);
-})();
-// ===== 诊断插桩结束 =====
 
 import { Text } from 'pixi.js';
 import { GameApp } from '@engine/GameApp';

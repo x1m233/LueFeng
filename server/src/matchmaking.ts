@@ -2,7 +2,7 @@
 // v0.75.0 删除重连机制: 任一方断开/退出 → 立即判负; 无宽限保留
 // 后台任务: 1s 失联扫描 (对局 6s 判掉线 → 立即判负) + 10s 服务器 ping
 import { WebSocket } from 'ws';
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, statSync, writeFileSync } from 'node:fs';
 import { Room, type RoomPlayer } from './room';
 import { ALL_HERO_IDS } from '../../src/core/types';
 import type { HeroId } from '../../src/core/types';
@@ -13,9 +13,13 @@ import type { C2S, PlayerInfo, S2C } from '../../src/net/protocol';
 const PING_MS = 10_000;       // 服务器 ping 间隔
 const SCAN_MS = 1_000;        // 失联/宽限扫描粒度
 
-/** v0.94.6-diag: 匹配池日志 (同步写盘) — 定位「4 人匹配不进」: 看池子人数/模式 */
+/** v0.94.9-diag: 匹配池日志 (同步写盘, 超 5MB 截断) — 定位「4 人匹配不进」 */
 function mlog(msg: string): void {
-  try { appendFileSync('C:/wwwroot/game60/server/diag.log', `[${new Date().toISOString()}] ${msg}\n`); } catch { /* ignore */ }
+  try {
+    const f = 'C:/wwwroot/game60/server/diag.log';
+    try { if (statSync(f).size > 5 * 1024 * 1024) writeFileSync(f, ''); } catch { /* 不存在 */ }
+    appendFileSync(f, `[${new Date().toISOString()}] ${msg}\n`);
+  } catch { /* ignore */ }
 }
 const LOBBY_IDLE_MS = 25_000; // 大厅态失联: 清理 (无宽限)
 const GAME_IDLE_MS = 6_000;   // 对局态断线判定: 进宽限
