@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.94.6';
+export const CURRENT_VERSION = '0.94.7';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,13 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.94.7',
+    title: '修复结算返回大厅显示匹配中',
+    items: [
+      '修复：对局结束返回大厅不再误显示「匹配中」，可立即重新匹配',
+    ],
+  },
   {
     version: '0.94.6',
     title: '修复 2v2 匹配不进',

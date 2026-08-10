@@ -62,7 +62,7 @@ import {
   setLobbyMode, updatePlayBtn, setOnlineMatching, setOnlineAction,
   onlineAction, onlineSize, currentNetMatch, setCurrentNetMatch,
   onlineMyIndex, setOnlineMyIndex, setSettingsReturnTo,
-  setNavTab, readAIDifficulty,
+  setNavTab, readAIDifficulty, hideOnlinePanels,
   disconnectOnline, connectOnline, showMatchingPanel, startOnlineMatch,
 } from './ui/lobby';
 import { setupSettings } from './ui/settings';
@@ -221,6 +221,11 @@ async function main() {
     setCurrentNetMatch(null);
     showOverlay('match-result', false);
     showOverlay('lobby', true);
+    // v0.94.6-fix: 对局结束回大厅必须清匹配状态 (否则显示还在匹配/取消匹配)
+    setOnlineMatching(false);
+    setOnlineAction(null);
+    updatePlayBtn();
+    hideOnlinePanels();
   });
   document.getElementById('btn-select-back')?.addEventListener('click', () => {
     hideSkillPop();
