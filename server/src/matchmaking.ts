@@ -125,6 +125,8 @@ export class Matchmaking {
     }
     // 满员 → 开局
     room.start();
+    // v0.94.5-fix: 开局重置保活 (扫描读 Player.lastActive; 入队等待>6s 的玩家开局即被误判掉线)
+    for (const p of room.players) if (p) { const pl = this.byId.get(p.id); if (pl) pl.lastActive = Date.now(); }
     this.broadcastPlayers();
   }
 
@@ -286,6 +288,8 @@ export class Matchmaking {
       }
       if (room.isFull() && !room.started) {
         room.start();
+        // v0.94.5-fix: 开局重置保活 (防入队等待>6s 被误判掉线)
+        for (const p of room.players) if (p) { const pl = this.byId.get(p.id); if (pl) pl.lastActive = Date.now(); }
         this.broadcastPlayers();
       }
     }

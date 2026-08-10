@@ -312,6 +312,8 @@ export class NetMatch {
         };
         this.started = true;
         this.startInfo = info;
+        // v0.94.5-fix: 对局全程保活 (每 2s ping) — 服务器 6s 无消息即判掉线, 站着不动会被误判
+        this.startHeartbeat();
         for (const r of this.startResolvers.splice(0)) r(info);
         break;
       }
@@ -336,6 +338,7 @@ export class NetMatch {
         this.winnerRaw = msg.winner;
         this.playerKills = msg.playerKills ?? 0;
         this.enemyKills = msg.enemyKills ?? 0;
+        this.stopHeartbeat(); // v0.94.5-fix: 对局结束停保活
         if (msg.mode === '2v2') {
           // 2v2 结算: 按 me 队伍转 win/lose
           const myTeam: 'blue' | 'red' = this.meIndex < 2 ? 'blue' : 'red';
@@ -484,6 +487,7 @@ export class NetMatch {
 
   destroy(): void {
     this.destroyed = true;
+    this.stopHeartbeat(); // v0.94.5-fix: 销毁停保活
     this.ws.close();
   }
 }

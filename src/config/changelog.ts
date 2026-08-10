@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.94.3';
+export const CURRENT_VERSION = '0.94.4';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,13 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.94.4',
+    title: '修复在线对局卡死',
+    items: [
+      '修复：匹配等待时间较长时开局会被误判为掉线（对局定格不动的根因），在线对局更稳定',
+    ],
+  },
   {
     version: '0.94.3',
     title: '稳定性诊断版',
