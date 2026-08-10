@@ -121,6 +121,10 @@ export class Room {
     if (slot < 0 || slot > 3 || !this.players[slot] || this.ended) return;
     this.inputs[slot] = { ...input };
     this.players[slot]!.lastSeen = Date.now();
+    // v0.94.5-diag: 技能帧到达日志 (定位「点技能没反应」: 帧到没到服务器)
+    if (input.skill1 || input.skill2 || input.skillUlt) {
+      diag(`INPUT room=${this.id} slot=${slot} s1=${input.skill1 ? 1 : 0} s2=${input.skill2 ? 1 : 0} ult=${input.skillUlt ? 1 : 0} atk=${input.attack ? 1 : 0}`);
+    }
   }
 
   /** 广播给在线玩家 */
