@@ -55,7 +55,12 @@ class SoundManager {
       this.ctx = new AC();
       this.master = this.ctx.createGain();
       this.master.gain.value = this._muted ? 0 : this._volume;
-      this.master.connect(this.ctx.destination);
+      // v0.92.1: 全局低通滤波 — 振荡器(square/sawtooth)谐波丰富, 无滤波直通扬声器是「刺耳」主因;
+      // 8kHz 低通削掉刺耳高频尖峰, 保留听感厚度 (两主题共用, 经典略软化同样受益)
+      const masterFilter = this.ctx.createBiquadFilter();
+      masterFilter.type = 'lowpass';
+      masterFilter.frequency.value = 8000;
+      this.master.connect(masterFilter).connect(this.ctx.destination);
       this.resume(); // 手势中立即解锁 (iOS/移动端关键)
     } catch {
       /* 不支持 Web Audio: 静默 */
@@ -237,7 +242,9 @@ class SoundManager {
     const g = this.ctx.createGain();
     osc.type = type;
     osc.frequency.value = freq;
-    g.gain.setValueAtTime(gain, at);
+    // v0.92.1: 3ms attack 平滑 (从近 0 指数起) — 消高频信号瞬间开关的咔嗒/刺耳
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(gain, at + 0.003);
     g.gain.exponentialRampToValueAtTime(0.001, at + dur);
     osc.connect(g).connect(this.master);
     osc.start(at);
@@ -251,7 +258,9 @@ class SoundManager {
     osc.type = type;
     osc.frequency.setValueAtTime(f0, at);
     osc.frequency.exponentialRampToValueAtTime(f1, at + dur);
-    g.gain.setValueAtTime(gain, at);
+    // v0.92.1: 3ms attack 平滑 (消咔嗒)
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(gain, at + 0.003);
     g.gain.exponentialRampToValueAtTime(0.001, at + dur);
     osc.connect(g).connect(this.master);
     osc.start(at);
