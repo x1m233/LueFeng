@@ -169,9 +169,9 @@ export class Room {
       this.broadcastState();
     }
 
-    // v0.94.4-diag: 对局心跳日志 (每秒 2 次) — 定位「进对局定格 5:00」: 看 timeLeft/seq 是否推进
+    // v0.94.5-diag: 对局心跳日志 (每秒 2 次) — 定位「进对局定格 5:00」: 看 timeLeft/seq 是否推进
     if (this.tickCount % 32 === 0) {
-      const tl = (this.sim as unknown as { match?: { timeLeft: number } }).match?.timeLeft;
+      const tl = (this.sim as unknown as { timeLeft?: number }).timeLeft;
       const online = this.players.filter((p) => p && p.ws.readyState === 1).length;
       diag(`tick room=${this.id} mode=${this.mode} n=${this.tickCount} seq=${this.seq} tl=${tl ?? '?'} online=${online}/${this.players.filter(Boolean).length} evt=${this.pendingEvents.length}`);
     }
