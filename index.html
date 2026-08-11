@@ -1488,40 +1488,87 @@
     .mr-campaign .mrc-line.alive { color: var(--ally, #4caf50); }
     .mr-campaign .mrc-line.dead { color: var(--danger, #e5484d); }
     .mr-campaign .mrc-grid { display: flex; gap: 10px; margin-top: 6px; }
-    /* 训练营设置浮层 (一屏装下, 零溢出铁律) */
-    #training-camp .tc-card {
-      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-      width: min(880px, 94vw); height: min(560px, 88vh);
-      display: grid; grid-template-rows: auto auto 1fr auto; gap: 10px 26px; align-content: start;
-      padding: 20px 28px 16px; background: rgba(10, 14, 20, .95); border: 1px solid var(--border-hi);
-      box-shadow: 0 0 70px rgba(0, 0, 0, .65);
+    /* ===== 训练营设置页 (v0.97.2 重做: 全屏沉浸, 与选人页同构; 明显返回; 横屏操控) ===== */
+    /* 左上角大返回 (训练营 signature: 独立练习场随时可退, 红边斜切大按钮) */
+    #training-camp .lb-back-btn {
+      height: 48px; padding: 0 20px 0 16px; cursor: pointer; touch-action: manipulation;
+      background: rgba(10, 14, 20, .85); color: var(--text-primary);
+      border: 2px solid var(--primary); clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+      font: 800 15px var(--font-heading); letter-spacing: .2em; display: inline-flex; align-items: center; gap: 8px;
     }
+    #training-camp .lb-back-btn::before { content: '‹'; font-size: 24px; line-height: 1; color: var(--primary); }
+    #training-camp .lb-back-btn:active { transform: translateY(2px); filter: brightness(1.3); }
+    /* 顶部条 (复用大厅/选人 lb-top 语言) */
     #training-camp .tc-title { font: 800 22px var(--font-heading); letter-spacing: .3em; color: var(--text-primary); }
-    #training-camp .tc-sub { font: 600 12px var(--font-label); letter-spacing: .2em; color: var(--text-muted); margin-top: 2px; }
-    #training-camp .tc-row { display: grid; grid-template-columns: 1fr 1fr 1.1fr; gap: 18px; }
-    #training-camp .tc-col { display: flex; flex-direction: column; gap: 6px; }
-    #training-camp .tc-k { font: 700 11px var(--font-label); letter-spacing: .22em; color: var(--text-muted); }
-    #training-camp .tc-opts { display: flex; gap: 8px; flex-wrap: wrap; }
+    #training-camp .tc-tag {
+      font: 600 11px var(--font-label); letter-spacing: .2em; color: var(--text-muted);
+      border: 1px solid var(--border); padding: 7px 14px; white-space: nowrap;
+    }
+    /* 主体: 左配置栏 + 右英雄卡 (横屏 16:9 铺展) */
+    #training-camp .tc-main {
+      position: absolute; inset: 58px 0 0; display: grid;
+      grid-template-columns: minmax(260px, 34%) 1fr; grid-template-rows: 1fr auto;
+      grid-template-areas: 'cfg heroes' 'cfg actions'; gap: 0;
+      padding: 22px 26px 20px; min-height: 0;
+    }
+    #training-camp .tc-config {
+      grid-area: cfg; display: flex; flex-direction: column; gap: 20px;
+      border-right: 1px solid var(--border); padding-right: 26px; min-height: 0;
+    }
+    #training-camp .tc-col { display: flex; flex-direction: column; gap: 8px; }
+    #training-camp .tc-k {
+      font: 700 11px var(--font-label); letter-spacing: .26em; color: var(--text-muted);
+      display: flex; align-items: center; gap: 10px;
+    }
+    #training-camp .tc-k::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--border-hi), transparent); }
+    #training-camp .tc-opts { display: flex; gap: 10px; flex-wrap: wrap; }
     #training-camp .tc-opt {
-      height: 44px; min-width: 62px; padding: 0 14px; cursor: pointer;
-      background: transparent; color: var(--text-primary); border: 1px solid var(--border);
-      font: 700 13px var(--font-label); letter-spacing: .1em; touch-action: manipulation;
+      height: 46px; min-width: 64px; padding: 0 18px; cursor: pointer; touch-action: manipulation;
+      background: transparent; color: var(--text-primary); border: 1px solid var(--border-hi);
+      font: 700 14px var(--font-label); letter-spacing: .12em;
     }
-    #training-camp .tc-opt.selected { background: var(--primary); color: var(--ink, #0b1120); border-color: var(--primary); }
+    #training-camp .tc-opt.selected {
+      background: var(--primary); color: var(--ink, #0b1120); border-color: var(--primary);
+      box-shadow: 0 0 0 1px var(--primary);
+    }
     #training-camp .tc-opt:active { transform: translateY(2px); filter: brightness(1.25); }
-    /* 对手英雄 (横向 4 卡) */
-    #training-camp .tc-hero-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; min-height: 0; }
-    #training-camp .tc-hero {
-      display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px 10px;
-      cursor: pointer; background: transparent; border: 1px solid var(--border); min-height: 0;
+    /* 对手英雄: 横向 4 卡 (选中红色描边 + 底部红条) */
+    #training-camp .tc-hero-sec {
+      grid-area: heroes; display: flex; flex-direction: column; gap: 10px; padding-left: 26px; min-height: 0;
     }
-    #training-camp .tc-hero img { width: 46px; height: 46px; object-fit: cover; border: 1px solid var(--border); }
-    #training-camp .tc-hero .tc-hn { font: 700 12px var(--font-label); letter-spacing: .12em; color: var(--text-primary); }
+    #training-camp .tc-hero-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; min-height: 0; flex: 1; }
+    #training-camp .tc-hero {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+      cursor: pointer; background: rgba(10, 14, 20, .6); border: 1px solid var(--border);
+      position: relative; min-height: 0; padding: 10px 4px 14px;
+    }
+    #training-camp .tc-hero img { width: clamp(44px, 9vh, 72px); height: clamp(44px, 9vh, 72px); object-fit: cover; border: 1px solid var(--border); }
+    #training-camp .tc-hero .tc-hn { font: 700 13px var(--font-label); letter-spacing: .14em; color: var(--text-primary); }
     #training-camp .tc-hero.selected { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary) inset; }
     #training-camp .tc-hero.selected img { border-color: var(--primary); }
-    #training-camp .tc-actions { display: flex; gap: 14px; align-items: center; justify-content: flex-end; padding-top: 2px; }
-    #training-camp .tc-actions .lb-play-btn { width: 200px; }
-    /* HUD 一键结束 (训练营) */
+    #training-camp .tc-hero.selected::after {
+      content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--primary);
+    }
+    /* 底部: 大进入按钮 (拇指区, 整行) */
+    #training-camp .tc-actions {
+      grid-area: actions; display: flex; justify-content: center; align-items: flex-end;
+      padding: 18px 0 4px;
+    }
+    #training-camp .tc-start {
+      width: min(340px, 80%); height: 58px; font-size: 16px; letter-spacing: .3em;
+      clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
+    }
+    /* 矮屏压缩 (零溢出铁律) */
+    @media (max-height: 400px) {
+      #training-camp .tc-main { padding: 12px 20px 10px; gap: 0; }
+      #training-camp .tc-config { gap: 10px; padding-right: 18px; }
+      #training-camp .tc-hero-sec { padding-left: 18px; }
+      #training-camp .tc-opt { height: 40px; min-width: 54px; padding: 0 12px; font-size: 12px; }
+      #training-camp .tc-hero img { width: clamp(36px, 7vh, 52px); height: clamp(36px, 7vh, 52px); }
+      #training-camp .tc-hero .tc-hn { font-size: 11px; }
+      #training-camp .tc-start { height: 50px; }
+      #training-camp .lb-back-btn { height: 42px; font-size: 13px; }
+    }
     #btn-training-end {
       position: fixed; right: max(14px, env(safe-area-inset-right)); top: max(14px, env(safe-area-inset-top));
       z-index: 900; height: 48px; padding: 0 22px; cursor: pointer;
@@ -1821,12 +1868,13 @@
   </div>
   <!-- 训练营设置浮层 v0.88 (ADR-0008): 对手/规则/英雄配置 — 一屏装下, 零溢出 -->
   <div id="training-camp" class="overlay hidden">
-    <div class="tc-card">
-      <div>
-        <div class="tc-title">训练营</div>
-        <div class="tc-sub">自由练习 · 无胜负 · 我方技能无限冷却</div>
-      </div>
-      <div class="tc-row">
+    <div class="lb-top">
+      <button class="lb-back-btn" id="btn-tc-back">返回大厅</button>
+      <span class="tc-title">训练营</span>
+      <span class="tc-tag">自由练习 · 无胜负 · 无限冷却</span>
+    </div>
+    <div class="tc-main">
+      <div class="tc-config">
         <div class="tc-col">
           <span class="tc-k">对手</span>
           <div class="tc-opts" id="tc-opp">
@@ -1852,13 +1900,12 @@
           </div>
         </div>
       </div>
-      <div>
+      <div class="tc-hero-sec">
         <span class="tc-k">对手英雄</span>
         <div class="tc-hero-row" id="tc-hero-list"></div>
       </div>
       <div class="tc-actions">
-        <button class="ov-btn" id="btn-tc-back">返回大厅</button>
-        <button class="lb-play-btn" id="btn-tc-start">进入训练营</button>
+        <button class="lb-play-btn tc-start" id="btn-tc-start">进入训练营</button>
       </div>
     </div>
   </div>

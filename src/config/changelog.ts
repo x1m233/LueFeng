@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.97.1';
+export const CURRENT_VERSION = '0.97.2';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,14 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.97.2',
+    title: '训练营界面重做',
+    items: [
+      '训练营设置页改为全屏沉浸式，与选人/大厅统一风格',
+      '新增醒目返回按钮（左上角），手机横屏操作优化：大按钮、横排英雄卡、底部大进入键',
+    ],
+  },
   {
     version: '0.97.1',
     title: '新英雄：刘泽中（幻术师）',
