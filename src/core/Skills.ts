@@ -31,6 +31,8 @@ export interface SkillContext {
   emitEffect: (effect: SkillEffectData) => void;
   /** 召唤物 (刘泽中幻术 v0.95.0): clone=攻击分身 / decoy=欺骗假身; 未注入=不支持 (服务器/模拟层注入) */
   emitSummon?: (opts: SummonCreateOpts) => void;
+  /** 当前移动输入方向 (刘泽中二技能 v0.97.3: 逃跑方向=摇杆方向; 未注入/零向量则用英雄最后移动方向) */
+  escapeDir?: Vec2;
 }
 
 /** 技能执行器 */
@@ -48,7 +50,9 @@ export class SkillExecutor {
     // 执行技能
     const success = this.execute(index, ctx);
     if (success) {
-      hero.startCooldown(index);
+      // 刘泽中二技能充能释放 (v0.97.3): 充能 > 0 不启动冷却, 充能用尽才进 CD 回充
+      const chargeCast = hero.id === 'liuzezhong' && index === 1 && hero._lzzCharges > 0;
+      if (!chargeCast) hero.startCooldown(index);
     }
     return success;
   }
@@ -285,19 +289,21 @@ export class SkillExecutor {
         ctx.emitEffect({ type: 'aoe-burst', pos: { ...hero.pos }, radius: 30, color: 0x55b8ff, team: hero.team, duration: 0.4, skillId: 'lzz-s1' });
         return true;
       }
-      case 1: { // 诱饵幻象: 原地留假身 (5s, 受击 3 次消失) + 本体向远离目标方向闪现 120px 脱身
+      case 1: { // 诱饵幻象 (v0.97.3 重做): 原地假身 (5s, 受击 3 次) + 本体按摇杆方向冲刺逃跑
+        // 逃跑方向: 摇杆当前方向 → 最后移动方向 → 面向反方向 (兜底); 每段 0.6s, 多次释放时长累加 (充能 3 次)
         ctx.emitSummon?.({ kind: 'decoy', pos: { ...hero.pos }, life: 5, damageRatio: 0, hitsLeft: 3 });
-        if (target && target.isAlive) {
-          // 远离目标方向 (被贴脸时脱身; 依赖目标位置而非 facing, 更可靠)
-          const dx = hero.pos.x - target.pos.x;
-          const dy = hero.pos.y - target.pos.y;
-          const len = Math.hypot(dx, dy) || 1;
-          hero.pos.x += (dx / len) * 120;
-          hero.pos.y += (dy / len) * 120;
+        const ex = ctx.escapeDir?.x || hero._lzzLastMoveX || 0;
+        const ey = ctx.escapeDir?.y || hero._lzzLastMoveY || 0;
+        if (ex === 0 && ey === 0) {
+          hero._lzzEscapeDirX = -Math.cos(hero.facing);
+          hero._lzzEscapeDirY = -Math.sin(hero.facing);
         } else {
-          hero.pos.x -= Math.cos(hero.facing) * 120;
-          hero.pos.y -= Math.sin(hero.facing) * 120;
+          const len = Math.hypot(ex, ey) || 1;
+          hero._lzzEscapeDirX = ex / len;
+          hero._lzzEscapeDirY = ey / len;
         }
+        hero._lzzEscapeTime += 0.6; // 单段逃跑时长 (累加)
+        if (hero._lzzCharges > 0) hero._lzzCharges--;
         ctx.emitEffect({ type: 'dash', pos: { ...hero.pos }, color: 0x55b8ff, team: hero.team, duration: 0.3, skillId: 'lzz-s2' });
         return true;
       }

@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.97.2';
+export const CURRENT_VERSION = '0.97.3';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,13 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.97.3',
+    title: '刘泽中二技能重做：摇杆方向脱身',
+    items: [
+      '刘泽中「诱饵幻象」重做：原地留假身，本体按摇杆方向冲刺脱身（可连放 3 次，时长累加，无摇杆时按最后移动方向）',
+    ],
+  },
   {
     version: '0.97.2',
     title: '训练营界面重做',

@@ -154,7 +154,7 @@ export class MatchSim {
 
   /** 蓝色方 (玩家A) 大招/技能 */
   private castBlue(input: NetInput): void {
-    const ctx: SkillContext = { caster: this.blue, target: this.red, emitEffect: (e) => pushSkillEvent(this.events, e), emitSummon: (o: SummonCreateOpts) => this.summons.create(this.blue, o) };
+    const ctx: SkillContext = { caster: this.blue, target: this.red, escapeDir: { x: input.moveX, y: input.moveY }, emitEffect: (e) => pushSkillEvent(this.events, e), emitSummon: (o: SummonCreateOpts) => this.summons.create(this.blue, o) };
     if (input.skill1) SkillExecutor.cast(0, ctx);
     if (input.skill2) SkillExecutor.cast(1, ctx);
     this.handleUlt(this.blue, input, ctx, () => (this.blueUltHeld = input.skillUlt), () => this.blueUltHeld);
@@ -162,7 +162,7 @@ export class MatchSim {
 
   /** 红色方 (玩家B) 大招/技能 */
   private castRed(input: NetInput): void {
-    const ctx: SkillContext = { caster: this.red, target: this.blue, emitEffect: (e) => pushSkillEvent(this.events, e), emitSummon: (o: SummonCreateOpts) => this.summons.create(this.red, o) };
+    const ctx: SkillContext = { caster: this.red, target: this.blue, escapeDir: { x: input.moveX, y: input.moveY }, emitEffect: (e) => pushSkillEvent(this.events, e), emitSummon: (o: SummonCreateOpts) => this.summons.create(this.red, o) };
     if (input.skill1) SkillExecutor.cast(0, ctx);
     if (input.skill2) SkillExecutor.cast(1, ctx);
     this.handleUlt(this.red, input, ctx, () => (this.redUltHeld = input.skillUlt), () => this.redUltHeld);

@@ -150,6 +150,7 @@ export class TSMatch {
       target: this.enemy,
       emitEffect: (eff: SkillEffectData) => this.pushSkillEvent(eff),
       emitSummon: (o: SummonCreateOpts) => this.summons.create(this.player, o),
+      escapeDir: { x: input.moveX, y: input.moveY }, // v0.97.3 刘泽中二技能逃跑方向=摇杆方向
     };
     if (input.skill1) SkillExecutor.cast(0, playerCtx);
     if (input.skill2) SkillExecutor.cast(1, playerCtx);

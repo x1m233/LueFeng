@@ -246,6 +246,7 @@ export class TeamSim {
       const ctx: SkillContext = {
         caster: this.heroes[i],
         target,
+        escapeDir: { x: input.moveX, y: input.moveY }, // v0.97.3 刘泽中二技能逃跑方向=摇杆方向
         emitEffect: (e) => pushSkillEvent(this.events, e),
         emitSummon: (o: SummonCreateOpts) => this.summons.create(this.heroes[i], o),
       };
