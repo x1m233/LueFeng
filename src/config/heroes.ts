@@ -109,4 +109,32 @@ export const HEROES: Record<HeroId, HeroDef> = {
       { id: 'whz-passive', name: '猎杀', type: 'passive', cooldown: 0, manaCost: 0, description: '普攻命中后造成额外20%伤害' },
     ],
   },
+
+  // 刘泽中 · 魅惑型 (v0.95.0 新英雄): 幻术分身/假身 + 魅惑控制 — 首个召唤物英雄 (用户拍板方案)
+  // 占位立绘: AI-1 抠图素材到位后替换 (素材/英雄原图/刘泽中原图.jpg 已有)
+  liuzezhong: {
+    id: 'liuzezhong',
+    name: '刘泽中',
+    title: '魅影幻术',
+    portrait: '/assets/heroes/liuzezhong-portrait.webp',
+    avatar: '/assets/heroes/liuzezhong-avatar.webp',
+    role: 'illusion',
+    counterText: '魅惑型 — 幻术分身与魅惑控制，克制爆发型英雄',
+    stats: {
+      maxHp: 450,
+      hpRegen: 2,
+      moveSpeed: 310,
+      attackDamage: 55,
+      attackRange: 260,
+      attackSpeed: 1.3,
+      armor: 0.08,
+      lifesteal: 0,
+    },
+    skills: [
+      { id: 'lzz-s1', name: '幻影分身', type: 'active-small', cooldown: 10, manaCost: 0, description: '召唤 1 个分身，自动攻击当前目标（本体 50% 伤害），持续 5 秒' },
+      { id: 'lzz-s2', name: '诱饵幻象', type: 'active-small', cooldown: 9, manaCost: 0, description: '原地留下假身欺骗敌人，本体向后闪现脱身' },
+      { id: 'lzz-ult', name: '魅影乱舞', type: 'active-ultimate', cooldown: 14, manaCost: 0, description: '魅惑目标 1.5 秒，并召唤 2 个分身围攻（本体 40% 伤害）' },
+      { id: 'lzz-passive', name: '幻心', type: 'passive', cooldown: 0, manaCost: 0, description: '分身/假身在场时，本体伤害提升 12%' },
+    ],
+  },
 };

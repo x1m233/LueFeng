@@ -13,6 +13,7 @@ export const HERO_COLOR: Record<string, number> = {
   zhangxuanhao: 0x60a060, // 大地绿
   huyufan: 0xffc84a, // 追猎黄
   wanghaozhe: 0x9a5aff, // 暗影紫
+  liuzezhong: 0x55b8ff, // 幻术冰蓝 (v0.95.0 刘泽中)
 };
 
 /** 粒子 (命中飞溅/拖尾/升腾): 逻辑数组 + 共享 Graphics 单次重画, 不逐粒子建对象 */

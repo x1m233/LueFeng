@@ -4,6 +4,7 @@
 
 import type { Hero } from './Hero';
 import type { Vec2 } from './types';
+import type { SummonCreateOpts } from './Summons';
 
 /** 技能效果类型 (供渲染层消费) */
 export type SkillEffectType = 'dash' | 'slash' | 'aoe-burst' | 'ground-slam' | 'shield' | 'heal' | 'burn' | 'wave';
@@ -28,6 +29,8 @@ export interface SkillContext {
   target: Hero | null;
   /** 产生视觉效果 (供渲染层处理) */
   emitEffect: (effect: SkillEffectData) => void;
+  /** 召唤物 (刘泽中幻术 v0.95.0): clone=攻击分身 / decoy=欺骗假身; 未注入=不支持 (服务器/模拟层注入) */
+  emitSummon?: (opts: SummonCreateOpts) => void;
 }
 
 /** 技能执行器 */
@@ -35,6 +38,8 @@ export class SkillExecutor {
   /** 释放技能 (direction 已废弃: 武小钧大招 v0.53.2 重做为自动锁敌, 不再使用方向; 保留参数仅为向后兼容) */
   static cast(index: number, ctx: SkillContext, _direction?: Vec2): boolean {
     const hero = ctx.caster;
+    // 魅惑中不能放技能 (刘泽中幻术 v0.95.0): 模拟层先 cast 后 tick, 输入清空拦不住技能, 在唯一入口拦截
+    if (hero._charmed) return false;
     if (!hero.canCastSkill(index)) return false;
 
     const skill = hero.def.skills[index];
@@ -61,6 +66,8 @@ export class SkillExecutor {
         return this.executeHuyufan(index, hero, target, ctx);
       case 'wanghaozhe':
         return this.executeWanghaozhe(index, hero, target, ctx);
+      case 'liuzezhong':
+        return this.executeLiuzezhong(index, hero, target, ctx);
       default:
         return false;
     }
@@ -262,6 +269,50 @@ export class SkillExecutor {
         hero.invisible = true;
         hero.invisibleTimer = 1.5;
         ctx.emitEffect({ type: 'dash', pos: { ...hero.pos }, color: 0x9a5aff, team: hero.team, duration: 0.4, skillId: 'whz-ult' });
+        return true;
+      }
+      default:
+        return false;
+    }
+  }
+
+  // --- 刘泽中 技能 (v0.95.0 魅惑型幻术: 分身/假身/魅惑) ---
+
+  private static executeLiuzezhong(index: number, hero: Hero, target: Hero | null, ctx: SkillContext): boolean {
+    switch (index) {
+      case 0: { // 幻影分身: 召唤 1 分身 (本体 50% 攻击, 5s) 自动攻击当前目标
+        ctx.emitSummon?.({ kind: 'clone', pos: { ...hero.pos }, life: 5, damageRatio: 0.5 });
+        ctx.emitEffect({ type: 'aoe-burst', pos: { ...hero.pos }, radius: 30, color: 0x55b8ff, team: hero.team, duration: 0.4, skillId: 'lzz-s1' });
+        return true;
+      }
+      case 1: { // 诱饵幻象: 原地留假身 (5s, 受击 3 次消失) + 本体向远离目标方向闪现 120px 脱身
+        ctx.emitSummon?.({ kind: 'decoy', pos: { ...hero.pos }, life: 5, damageRatio: 0, hitsLeft: 3 });
+        if (target && target.isAlive) {
+          // 远离目标方向 (被贴脸时脱身; 依赖目标位置而非 facing, 更可靠)
+          const dx = hero.pos.x - target.pos.x;
+          const dy = hero.pos.y - target.pos.y;
+          const len = Math.hypot(dx, dy) || 1;
+          hero.pos.x += (dx / len) * 120;
+          hero.pos.y += (dy / len) * 120;
+        } else {
+          hero.pos.x -= Math.cos(hero.facing) * 120;
+          hero.pos.y -= Math.sin(hero.facing) * 120;
+        }
+        ctx.emitEffect({ type: 'dash', pos: { ...hero.pos }, color: 0x55b8ff, team: hero.team, duration: 0.3, skillId: 'lzz-s2' });
+        return true;
+      }
+      case 2: { // 魅影乱舞: 魅惑目标 1.5s (不能攻击/放技能, 被牵着走向自己) + 召唤 2 分身 (40% 攻击, 6s) 围攻
+        // 射程 450 限制 (超出不打不耗冷却, 避免全图硬控过强)
+        if (!target || !target.isAlive) return false;
+        const dist = Math.hypot(target.pos.x - hero.pos.x, target.pos.y - hero.pos.y);
+        if (dist > 450) return false;
+        target._charmed = true;
+        target._charmedTimer = 1.5;
+        target._charmSource = hero;
+        target._charmPos = { x: hero.pos.x, y: hero.pos.y };
+        ctx.emitSummon?.({ kind: 'clone', pos: { x: hero.pos.x - 60, y: hero.pos.y }, life: 6, damageRatio: 0.4 });
+        ctx.emitSummon?.({ kind: 'clone', pos: { x: hero.pos.x + 60, y: hero.pos.y }, life: 6, damageRatio: 0.4 });
+        ctx.emitEffect({ type: 'aoe-burst', pos: { ...hero.pos }, radius: 60, color: 0x55b8ff, team: hero.team, duration: 0.6, skillId: 'lzz-ult' });
         return true;
       }
       default:

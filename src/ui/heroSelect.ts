@@ -11,7 +11,7 @@ export interface HeroSelectCallbacks {
   toast(msg: string): void;
 }
 
-const ROLE_LABEL: Record<string, string> = { burst: '爆发型', sustain: '持续型', marksman: '射手型', assassin: '刺客型' };
+const ROLE_LABEL: Record<string, string> = { burst: '爆发型', sustain: '持续型', marksman: '射手型', assassin: '刺客型', illusion: '魅惑型' };
 const STAT_MAX: Record<string, number> = { maxHp: 1000, attackDamage: 100, attackSpeed: 1.6, moveSpeed: 400 };
 
 // 第三套 · 双色意象风技能图标 (V3 设计稿内联 SVG, viewBox 0-48; 与对局 HUD HudButtons 同源)
@@ -37,6 +37,11 @@ const SKILL_ICONS: Record<string, string> = {
   'whz-s2': IC('<polygon points="12,40 26,26 32,32 18,46" fill="#9a4dff"/><polygon points="18,46 32,32 28,36 24,46" fill="#6f2fbf"/><line x1="30" y1="20" x2="38" y2="12" stroke="#c9a3ff" stroke-width="2"/><line x1="34" y1="24" x2="42" y2="18" stroke="#c9a3ff" stroke-width="2"/><line x1="38" y1="30" x2="44" y2="24" stroke="#c9a3ff" stroke-width="2"/>'),
   'whz-ult': IC('<polygon points="24,4 33,9 41,16 44,26 40,36 32,42 24,44 16,42 8,36 4,26 7,16 15,9" fill="none" stroke="#fbbf24" stroke-width="1.5"/><polygon points="14,14 22,10 22,26 14,30" fill="#6f2fbf"/><polygon points="26,18 34,14 34,30 26,34" fill="#9a4dff"/><line x1="22" y1="20" x2="26" y2="22" stroke="#c9a3ff" stroke-width="2"/><line x1="22" y1="25" x2="26" y2="27" stroke="#c9a3ff" stroke-width="2"/><circle cx="34" cy="14" r="1.8" fill="#c9a3ff"/>'),
   'whz-passive': IC('<circle cx="24" cy="24" r="11" stroke="#9a4dff" stroke-width="2"/><line x1="13" y1="24" x2="17" y2="24" stroke="#9a4dff" stroke-width="2"/><line x1="31" y1="24" x2="35" y2="24" stroke="#9a4dff" stroke-width="2"/><line x1="24" y1="13" x2="24" y2="17" stroke="#9a4dff" stroke-width="2"/><line x1="24" y1="31" x2="24" y2="35" stroke="#9a4dff" stroke-width="2"/><circle cx="24" cy="24" r="3.5" fill="#9a4dff"/><line x1="24" y1="24" x2="31" y2="17" stroke="#c9a3ff" stroke-width="2"/>'),
+  // 刘泽中 · 幻术 (冰蓝 #55b8ff / 暗 #2f7fb0 / 高光 #a8ddff; 与 HUD HudButtons 同源)
+  'lzz-s1': IC('<polygon points="12,38 12,18 20,10 20,38" fill="#55b8ff"/><polygon points="24,38 24,16 32,8 32,38" fill="#2f7fb0"/><line x1="16" y1="21" x2="19" y2="23" stroke="#a8ddff" stroke-width="2"/><circle cx="30" cy="12" r="2" fill="#a8ddff"/>'),
+  'lzz-s2': IC('<polygon points="8,38 8,22 16,14 16,38" fill="#2f7fb0"/><circle cx="22" cy="20" r="3.5" fill="#55b8ff"/><circle cx="27" cy="28" r="2.5" fill="#2f7fb0"/><line x1="31" y1="16" x2="40" y2="8" stroke="#a8ddff" stroke-width="2.5"/><polygon points="38,6 43,12 35,12" fill="#a8ddff"/>'),
+  'lzz-ult': IC('<polygon points="24,4 33,9 41,16 44,26 40,36 32,42 24,44 16,42 8,36 4,26 7,16 15,9" fill="none" stroke="#fbbf24" stroke-width="1.5"/><circle cx="20" cy="24" r="5.5" fill="#55b8ff"/><circle cx="28" cy="24" r="5.5" fill="#55b8ff"/><polygon points="15,27 33,27 24,39" fill="#55b8ff"/><circle cx="22" cy="21" r="2" fill="#a8ddff"/><circle cx="27" cy="28" r="1.6" fill="#a8ddff"/><line x1="8" y1="11" x2="14" y2="15" stroke="#a8ddff" stroke-width="2"/><line x1="40" y1="11" x2="34" y2="15" stroke="#a8ddff" stroke-width="2"/>'),
+  'lzz-passive': IC('<circle cx="24" cy="24" r="12" stroke="#55b8ff" stroke-width="2"/><circle cx="24" cy="24" r="7" fill="#2f7fb0"/><path d="M 20 21 A 5 5 0 0 1 28 21 L 24 28 Z" fill="#55b8ff"/><line x1="24" y1="24" x2="31" y2="18" stroke="#a8ddff" stroke-width="2"/>'),
 };
 
 let callbacks: HeroSelectCallbacks | null = null;

@@ -17,6 +17,7 @@ import type { NetEvent } from '../../src/net/protocol';
 // 2v2 共享核心 (上提): TeamSim/TeamMatch/heroSnapshot/事件辅助/输入类型
 import { pushPickupEvents, pushSkillEvent, INTRO_END } from '../../src/core/TeamSim';
 import type { NetInput } from '../../src/core/TeamSim';
+import { SummonManager, type SummonCreateOpts } from '../../src/core/Summons';
 
 // re-export 共享 2v2 核心 — room.ts 等服务器模块继续从 './sim' 引入 (行为零变化)
 export { TeamSim, TeamMatch, emptyInput, heroSnapshot, INTRO_END, type NetInput, type TeamKill } from '../../src/core/TeamSim';
@@ -28,6 +29,8 @@ export class MatchSim {
   readonly match = new Match(3); // 1v1: 先 3 杀获胜
   /** 本 tick 产生的协议事件 (由 room 随快照广播) */
   readonly events: NetEvent[] = [];
+  /** 召唤物 (刘泽中幻术 v0.95.0: 分身/假身; 事件写入 events) */
+  readonly summons = new SummonManager<NetEvent>(this.events);
 
   private blueUltHeld = false;
   private redUltHeld = false;
@@ -103,6 +106,14 @@ export class MatchSim {
       this.hitStop -= dt;
       return;
     }
+    // 攻击目标选择 (刘泽中幻术: 召唤物进候选 — 假身可骗掉对方普攻)
+    const blueCands: Hero[] = [this.red, ...this.summons.byTeam('red').map((s) => s.hero)];
+    const redCands: Hero[] = [this.blue, ...this.summons.byTeam('blue').map((s) => s.hero)];
+    this.blue.attackTarget = this.nearestTarget(blueCands, this.blue);
+    this.red.attackTarget = this.nearestTarget(redCands, this.red);
+    // 被动幻心 (刘泽中): 召唤物在场本体伤害 +12%
+    this.blue._summonBonus = this.summons.hasActive(this.blue) ? 0.12 : 0;
+    this.red._summonBonus = this.summons.hasActive(this.red) ? 0.12 : 0;
     // 入场冻结: 双方冲刺进场阶段不推进战斗 (客户端同步播放入场动画)
     this.introTimer += dt;
     if (this.introTimer < INTRO_END) return;
@@ -118,6 +129,9 @@ export class MatchSim {
     // 被动/持续效果 (灼烧/治疗/噬血)
     SkillExecutor.tickPassives(this.blue, dt);
     SkillExecutor.tickPassives(this.red, dt);
+    // 召唤物推进 (分身追击攻击 / 假身站桩 / 生命倒计时 / 受击计数)
+    this.summons.tick(dt);
+    for (const s of this.summons.list) this.clampHero(s.hero);
 
     // 边界限制 + 环形地图地形碰撞
     this.clampHero(this.blue);
@@ -140,7 +154,7 @@ export class MatchSim {
 
   /** 蓝色方 (玩家A) 大招/技能 */
   private castBlue(input: NetInput): void {
-    const ctx: SkillContext = { caster: this.blue, target: this.red, emitEffect: (e) => pushSkillEvent(this.events, e) };
+    const ctx: SkillContext = { caster: this.blue, target: this.red, emitEffect: (e) => pushSkillEvent(this.events, e), emitSummon: (o: SummonCreateOpts) => this.summons.create(this.blue, o) };
     if (input.skill1) SkillExecutor.cast(0, ctx);
     if (input.skill2) SkillExecutor.cast(1, ctx);
     this.handleUlt(this.blue, input, ctx, () => (this.blueUltHeld = input.skillUlt), () => this.blueUltHeld);
@@ -148,7 +162,7 @@ export class MatchSim {
 
   /** 红色方 (玩家B) 大招/技能 */
   private castRed(input: NetInput): void {
-    const ctx: SkillContext = { caster: this.red, target: this.blue, emitEffect: (e) => pushSkillEvent(this.events, e) };
+    const ctx: SkillContext = { caster: this.red, target: this.blue, emitEffect: (e) => pushSkillEvent(this.events, e), emitSummon: (o: SummonCreateOpts) => this.summons.create(this.red, o) };
     if (input.skill1) SkillExecutor.cast(0, ctx);
     if (input.skill2) SkillExecutor.cast(1, ctx);
     this.handleUlt(this.red, input, ctx, () => (this.redUltHeld = input.skillUlt), () => this.redUltHeld);
@@ -172,6 +186,20 @@ export class MatchSim {
     } else if (input.skillUlt) {
       SkillExecutor.cast(2, ctx);
     }
+  }
+
+  /** 候选里最近的存活目标 (刘泽中幻术: 假身/分身可被锁定) */
+  private nearestTarget(cands: Hero[], me: Hero): { pos: { x: number; y: number }; takeDamage: (dmg: number) => void } | null {
+    let best: Hero | null = null;
+    let bestD = Infinity;
+    for (const c of cands) {
+      if (c.state !== 'alive') continue;
+      const d = Math.hypot(c.pos.x - me.pos.x, c.pos.y - me.pos.y);
+      if (d < bestD) { bestD = d; best = c; }
+    }
+    if (!best) return null;
+    const victim = best;
+    return { pos: victim.pos, takeDamage: (dmg: number) => victim.takeDamage(dmg) };
   }
 
   /** 地形边界夹取: 矩形边界 + 环形地图碰撞检测 + 掩体碰撞 (v0.75.0) */

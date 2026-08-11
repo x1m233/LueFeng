@@ -5,7 +5,8 @@
 
 import { Hero } from './Hero';
 import { HEROES } from '@config/heroes';
-import { SimpleAI, randomEnemyHeroId } from './AI';
+import { randomEnemyHeroId } from './AI';
+import { TeamAI } from './TeamAI';
 import { SkillExecutor } from './Skills';
 import type { SkillEffectData } from './Skills';
 import { PickupManager, HEAL_AMOUNT, SUPER_HEAL_AMOUNT } from './Pickups';
@@ -16,6 +17,7 @@ import type { MapId } from './MapDef';
 import type { HeroId } from './types';
 import type { AIDifficulty } from './AIState';
 import type { WasmInput, WasmEvent } from './SimTypes';
+import { SummonManager, type SummonCreateOpts } from './Summons';
 
 export interface TSMatchOptions {
   playerId: HeroId;
@@ -47,7 +49,7 @@ export class TSMatch {
   winner: 'player' | 'enemy' | 'draw' | null = null;
   pickups: { x: number; y: number; isSuper: boolean }[] = [];
 
-  private ai: SimpleAI | null;
+  private ai: TeamAI | null;
   private match: Match;
   /** 训练营模式标记 (由选项推导, 供渲染层判断) */
   readonly trainingMode: boolean;
@@ -78,6 +80,8 @@ export class TSMatch {
   private prevUltHeld = false;
   /** 本帧待发事件 (onDamaged/onAttack/技能/击杀/血包 统一收集, step 末尾 flush) */
   private pending: WasmEvent[] = [];
+  /** 召唤物 (刘泽中幻术 v0.95.0: 分身/假身; 事件写入 pending) */
+  private summons = new SummonManager<WasmEvent>(this.pending);
 
   constructor(opts: TSMatchOptions, player: Hero) {
     this.player = player;
@@ -90,8 +94,8 @@ export class TSMatch {
     this.match = this.trainingMode ? new Match(Number.MAX_SAFE_INTEGER) : new Match(3);
     this.enemyHeroId = opts.enemyHeroId ?? randomEnemyHeroId(opts.playerId);
     this.enemy = new Hero(HEROES[this.enemyHeroId], 'red', this.map.redSpawn);
-    // 木桩无 AI (站桩目标); AI 陪练正常构建
-    this.ai = this.trainingDummy ? null : new SimpleAI(this.enemy, this.player, opts.difficulty);
+    // 木桩无 AI (站桩目标); AI 陪练正常构建 (可变目标: 玩家或召唤物, 假身可骗 AI)
+    this.ai = this.trainingDummy ? null : new TeamAI(this.enemy, opts.difficulty);
     this.pickupMgr = new PickupManager(this.map);
 
     // v0.75.0 掩体 LOS: 普攻被掩体截断则命中失败 (双端同逻辑)
@@ -145,6 +149,7 @@ export class TSMatch {
       caster: this.player,
       target: this.enemy,
       emitEffect: (eff: SkillEffectData) => this.pushSkillEvent(eff),
+      emitSummon: (o: SummonCreateOpts) => this.summons.create(this.player, o),
     };
     if (input.skill1) SkillExecutor.cast(0, playerCtx);
     if (input.skill2) SkillExecutor.cast(1, playerCtx);
@@ -166,9 +171,24 @@ export class TSMatch {
       this.player.skillCooldowns = [0, 0, 0];
     }
 
-    // 敌方 AI (血包快照喂入, 供抢包/守包/保命寻包决策); 木桩无 AI 站桩空输入
+    // 敌人目标选择 (刘泽中幻术: 玩家真身 + 玩家召唤物最近者 — 假身可骗掉敌人攻击/AI 走位)
+    const cands: Hero[] = [this.player, ...this.summons.byTeam('blue').map((s) => s.hero)];
+    let bestTarget: Hero | null = null;
+    let bestDist = Infinity;
+    for (const c of cands) {
+      if (c.state !== 'alive') continue;
+      const d = Math.hypot(c.pos.x - this.enemy.pos.x, c.pos.y - this.enemy.pos.y);
+      if (d < bestDist) { bestDist = d; bestTarget = c; }
+    }
+    this.enemy.attackTarget = bestTarget
+      ? { pos: bestTarget.pos, takeDamage: (dmg: number) => bestTarget.takeDamage(dmg) }
+      : null;
+    // 被动幻心 (刘泽中): 召唤物在场本体伤害 +12%
+    this.player._summonBonus = this.summons.hasActive(this.player) ? 0.12 : 0;
+    // 敌方 AI (可变目标: 玩家或召唤物最近者, 让假身能骗 AI 走位; 木桩无 AI 站桩空输入)
     let aiInput = { moveX: 0, moveY: 0, skill1: false, skill2: false, skillUlt: false, attack: false };
     if (!this.trainingDummy) {
+      this.ai!.setTarget(bestTarget);
       this.ai!.setPickups(
         this.pickupMgr.pickups.filter((p) => !p.consumed).map((p) => ({ x: p.pos.x, y: p.pos.y, isSuper: !!p.isSuper })),
       );
@@ -176,8 +196,9 @@ export class TSMatch {
     }
     const enemyCtx = {
       caster: this.enemy,
-      target: this.player,
+      target: bestTarget,
       emitEffect: (eff: SkillEffectData) => this.pushSkillEvent(eff),
+      emitSummon: (o: SummonCreateOpts) => this.summons.create(this.enemy, o),
     };
     if (aiInput.skill1) SkillExecutor.cast(0, enemyCtx);
     if (aiInput.skill2) SkillExecutor.cast(1, enemyCtx);
@@ -189,7 +210,7 @@ export class TSMatch {
     SkillExecutor.tickPassives(this.enemy, dt);
 
     // 边界限制 (环形地图额外限制: 环形跑道/岛/桥 地形碰撞; v0.75.0 掩体碰撞)
-    for (const hero of [this.player, this.enemy]) {
+    for (const hero of [this.player, this.enemy, ...this.summons.list.map((s) => s.hero)]) {
       if (this.map.id === 'ring') {
         clampRingPosition(this.map, hero.pos);
       } else {
@@ -198,6 +219,9 @@ export class TSMatch {
       }
       clampObstacles(this.map, hero.pos);
     }
+
+    // 召唤物推进 (分身追击攻击 / 假身站桩 / 生命倒计时 / 受击计数)
+    this.summons.tick(dt);
 
     // v0.83.0 修复: 死亡复活 (此前只递减 respawnTimer 无人调用 respawn — AI/玩家死后永不复活)
     // 对齐服务器 sim.ts 逻辑: 倒计时归零 → 回出生点满血复活
@@ -294,6 +318,7 @@ export class TSMatch {
     // TS 模拟无外部资源, 仅清引用
     this.player.attackTarget = null;
     this.enemy.attackTarget = null;
+    this.summons.clear();
   }
 
   /** 训练统计: 技能命中次数 (命中总数 - 普攻命中数) */

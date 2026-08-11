@@ -14,6 +14,7 @@ import type { PickupEffectData } from './Pickups';
 import { HEROES } from '@config/heroes';
 import type { HeroId } from './types';
 import type { NetEvent, NetHeroSnap } from '../net/protocol';
+import { SummonManager, type SummonCreateOpts } from './Summons';
 
 /** 入场冻结时长 (秒) — 与客户端入场动画对齐 */
 export const INTRO_END = 3.1;
@@ -139,8 +140,10 @@ export class TeamSim {
 
   private readonly map: MapDef;
   private readonly pickups: PickupManager;
-  /** 手动锁定的敌人索引 (null=自动最近; 对齐 Rust lock) */
-  private lock: (number | null)[] = [null, null, null, null];
+  /** 手动锁定的敌人 (null=自动最近; 目标可为召唤物, 对齐 Rust lock) */
+  private lock: (Hero | null)[] = [null, null, null, null];
+  /** 召唤物 (刘泽中幻术 v0.95.0: 分身/假身; 事件写入 events) */
+  readonly summons = new SummonManager<NetEvent>(this.events);
   private prevUltHeld: boolean[] = [false, false, false, false];
   /** 每英雄最后攻击者 (击杀归属=最后一击者) */
   private lastAttacker: number[] = [-1, -1, -1, -1];
@@ -216,30 +219,36 @@ export class TeamSim {
       const inp = inputs[i];
       if (inp?.switchTarget) this.switchLock(i);
     }
-    // 2. 解析本帧锁定目标 → 同步普攻目标 (attackTarget 携带锁定目标位置, 快照数据源)
+    // 2. 解析本帧锁定目标 → 同步普攻目标 (attackTarget 携带锁定目标位置, 快照数据源; 目标可为召唤物)
     const locks = this.resolveAllLocks();
     for (let i = 0; i < 4; i++) {
-      const t = locks[i];
-      if (t !== null) {
-        const victim = this.heroes[t];
+      const victim = locks[i];
+      if (victim) {
+        const vi = this.heroes.indexOf(victim); // 真身才有归属记录 (召唤物击杀不记个人, 队伍分照常)
         this.heroes[i].attackTarget = {
           pos: victim.pos,
           takeDamage: (dmg: number) => {
-            this.lastAttacker[t] = i;
+            if (vi >= 0) this.lastAttacker[vi] = i;
             victim.takeDamage(dmg);
           },
         };
       } else {
         this.heroes[i].attackTarget = null;
       }
+      // 被动幻心 (刘泽中): 召唤物在场本体伤害 +12%
+      this.heroes[i]._summonBonus = this.summons.hasActive(this.heroes[i]) ? 0.12 : 0;
     }
     // 3. 技能释放 + 英雄推进 (每个英雄按自己锁定目标施放)
     for (let i = 0; i < 4; i++) {
       const input = inputs[i] ?? emptyInput();
-      const t = locks[i];
-      const target = t !== null ? this.heroes[t] : null;
-      const markHit = (): void => { if (t !== null) this.lastAttacker[t] = i; };
-      const ctx: SkillContext = { caster: this.heroes[i], target, emitEffect: (e) => pushSkillEvent(this.events, e) };
+      const target = locks[i];
+      const markHit = (): void => { if (target) { const vi = this.heroes.indexOf(target); if (vi >= 0) this.lastAttacker[vi] = i; } };
+      const ctx: SkillContext = {
+        caster: this.heroes[i],
+        target,
+        emitEffect: (e) => pushSkillEvent(this.events, e),
+        emitSummon: (o: SummonCreateOpts) => this.summons.create(this.heroes[i], o),
+      };
       if (input.skill1 && SkillExecutor.cast(0, ctx)) markHit();
       if (input.skill2 && SkillExecutor.cast(1, ctx)) markHit();
       // 大招: 方向型=按住瞄准松开释放; 非方向型=按下即释放
@@ -257,8 +266,11 @@ export class TeamSim {
     }
     // 4. 被动/持续效果 (灼烧/治疗/噬血)
     for (let i = 0; i < 4; i++) SkillExecutor.tickPassives(this.heroes[i], dt);
-    // 5. 边界限制
+    // 4.5 召唤物推进 (分身追击攻击 / 假身站桩 / 生命倒计时 / 受击计数)
+    this.summons.tick(dt);
+    // 5. 边界限制 (真身 + 召唤物)
     for (let i = 0; i < 4; i++) this.clampHero(this.heroes[i]);
+    for (const s of this.summons.list) this.clampHero(s.hero);
     // 6. 血包 (4 英雄)
     this.pickups.tick(this.heroes, (_hero, eff) => pushPickupEvents(this.events, eff), dt);
     // 7. 死亡复活
@@ -279,40 +291,45 @@ export class TeamSim {
   }
 
   /** 解析全部英雄本帧锁定目标 (手动锁定存活则保持; 否则自动最近) */
-  private resolveAllLocks(): (number | null)[] {
-    const locks: (number | null)[] = [null, null, null, null];
+  private resolveAllLocks(): (Hero | null)[] {
+    const locks: (Hero | null)[] = [null, null, null, null];
     for (let i = 0; i < 4; i++) locks[i] = this.resolveTarget(i);
     return locks;
   }
 
-  private resolveTarget(i: number): number | null {
+  private resolveTarget(i: number): Hero | null {
     const lock = this.lock[i];
-    if (lock !== null && lock >= 0 && lock < 4 && this.heroes[lock].state === 'alive') return lock;
+    if (lock && lock.state === 'alive') return lock;
     return this.nearestEnemy(i);
   }
 
-  private nearestEnemy(i: number): number | null {
+  /** 目标候选: 对侧真身 + 对侧召唤物 (刘泽中幻术 — 假身可骗掉敌人攻击) */
+  private targetCandidates(i: number): Hero[] {
+    const myTeam = this.heroes[i].team;
+    const foes = this.heroes.filter((h) => h.team !== myTeam && h.state === 'alive');
+    const summs = this.summons.byTeam(myTeam === 'blue' ? 'red' : 'blue').map((s) => s.hero);
+    return [...foes, ...summs];
+  }
+
+  private nearestEnemy(i: number): Hero | null {
     const me = this.heroes[i];
-    const enemies: number[] = i < 2 ? [2, 3] : [0, 1];
-    let best: number | null = null;
+    let best: Hero | null = null;
     let bestD = Infinity;
-    for (const e of enemies) {
-      if (this.heroes[e].state !== 'alive') continue;
-      const d = Math.hypot(this.heroes[e].pos.x - me.pos.x, this.heroes[e].pos.y - me.pos.y);
+    for (const e of this.targetCandidates(i)) {
+      const d = Math.hypot(e.pos.x - me.pos.x, e.pos.y - me.pos.y);
       if (d < bestD) { bestD = d; best = e; }
     }
     return best;
   }
 
-  /** 切换锁定到另一个存活的敌方英雄 (手动优先; 目标死亡后回自动最近) */
+  /** 切换锁定到另一个存活的敌方目标 (手动优先; 目标死亡后回自动最近) */
   private switchLock(i: number): void {
-    const enemies: number[] = i < 2 ? [2, 3] : [0, 1];
-    const cur = this.lock[i];
-    const alive = enemies.filter((e) => this.heroes[e].state === 'alive');
+    const alive = this.targetCandidates(i);
     if (alive.length === 0) {
       this.lock[i] = null;
       return;
     }
+    const cur = this.lock[i];
     const other = alive.find((e) => e !== cur);
     this.lock[i] = other !== undefined ? other : alive[0];
   }
@@ -329,6 +346,7 @@ export function heroSnapshot(h: Hero): NetHeroSnap {
   return {
     id: h.id,
     name: h.def.name,
+    team: h.team, // v0.95.0: 召唤物渲染区分蓝/红
     pos: { x: h.pos.x, y: h.pos.y },
     facing: h.facing,
     hp: Math.round(h.hp),

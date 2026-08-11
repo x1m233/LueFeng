@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.97.0';
+export const CURRENT_VERSION = '0.97.1';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,14 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.97.1',
+    title: '新英雄：刘泽中（幻术师）',
+    items: [
+      '新英雄刘泽中登场：幻影分身（S1）、诱饵幻象（S2）、魅影乱舞（大招）、幻术光晕（被动）',
+      '召唤物系统上线：分身追击攻击，假身可骗掉敌人攻击',
+    ],
+  },
   {
     version: '0.97.0',
     title: '战役模式暂时下架（独立开发中）',

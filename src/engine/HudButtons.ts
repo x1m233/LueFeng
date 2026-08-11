@@ -209,6 +209,7 @@ export class HudButtons {
     const pal = this.hero.id === 'wuxiaojun' ? { m: 0xff6a00, d: 0xc75a00, l: 0xffd9a0 }
       : this.hero.id === 'huyufan' ? { m: 0xffc84a, d: 0xc78a1a, l: 0xffd166 }
       : this.hero.id === 'wanghaozhe' ? { m: 0x9a4dff, d: 0x6f2fbf, l: 0xc9a3ff }
+      : this.hero.id === 'liuzezhong' ? { m: 0x55b8ff, d: 0x2f7fb0, l: 0xa8ddff }
       : { m: 0x60a060, d: 0x3f7a3f, l: 0xb0d8b0 };
     const m2 = this.hero.id === 'zhangxuanhao' ? 0x4a8f4a : pal.m; // 张轩浩中层色
     const idx = this.hero.def.skills.indexOf(btn.def);
@@ -321,6 +322,29 @@ export class HudButtons {
           line(22, 20, 26, 22, pal.l, 2);
           line(22, 25, 26, 27, pal.l, 2);
           g.circle(10 * s, -10 * s, 1.8 * s).fill({ color: pal.l }); // 背刺高光点
+        }
+        break;
+      case 'liuzezhong':
+        if (idx === 0) { // 幻影分身: 双影错位 (后影实体 + 前影暗部) + 高光
+          poly([[12, 38], [12, 18], [20, 10], [20, 38]], pal.m);
+          poly([[24, 38], [24, 16], [32, 8], [32, 38]], pal.d);
+          line(16, 21, 19, 23, pal.l, 2);
+          g.circle(6 * s, -12 * s, 2 * s).fill({ color: pal.l }); // 前影高光点
+        } else if (idx === 1) { // 诱饵幻象: 假身 + 烟雾飘散 + 向后闪现轨迹
+          poly([[8, 38], [8, 22], [16, 14], [16, 38]], pal.d);
+          g.circle(-2 * s, -4 * s, 3.5 * s).fill({ color: pal.m }); // 烟雾团
+          g.circle(3 * s, 4 * s, 2.5 * s).fill({ color: pal.d });
+          line(31, 16, 40, 8, pal.l, 2.5);
+          poly([[38, 6], [43, 12], [35, 12]], pal.l); // 闪现箭头
+        } else { // 魅影乱舞: 大招 八角金框 + 魅惑之心 + 乱舞残影线
+          ultFrame();
+          g.circle(-4 * s, 0, 5.5 * s).fill({ color: pal.m }); // 心左叶
+          g.circle(4 * s, 0, 5.5 * s).fill({ color: pal.m });  // 心右叶
+          poly([[15, 27], [33, 27], [24, 39]], pal.m);         // 心尖
+          g.circle(-2 * s, -3 * s, 2 * s).fill({ color: pal.l });
+          g.circle(3 * s, 4 * s, 1.6 * s).fill({ color: pal.l });
+          line(8, 11, 14, 15, pal.l, 2); // 乱舞残影线
+          line(40, 11, 34, 15, pal.l, 2);
         }
         break;
     }

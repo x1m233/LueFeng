@@ -170,6 +170,7 @@ export class SimpleAI {
     const d = this.dims;
     const isMarksman = this.hero.id === 'huyufan';
     const isBurst = this.hero.id === 'wuxiaojun';
+    const isIllusion = this.hero.id === 'liuzezhong'; // 幻术师: 中距风筝 (刘泽中 v0.95.0)
 
     switch (this.intent) {
       case 'REVENGE':
@@ -190,6 +191,10 @@ export class SimpleAI {
         }
         if (isMarksman) {
           // 射手: 全程保持 D2 风筝, 被贴身拉开
+          return d.dBand === 'D1' || d.dBand === 'D2' ? 'kite' : 'approach';
+        }
+        if (isIllusion) {
+          // 幻术师 (刘泽中): 中距风筝放召唤物, 被贴身先脱身
           return d.dBand === 'D1' || d.dBand === 'D2' ? 'kite' : 'approach';
         }
         if (isBurst) {
@@ -329,6 +334,15 @@ export class SimpleAI {
         if (cds[1] <= 0 && (d.eBand === 'H2' || d.eBand === 'H3' || d.eBand === 'H4') && inCombat) input.skill2 = true;
         // 绝影: 追杀收割 / 濒死保命 (瞬移+隐身)
         if (ultSave || ultKill || (cds[2] <= 0 && d.enemyFleeing && inCombat)) input.skillUlt = true;
+        break;
+      }
+      case 'liuzezhong': {
+        // 幻影分身 (刘泽中 v0.95.0): 交火/追击时开 — 召唤分身凑人数
+        if (cds[0] <= 0 && (inCombat || d.enemyFleeing) && this.intent !== 'RETREAT') input.skill1 = true;
+        // 诱饵幻象: 被贴身脱身 (假身骗攻击 + 本体后闪) 或交火中混淆
+        if (cds[1] <= 0 && (d.dBand === 'D1' || inCombat)) input.skill2 = true;
+        // 魅影乱舞: 斩杀 / 濒死保命 (魅惑 + 分身围攻)
+        if (ultSave || ultKill) input.skillUlt = true;
         break;
       }
       default:

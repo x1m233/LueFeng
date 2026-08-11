@@ -49,6 +49,16 @@ export class Hero {
   // 技能冷却 [s1, s2, ult]
   skillCooldowns: [number, number, number] = [0, 0, 0];
 
+  // 魅惑状态 (刘泽中幻术 v0.95.0): 被魅惑时不能攻击/放技能, 被牵着走向施法者
+  _charmed = false;
+  _charmedTimer = 0;
+  /** 魅惑者引用 (tick 实时追踪其位置, 施法者走位时目标跟着走) */
+  _charmSource: Hero | null = null;
+  /** 魅惑目标位置 (由 _charmSource 实时刷新, 渲染层读) */
+  _charmPos: { x: number; y: number } | null = null;
+  /** 召唤物伤害加成 (刘泽中被动「幻心」: 分身/假身在场 +12%), 由模拟层维护 */
+  _summonBonus = 0;
+
   // 等级
   level = 1;
   xp = 0;
@@ -102,6 +112,32 @@ export class Hero {
     if (this.state === 'dead') {
       this.respawnTimer -= dt;
       return;
+    }
+
+    // 魅惑 (刘泽中幻术 v0.95.0): 不能攻击/放技能, 被牵着走向施法者; 输入全部改由魅惑主导
+    if (this._charmedTimer > 0) {
+      this._charmedTimer -= dt;
+      if (this._charmedTimer <= 0) {
+        this._charmed = false;
+        this._charmSource = null;
+        this._charmPos = null;
+      } else {
+        // 实时追踪施法者位置 (施法者走位时目标跟着走)
+        if (this._charmSource) this._charmPos = this._charmSource.pos;
+        if (this._charmPos) {
+          const dx = this._charmPos.x - this.pos.x;
+          const dy = this._charmPos.y - this.pos.y;
+          const d = Math.hypot(dx, dy);
+          if (d > 1) {
+            const spd = this.stats.moveSpeed * this.slowFactor * this.speedBuffFactor;
+            this.pos.x += (dx / d) * spd * dt;
+            this.pos.y += (dy / d) * spd * dt;
+            this.facing = Math.atan2(dy, dx);
+          }
+        }
+      }
+      // 魅惑期间: 输入置空 (禁攻击/技能/自由移动)
+      input = { moveX: 0, moveY: 0, skill1: false, skill2: false, skillUlt: false, attack: false };
     }
 
     // 保存上一帧位置
@@ -199,6 +235,10 @@ export class Hero {
         if (this.id === 'wanghaozhe') {
           dmg = Math.round(dmg * 1.2);
         }
+        // 被动: 幻心 (刘泽中) — 分身/假身在场时本体 +12% 伤害 (v0.95.0)
+        if (this._summonBonus > 0) {
+          dmg = Math.round(dmg * (1 + this._summonBonus));
+        }
         this.attackTarget.takeDamage(dmg);
         this.heal(this.stats.lifesteal);
         this.onAttack?.(wasEmpowered);
@@ -284,6 +324,11 @@ export class Hero {
     this._empoweredAttack = false;
     this.aimingUlt = false;
     this.attackIntent = false;
+    // 死亡解除魅惑 (v0.95.0 刘泽中幻术)
+    this._charmed = false;
+    this._charmedTimer = 0;
+    this._charmSource = null;
+    this._charmPos = null;
   }
 
   /** 复活 (就地更新坐标，保持外部 pos 引用有效) */
@@ -314,6 +359,12 @@ export class Hero {
     this.aimingUlt = false;
     this.attackIntent = false;
     this._passiveDirty = true;
+    // 复活清理幻术状态 (魅惑/召唤物加成由模拟层重算, v0.95.0)
+    this._charmed = false;
+    this._charmedTimer = 0;
+    this._charmSource = null;
+    this._charmPos = null;
+    this._summonBonus = 0;
     // 复活时血满, 噬血被动无加成 → 重置为基础攻击力, 避免首帧用过期数值
     this.stats.attackDamage = this.def.stats.attackDamage;
   }

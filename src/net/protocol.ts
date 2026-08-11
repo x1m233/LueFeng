@@ -5,6 +5,10 @@
 export interface NetHeroSnap {
   id: string;
   name: string;
+  /** 队伍 (v0.95.0 加: 召唤物渲染需区分蓝/红, 如双方都选刘泽中) */
+  team?: 'blue' | 'red';
+  /** 召唤物类型 (v0.95.0: clone=分身 / decoy=假身; 仅召唤物快照携带) */
+  kind?: 'clone' | 'decoy';
   pos: { x: number; y: number };
   facing: number;
   hp: number;
@@ -26,6 +30,8 @@ export interface NetHeroSnap {
 export interface NetGameSnap {
   player: NetHeroSnap;
   enemy: NetHeroSnap;
+  /** 召唤物快照 (刘泽中幻术 v0.95.0: 分身/假身, 渲染镜像同步) */
+  summons: NetHeroSnap[];
   playerKills: number;
   enemyKills: number;
   timeLeft: number;
@@ -36,6 +42,8 @@ export interface NetGameSnap {
 /** 2v2 全量快照 (Rust GameSnapshot2v2 camelCase) */
 export interface NetSnap2v2 {
   heroes: NetHeroSnap[];          // 全局索引 0-3: [蓝0, 蓝1, 红0, 红1]
+  /** 召唤物快照 (刘泽中幻术 v0.95.0: 分身/假身, 渲染镜像同步) */
+  summons: NetHeroSnap[];
   me: number;                     // 接收者自己的槽位
   teamScores: [number, number];   // 队伍击杀 [蓝, 红]
   totalDamage: [number, number];  // 队伍总伤害 [蓝, 红]

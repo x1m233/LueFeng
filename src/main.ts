@@ -288,6 +288,10 @@ export async function startMatch2v2(mapId: MapId, info: NetMatchStart): Promise<
     return r;
   });
 
+  // 3.5 召唤物渲染 (刘泽中幻术 v0.95.0): 快照 → 镜像池 + renderer 池 (对齐 net.summonSnaps)
+  const summonMirrors: Hero[] = [];
+  const summonRenders: HeroRenderer[] = [];
+
   // 特效/血包层已在 createMatchScene 创建 (v0.80.0)
   camera.snapTo(myHero.pos);
 
@@ -508,6 +512,32 @@ export async function startMatch2v2(mapId: MapId, info: NetMatchStart): Promise<
         const ip = net.renderInterp(h);
         renderers[i].update({ x: ip.x, y: ip.y });
       });
+      // 召唤物渲染 (刘泽中幻术 v0.95.0): 对齐快照 (镜像位置/血量/状态 + renderer; 假身半透明)
+      const snaps = net.summonSnaps;
+      while (summonMirrors.length < snaps.length) {
+        const snap = snaps[summonMirrors.length];
+        const m = new Hero(HEROES[(snap.id as HeroId)] ?? HEROES.wuxiaojun, snap.team ?? 'red', { x: snap.pos.x, y: snap.pos.y });
+        summonMirrors.push(m);
+      }
+      while (summonMirrors.length > snaps.length) summonMirrors.pop();
+      while (summonRenders.length < summonMirrors.length) {
+        const r = new HeroRenderer(summonMirrors[summonRenders.length], false);
+        r.container.zIndex = 98;
+        gameApp.world.addChild(r.container);
+        summonRenders.push(r);
+      }
+      while (summonRenders.length > summonMirrors.length) {
+        summonRenders.pop()!.container.destroy({ children: true });
+      }
+      for (let i = 0; i < summonMirrors.length; i++) {
+        const s = snaps[i];
+        const m = summonMirrors[i];
+        m.pos.x = s.pos.x; m.pos.y = s.pos.y;
+        m.facing = s.facing;
+        m.hp = s.hp;
+        summonRenders[i].container.alpha = s.kind === 'decoy' ? 0.5 : 1;
+        summonRenders[i].update(m.pos);
+      }
       effectRenderer.update(1 / 60);
       syncPickupLayer(pickupLayer, net.pickups);
       hud2.statuses.forEach((st) => st.update());
@@ -849,6 +879,10 @@ export async function startMatch(playerHeroId: HeroId, mapId: MapId = 'standard'
   const enemyRenderer = new HeroRenderer(enemyHero, false);
   enemyRenderer.container.zIndex = 99;
   gameApp.world.addChild(enemyRenderer.container);
+
+  // 召唤物渲染 (刘泽中幻术 v0.95.0): 分身/假身 — 单机=sim 召唤物实体 / 在线=快照镜像 (假身半透明幻影感)
+  const summonRenders = new Map<Hero, HeroRenderer>();
+  const summonMirrors: Hero[] = []; // 在线 1v1: 快照 → 镜像池
 
   // 特效/血包层已在 createMatchScene 创建 (v0.80.0)
   camera.snapTo(selfSpawn);
@@ -1222,6 +1256,58 @@ export async function startMatch(playerHeroId: HeroId, mapId: MapId = 'standard'
 
       playerRenderer.update({ x: px, y: py });
       enemyRenderer.update({ x: ex, y: ey });
+
+      // 召唤物渲染 (刘泽中幻术 v0.95.0): 单机=sim 召唤物实体 / 在线=net.summonSnaps 快照镜像 (假身半透明)
+      if (mode === 'online') {
+        const snaps = currentNetMatch?.summonSnaps ?? [];
+        while (summonMirrors.length < snaps.length) {
+          const snap = snaps[summonMirrors.length];
+          const m = new Hero(HEROES[(snap.id as HeroId)] ?? HEROES.wuxiaojun, snap.team ?? 'red', { x: snap.pos.x, y: snap.pos.y });
+          summonMirrors.push(m);
+        }
+        while (summonMirrors.length > snaps.length) summonMirrors.pop();
+        for (let i = 0; i < summonMirrors.length; i++) {
+          const s = snaps[i];
+          const m = summonMirrors[i];
+          m.pos.x = s.pos.x; m.pos.y = s.pos.y;
+          m.facing = s.facing;
+          m.hp = s.hp;
+          let r = summonRenders.get(m);
+          if (!r) {
+            r = new HeroRenderer(m, false);
+            r.container.zIndex = 98;
+            gameApp.world.addChild(r.container);
+            summonRenders.set(m, r);
+          }
+          r.container.alpha = s.kind === 'decoy' ? 0.5 : 1;
+          r.update(m.pos);
+        }
+        for (const [m, r] of summonRenders) {
+          if (!summonMirrors.includes(m)) {
+            r.container.destroy({ children: true });
+            summonRenders.delete(m);
+          }
+        }
+      } else {
+        const simSummons = (sim as unknown as { summons?: { list: { hero: Hero; kind: string }[] } }).summons?.list ?? [];
+        for (const s of simSummons) {
+          let r = summonRenders.get(s.hero);
+          if (!r) {
+            r = new HeroRenderer(s.hero, false);
+            r.container.zIndex = 98;
+            gameApp.world.addChild(r.container);
+            summonRenders.set(s.hero, r);
+          }
+          r.container.alpha = s.kind === 'decoy' ? 0.5 : 1;
+          r.update(s.hero.pos);
+        }
+        for (const [h, r] of summonRenders) {
+          if (!simSummons.some((s) => s.hero === h)) {
+            r.container.destroy({ children: true });
+            summonRenders.delete(h);
+          }
+        }
+      }
 
       // 技能特效更新
       effectRenderer.update(1 / 60);

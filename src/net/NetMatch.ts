@@ -83,6 +83,8 @@ export class NetMatch {
   /** 当前对局模式 */
   mode: '1v1' | '2v2' = '1v1';
   pickups: { x: number; y: number; isSuper: boolean }[] = [];
+  /** 2v2: 召唤物快照 (刘泽中幻术 v0.95.0: 分身/假身; 渲染镜像同步) */
+  summonSnaps: NetHeroSnap[] = [];
 
   /** 服务器身份 */
   playerId: number | null = null;
@@ -404,6 +406,8 @@ export class NetMatch {
     this.timeLeft = snap.timeLeft;
     this.winner = snap.winner;
     this.pickups = snap.pickups.map((p) => ({ x: p.pos.x, y: p.pos.y, isSuper: p.isSuper }));
+    // 召唤物快照 (刘泽中幻术): 渲染层据此同步分身与假身
+    this.summonSnaps = snap.summons ?? [];
   }
 
   /** 将 2v2 全量快照写入渲染镜像 (4 英雄按槽位序同步; 全量视角无翻转) */
@@ -426,6 +430,8 @@ export class NetMatch {
     this.teamWinner = snap.winner;
     this.winner = snap.winner ? (snap.winner === 'blue' || snap.winner === 'red' ? 'player' : 'draw') : null;
     this.pickups = snap.pickups.map((p) => ({ x: p.pos.x, y: p.pos.y, isSuper: p.isSuper }));
+    // 召唤物快照 (刘泽中幻术): 渲染层据此创建/销毁/同步分身与假身
+    this.summonSnaps = snap.summons ?? [];
     // 攻击目标已在 syncHero 中按快照 attackTarget 同步 (锁定目标 → 攻击线对准)
   }
 

@@ -288,6 +288,7 @@ export class Room {
       const sim = this.sim as TeamSim;
       const snap2v2: NetSnap2v2 = {
         heroes: sim.heroes.map((h) => heroSnapshot(h)),
+        summons: sim.summons.list.map((s) => ({ ...heroSnapshot(s.hero), kind: s.kind })), // 刘泽中幻术召唤物 v0.95.0
         me: slot,
         teamScores: sim.teamScores,
         totalDamage: sim.totalDamage,
@@ -307,6 +308,7 @@ export class Room {
       const snapshot: NetGameSnap = {
         player: blue,
         enemy: red,
+        summons: sim.summons.list.map((s) => ({ ...heroSnapshot(s.hero), kind: s.kind })), // 刘泽中幻术召唤物 v0.95.0
         playerKills: sim.match.playerKills,
         enemyKills: sim.match.enemyKills,
         timeLeft: sim.timeLeft,
@@ -319,6 +321,7 @@ export class Room {
     const snapshot: NetGameSnap = {
       player: red,
       enemy: blue,
+      summons: sim.summons.list.map((s) => ({ ...heroSnapshot(s.hero), kind: s.kind })), // 刘泽中幻术召唤物 v0.95.0
       playerKills: sim.match.enemyKills,
       enemyKills: sim.match.playerKills,
       timeLeft: sim.timeLeft,

@@ -5,10 +5,10 @@
 export type Team = 'blue' | 'red';
 
 /** 英雄 ID */
-export type HeroId = 'wuxiaojun' | 'zhangxuanhao' | 'huyufan' | 'wanghaozhe';
+export type HeroId = 'wuxiaojun' | 'zhangxuanhao' | 'huyufan' | 'wanghaozhe' | 'liuzezhong';
 
 /** 全部英雄 ID (v0.79.0 收敛: 取代 matchmaking/AI 各自维护的数组) */
-export const ALL_HERO_IDS: readonly HeroId[] = ['wuxiaojun', 'zhangxuanhao', 'huyufan', 'wanghaozhe'];
+export const ALL_HERO_IDS: readonly HeroId[] = ['wuxiaojun', 'zhangxuanhao', 'huyufan', 'wanghaozhe', 'liuzezhong'];
 
 /** 画质档位 (还原 60 版: 无 custom 自定义档) */
 export type QualityTier = 'low' | 'medium' | 'high';
@@ -97,7 +97,7 @@ export interface HeroDef {
   stats: HeroStats;
   skills: SkillDef[];
   /** 定位标签 */
-  role: 'burst' | 'sustain' | 'marksman' | 'assassin';
+  role: 'burst' | 'sustain' | 'marksman' | 'assassin' | 'illusion';
   /** 克制说明 */
   counterText: string;
 }
