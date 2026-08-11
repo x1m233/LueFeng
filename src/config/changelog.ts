@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.97.6';
+export const CURRENT_VERSION = '0.97.7';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,13 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.97.7',
+    title: '修复充能环连线残留',
+    items: [
+      '刘泽中二技能充能指示改为 3 个小圆点（更清晰，彻底移除连线效果）',
+    ],
+  },
   {
     version: '0.97.6',
     title: '刘泽中二技能充能优化',

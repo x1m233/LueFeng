@@ -743,31 +743,22 @@ export class HudButtons {
       if (btn.chargeRing && this.hero.id === 'liuzezhong' && i === 1) {
         const charges = this.hero._lzzCharges;
         const sec = this.hero.def.skills[1]?.cooldown || 4;
-        const charging = charges < 3; // 未满 → 下一格按回充进度填充 (v0.97.6 逐格回充)
-        const prog = charging ? Math.min(1, this.hero._lzzChargeTimer / sec) : 1;
+        const prog = charges < 3 ? Math.min(1, this.hero._lzzChargeTimer / sec) : 1;
         const key = `${charges}:${Math.round(prog * 24)}`;
         if (key !== btn.lastCharge) {
           btn.lastCharge = key;
           const ring = btn.chargeRing;
           ring.clear();
-          const r = btn.radius + 7;
+          // v0.97.7: 3 个小圆点 (circle fill, 无 arc 隐式连线 bug) — 亮=已充能, 回充格按进度变亮
+          const r = btn.radius + 11;
           const step = (Math.PI * 2) / 3;
           for (let k = 0; k < 3; k++) {
-            const a0 = -Math.PI / 2 + k * step;
-            // 先 moveTo 弧起点再 arc — 避免 arc 从当前点画连接线 (v0.97.6-fix: 消除蛛丝状连线)
-            const ax = Math.cos(a0) * r;
-            const ay = Math.sin(a0) * r;
-            ring.moveTo(ax, ay);
-            ring.arc(0, 0, r, a0, a0 + step).stroke({ width: 3, color: 0x55b8ff, alpha: k < charges ? 0.95 : 0.16 });
-          }
-          // 回充中: 下一格按进度填充 (从 12 点起第一空格的起始段)
-          if (charging && prog > 0.02) {
-            const k = charges; // 当前回充的格
-            const a0 = -Math.PI / 2 + k * step;
-            const ax = Math.cos(a0) * r;
-            const ay = Math.sin(a0) * r;
-            ring.moveTo(ax, ay);
-            ring.arc(0, 0, r, a0, a0 + prog * step).stroke({ width: 3, color: 0xa8ddff, alpha: 0.95 });
+            const a = -Math.PI / 2 + k * step;
+            const dx = Math.cos(a) * r;
+            const dy = Math.sin(a) * r;
+            let alpha = k < charges ? 1 : 0.15;
+            if (k === charges && charges < 3) alpha = 0.25 + 0.75 * prog; // 回充格按进度变亮
+            ring.circle(dx, dy, 4).fill({ color: k < charges ? 0x55b8ff : 0xa8ddff, alpha });
           }
         }
       }
