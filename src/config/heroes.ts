@@ -132,7 +132,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     },
     skills: [
       { id: 'lzz-s1', name: '幻影分身', type: 'active-small', cooldown: 10, manaCost: 0, description: '召唤 1 个分身，自动攻击当前目标（本体 50% 伤害），持续 5 秒' },
-      { id: 'lzz-s2', name: '诱饵幻象', type: 'active-small', cooldown: 9, manaCost: 0, description: '原地留假身骗敌，本体按摇杆方向冲刺脱身（可连放 3 次，时长累加）' },
+      { id: 'lzz-s2', name: '诱饵幻象', type: 'active-small', cooldown: 4, manaCost: 0, description: '原地留假身骗敌，本体向摇杆方向位移脱身；充能 3 次，每 4 秒回充 1 格' },
       { id: 'lzz-ult', name: '魅影乱舞', type: 'active-ultimate', cooldown: 14, manaCost: 0, description: '魅惑目标 1.5 秒，并召唤 2 个分身围攻（本体 40% 伤害）' },
       { id: 'lzz-passive', name: '幻心', type: 'passive', cooldown: 0, manaCost: 0, description: '分身/假身在场时，本体伤害提升 12%' },
     ],

@@ -50,9 +50,9 @@ export class SkillExecutor {
     // 执行技能
     const success = this.execute(index, ctx);
     if (success) {
-      // 刘泽中二技能充能释放 (v0.97.3): 充能 > 0 不启动冷却, 充能用尽才进 CD 回充
-      const chargeCast = hero.id === 'liuzezhong' && index === 1 && hero._lzzCharges > 0;
-      if (!chargeCast) hero.startCooldown(index);
+      // 刘泽中二技能充能制 (v0.97.6): 永不走 CD, 回充靠逐格计时器 (每 4s 补 1 格)
+      const chargeSkill = hero.id === 'liuzezhong' && index === 1;
+      if (!chargeSkill) hero.startCooldown(index);
     }
     return success;
   }

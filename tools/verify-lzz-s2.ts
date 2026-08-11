@@ -46,6 +46,14 @@ match.step(1 / 60, { moveX: 1, moveY: 0, skill1: false, skill2: true, skillUlt: 
 const can4 = player.canCastSkill(1);
 console.log('5. 第4次(充能0→CD未好不可放):', !can4 ? '✓' : '✗');
 
-const ok = movedRight && decoy1 && escapedRight && escapedDown && chargesAfter3 < chargesAfter1 && dash3 && !can4;
+// 6) 逐格回充: charges=0 后跑 4s → +1 格; 再 4s → +1 格 (不是一次满)
+const c0 = player._lzzCharges;
+for (let i = 0; i < 60 * 4; i++) match.step(1 / 60, { moveX: 0, moveY: 0, skill1: false, skill2: false, skillUlt: false, attack: false }, () => {});
+const c4 = player._lzzCharges;
+for (let i = 0; i < 60 * 4; i++) match.step(1 / 60, { moveX: 0, moveY: 0, skill1: false, skill2: false, skillUlt: false, attack: false }, () => {});
+const c8 = player._lzzCharges;
+console.log('6. 逐格回充(每4s+1):', c4 === c0 + 1 && c8 === c0 + 2 ? `✓(0→${c4}→${c8})` : `✗(0→${c4}→${c8})`);
+
+const ok = movedRight && decoy1 && escapedRight && escapedDown && chargesAfter3 < chargesAfter1 && dash3 && !can4 && c4 === c0 + 1 && c8 === c0 + 2;
 console.log(ok ? '✓ 二技能新机制全部正常' : '✗ 异常');
 process.exit(ok ? 0 : 1);

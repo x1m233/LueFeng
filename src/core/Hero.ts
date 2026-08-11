@@ -58,8 +58,10 @@ export class Hero {
   _charmPos: { x: number; y: number } | null = null;
   /** 召唤物伤害加成 (刘泽中被动「幻心」: 分身/假身在场 +12%), 由模拟层维护 */
   _summonBonus = 0;
-  // 二技能充能/位移 (刘泽中 v0.97.3): 充能 3 次, 每次向摇杆方向瞬间位移脱身
+  // 二技能充能/位移 (刘泽中 v0.97.6): 充能 3 次, 每次向摇杆方向瞬间位移脱身; 每 4s 逐格回充
   _lzzCharges = 3;
+  /** 回充计时 (秒; 每 CHARGE_SECONDS 补 1 格, 最多 3) */
+  _lzzChargeTimer = 0;
   /** 最后移动方向 (模拟层记录, 无摇杆时二技能默认向此方向位移) */
   _lzzLastMoveX = 0;
   _lzzLastMoveY = 0;
@@ -264,9 +266,14 @@ export class Hero {
         this.skillCooldowns[i] = Math.max(0, this.skillCooldowns[i] - dt);
       }
     }
-    // 刘泽中二技能回充: 充能用完且 CD 结束 → 恢复 3 次
-    if (this.id === 'liuzezhong' && this._lzzCharges === 0 && this.skillCooldowns[1] <= 0) {
-      this._lzzCharges = 3;
+    // 刘泽中二技能逐格回充 (v0.97.6): 每 4s 补 1 格, 最多 3 格 (不是 CD 到了一次满)
+    if (this.id === 'liuzezhong' && this._lzzCharges < 3) {
+      this._lzzChargeTimer += dt;
+      const sec = this.def.skills[1]?.cooldown || 4; // 4s/格
+      while (this._lzzChargeTimer >= sec && this._lzzCharges < 3) {
+        this._lzzChargeTimer -= sec;
+        this._lzzCharges++;
+      }
     }
   }
 
@@ -386,8 +393,8 @@ export class Hero {
   /** 检查技能是否可释放 */
   canCastSkill(index: number): boolean {
     if (this.state !== 'alive') return false;
-    // 刘泽中二技能充能: 充能 > 0 时无视冷却可连续释放 (v0.97.3)
-    if (this.id === 'liuzezhong' && index === 1 && this._lzzCharges > 0) return true;
+    // 刘泽中二技能充能制 (v0.97.6): 仅充能 > 0 可放; 不走 CD (回充靠逐格计时器)
+    if (this.id === 'liuzezhong' && index === 1) return this._lzzCharges > 0;
     return this.skillCooldowns[index] <= 0;
   }
 

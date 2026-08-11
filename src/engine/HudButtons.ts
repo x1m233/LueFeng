@@ -742,9 +742,10 @@ export class HudButtons {
       // 刘泽中二技能充能环: 3 格弧 — 亮格=剩余充能; 0 次且回充中时第 1 格按回充进度填充
       if (btn.chargeRing && this.hero.id === 'liuzezhong' && i === 1) {
         const charges = this.hero._lzzCharges;
-        const charging = charges === 0 && ratio > 0.001; // 充能用尽且 CD 中 (回充)
-        const prog = charging ? 1 - ratio : 0; // 回充进度 0→1
-        const key = `${charges}:${Math.round(prog * 24)}`; // 量化脏检查
+        const sec = this.hero.def.skills[1]?.cooldown || 4;
+        const charging = charges < 3; // 未满 → 下一格按回充进度填充 (v0.97.6 逐格回充)
+        const prog = charging ? Math.min(1, this.hero._lzzChargeTimer / sec) : 1;
+        const key = `${charges}:${Math.round(prog * 24)}`;
         if (key !== btn.lastCharge) {
           btn.lastCharge = key;
           const ring = btn.chargeRing;
@@ -753,10 +754,20 @@ export class HudButtons {
           const step = (Math.PI * 2) / 3;
           for (let k = 0; k < 3; k++) {
             const a0 = -Math.PI / 2 + k * step;
+            // 先 moveTo 弧起点再 arc — 避免 arc 从当前点画连接线 (v0.97.6-fix: 消除蛛丝状连线)
+            const ax = Math.cos(a0) * r;
+            const ay = Math.sin(a0) * r;
+            ring.moveTo(ax, ay);
             ring.arc(0, 0, r, a0, a0 + step).stroke({ width: 3, color: 0x55b8ff, alpha: k < charges ? 0.95 : 0.16 });
           }
+          // 回充中: 下一格按进度填充 (从 12 点起第一空格的起始段)
           if (charging && prog > 0.02) {
-            ring.arc(0, 0, r, -Math.PI / 2, -Math.PI / 2 + prog * step).stroke({ width: 3, color: 0xa8ddff, alpha: 0.95 });
+            const k = charges; // 当前回充的格
+            const a0 = -Math.PI / 2 + k * step;
+            const ax = Math.cos(a0) * r;
+            const ay = Math.sin(a0) * r;
+            ring.moveTo(ax, ay);
+            ring.arc(0, 0, r, a0, a0 + prog * step).stroke({ width: 3, color: 0xa8ddff, alpha: 0.95 });
           }
         }
       }
