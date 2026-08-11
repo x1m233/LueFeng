@@ -289,20 +289,20 @@ export class SkillExecutor {
         ctx.emitEffect({ type: 'aoe-burst', pos: { ...hero.pos }, radius: 30, color: 0x55b8ff, team: hero.team, duration: 0.4, skillId: 'lzz-s1' });
         return true;
       }
-      case 1: { // 诱饵幻象 (v0.97.3 重做): 原地假身 (5s, 受击 3 次) + 本体按摇杆方向冲刺逃跑
-        // 逃跑方向: 摇杆当前方向 → 最后移动方向 → 面向反方向 (兜底); 每段 0.6s, 多次释放时长累加 (充能 3 次)
+      case 1: { // 诱饵幻象 (v0.97.4 定稿): 原地假身 (5s, 受击 3 次) + 本体瞬间位移到摇杆方向脱身
+        // 位移方向: 摇杆当前方向 → 最后移动方向 → 面向反方向 (兜底); 充能 3 次可连放
         ctx.emitSummon?.({ kind: 'decoy', pos: { ...hero.pos }, life: 5, damageRatio: 0, hitsLeft: 3 });
         const ex = ctx.escapeDir?.x || hero._lzzLastMoveX || 0;
         const ey = ctx.escapeDir?.y || hero._lzzLastMoveY || 0;
         if (ex === 0 && ey === 0) {
-          hero._lzzEscapeDirX = -Math.cos(hero.facing);
-          hero._lzzEscapeDirY = -Math.sin(hero.facing);
+          hero.pos.x -= Math.cos(hero.facing) * 140;
+          hero.pos.y -= Math.sin(hero.facing) * 140;
         } else {
           const len = Math.hypot(ex, ey) || 1;
-          hero._lzzEscapeDirX = ex / len;
-          hero._lzzEscapeDirY = ey / len;
+          hero.pos.x += (ex / len) * 140;
+          hero.pos.y += (ey / len) * 140;
+          hero.facing = Math.atan2(ey, ex);
         }
-        hero._lzzEscapeTime += 0.6; // 单段逃跑时长 (累加)
         if (hero._lzzCharges > 0) hero._lzzCharges--;
         ctx.emitEffect({ type: 'dash', pos: { ...hero.pos }, color: 0x55b8ff, team: hero.team, duration: 0.3, skillId: 'lzz-s2' });
         return true;

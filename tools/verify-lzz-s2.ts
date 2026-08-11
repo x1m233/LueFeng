@@ -1,4 +1,4 @@
-// 刘泽中二技能 v0.97.3 新机制验证: 充能3次 + 摇杆方向逃跑 + 时长累加 + 无摇杆用最后移动方向
+// 刘泽中二技能 v0.97.4 验证: 充能3次 + 瞬间位移到摇杆方向 + 无摇杆用最后移动方向
 // 用法: npx tsx tools/verify-lzz-s2.ts
 import { TSMatch } from '../src/core/TSMatch';
 import { Hero } from '../src/core/Hero';
@@ -34,16 +34,18 @@ const escapedDown = player.pos.y > y2 + 20;
 console.log('3. 摇杆方向(下)逃跑:', escapedDown ? '✓' : `✗(dy=${(player.y - y2).toFixed(1)})`, `充能=${player._lzzCharges}`);
 
 // 4) 第三次释放 (充能 3→2→1 后, 还能放 = 充能 1) + 时长累加 (释放时已在逃跑中 → 累加)
-const tBefore = player._lzzEscapeTime;
+const chargesBefore3 = player._lzzCharges;
+const x3 = player.pos.x;
 match.step(1 / 60, { moveX: 1, moveY: 0, skill1: false, skill2: true, skillUlt: false, attack: false }, () => {});
 const chargesAfter3 = player._lzzCharges;
-console.log('4. 第三次释放(充能累减):', chargesAfter3 < chargesAfter1 ? `✓(→${chargesAfter3})` : `✗(→${chargesAfter3})`, '逃跑时长累加:', player._lzzEscapeTime > tBefore ? `✓(${player._lzzEscapeTime.toFixed(2)}s)` : '✗');
+const dash3 = Math.abs(player.pos.x - x3) > 100;
+console.log('4. 第三次释放(充能累减):', chargesAfter3 < chargesAfter1 ? `✓(→${chargesAfter3})` : `✗(→${chargesAfter3})`, '瞬间位移:', dash3 ? `✓(dx=${Math.round(player.pos.x - x3)})` : '✗');
 
 // 5) 第 4 次 (充能 0) → canCastSkill 应 false (CD 9s 未好)
 match.step(1 / 60, { moveX: 1, moveY: 0, skill1: false, skill2: true, skillUlt: false, attack: false }, () => {});
 const can4 = player.canCastSkill(1);
 console.log('5. 第4次(充能0→CD未好不可放):', !can4 ? '✓' : '✗');
 
-const ok = movedRight && decoy1 && escapedRight && escapedDown && chargesAfter3 < chargesAfter1 && player._lzzEscapeTime > tBefore && !can4;
+const ok = movedRight && decoy1 && escapedRight && escapedDown && chargesAfter3 < chargesAfter1 && dash3 && !can4;
 console.log(ok ? '✓ 二技能新机制全部正常' : '✗ 异常');
 process.exit(ok ? 0 : 1);

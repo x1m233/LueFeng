@@ -58,14 +58,9 @@ export class Hero {
   _charmPos: { x: number; y: number } | null = null;
   /** 召唤物伤害加成 (刘泽中被动「幻心」: 分身/假身在场 +12%), 由模拟层维护 */
   _summonBonus = 0;
-  // 二技能充能/逃跑 (刘泽中 v0.97.3): 充能 3 次, 每次按摇杆方向冲刺逃跑 0.6s (可累加)
+  // 二技能充能/位移 (刘泽中 v0.97.3): 充能 3 次, 每次向摇杆方向瞬间位移脱身
   _lzzCharges = 3;
-  /** 当前逃跑方向 (归一化) */
-  _lzzEscapeDirX = 0;
-  _lzzEscapeDirY = 0;
-  /** 剩余逃跑时长 (秒, 多次释放累加, 一段跑完接着跑下一段) */
-  _lzzEscapeTime = 0;
-  /** 最后移动方向 (模拟层记录, 无摇杆时二技能默认按此方向逃跑) */
+  /** 最后移动方向 (模拟层记录, 无摇杆时二技能默认向此方向位移) */
   _lzzLastMoveX = 0;
   _lzzLastMoveY = 0;
 
@@ -157,18 +152,9 @@ export class Hero {
     // 记录攻击意图 (渲染层普攻方向提示用)
     this.attackIntent = input.attack;
 
-    // 刘泽中二技能逃跑 (v0.97.3): 按摇杆方向冲刺, 时长可累加; 逃跑期间不响应移动输入
-    if (this._lzzEscapeTime > 0) {
-      this._lzzEscapeTime -= dt;
-      const escSpd = this.stats.moveSpeed * 1.5; // 逃跑冲刺 1.5x 移速
-      this.pos.x += this._lzzEscapeDirX * escSpd * dt;
-      this.pos.y += this._lzzEscapeDirY * escSpd * dt;
-      this.facing = Math.atan2(this._lzzEscapeDirY, this._lzzEscapeDirX);
-    }
-
     // 移动 (摇杆/WASD 优先) — 减速与加速叠加
     const moveSpeed = this.stats.moveSpeed * this.slowFactor * this.speedBuffFactor;
-    const hasMoveInput = this._lzzEscapeTime <= 0 && (input.moveX !== 0 || input.moveY !== 0);
+    const hasMoveInput = input.moveX !== 0 || input.moveY !== 0;
     if (hasMoveInput) {
       this._lzzLastMoveX = input.moveX; // 记忆最后移动方向 (二技能无摇杆时默认逃向)
       this._lzzLastMoveY = input.moveY;
