@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.97.4';
+export const CURRENT_VERSION = '0.97.5';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,13 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.97.5',
+    title: '刘泽中二技能充能指示',
+    items: [
+      '刘泽中二技能按钮周围新增充能环：3 格弧显示剩余充能次数，回充时第一格按进度填充',
+    ],
+  },
   {
     version: '0.97.4',
     title: '刘泽中二技能改为摇杆方向瞬间位移',

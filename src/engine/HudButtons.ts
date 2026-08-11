@@ -31,6 +31,10 @@ interface SkillBtn {
   radius: number;
   /** 上一帧冷却值 (脏检查: 冷却变化才重绘遮罩) */
   lastCd: number;
+  /** 刘泽中二技能充能环 (3 格弧, 可选) */
+  chargeRing?: Graphics;
+  /** 充能环脏检查 key (charges+回充进度) */
+  lastCharge?: string;
 }
 
 export class HudButtons {
@@ -165,9 +169,17 @@ export class HudButtons {
       cdText.anchor.set(0.5);
 
       container.addChild(bg, icon, cdMask, cdText);
+
+      // 刘泽中二技能: 按钮外圈充能环 (3 格弧, 显示剩余充能次数 + 回充进度) — v0.97.5
+      let chargeRing: Graphics | undefined;
+      if (this.hero.id === 'liuzezhong' && i === 1) {
+        chargeRing = new Graphics();
+        container.addChild(chargeRing);
+      }
+
       this.container.addChild(container);
 
-      const btn: SkillBtn = { container, bg, icon, cdMask, cdText, def, key, radius, lastCd: -1 };
+      const btn: SkillBtn = { container, bg, icon, cdMask, cdText, def, key, radius, lastCd: -1, chargeRing, lastCharge: '' };
       this.skills.push(btn);
 
       this.redrawSkillBg(btn);
@@ -724,6 +736,28 @@ export class HudButtons {
           mask.visible = false;
           mask.clear();
           if (btn.cdText.text !== '') btn.cdText.text = '';
+        }
+      }
+
+      // 刘泽中二技能充能环: 3 格弧 — 亮格=剩余充能; 0 次且回充中时第 1 格按回充进度填充
+      if (btn.chargeRing && this.hero.id === 'liuzezhong' && i === 1) {
+        const charges = this.hero._lzzCharges;
+        const charging = charges === 0 && ratio > 0.001; // 充能用尽且 CD 中 (回充)
+        const prog = charging ? 1 - ratio : 0; // 回充进度 0→1
+        const key = `${charges}:${Math.round(prog * 24)}`; // 量化脏检查
+        if (key !== btn.lastCharge) {
+          btn.lastCharge = key;
+          const ring = btn.chargeRing;
+          ring.clear();
+          const r = btn.radius + 7;
+          const step = (Math.PI * 2) / 3;
+          for (let k = 0; k < 3; k++) {
+            const a0 = -Math.PI / 2 + k * step;
+            ring.arc(0, 0, r, a0, a0 + step).stroke({ width: 3, color: 0x55b8ff, alpha: k < charges ? 0.95 : 0.16 });
+          }
+          if (charging && prog > 0.02) {
+            ring.arc(0, 0, r, -Math.PI / 2, -Math.PI / 2 + prog * step).stroke({ width: 3, color: 0xa8ddff, alpha: 0.95 });
+          }
         }
       }
     }
