@@ -170,6 +170,8 @@ export class TSMatch {
     // 训练营: 玩家技能无限冷却 (ADR-0008 Q11 — 仅我方, AI/木桩正常规则)
     if (this.trainingMode && this.trainingInfinite) {
       this.player.skillCooldowns = [0, 0, 0];
+      // 刘泽中二技能充能制 (v0.97.6 不走 CD): 训练营同样无限 — 保持充能满格
+      if (this.player.id === 'liuzezhong') this.player._lzzCharges = 3;
     }
 
     // 敌人目标选择 (刘泽中幻术: 玩家真身 + 玩家召唤物最近者 — 假身可骗掉敌人攻击/AI 走位)
