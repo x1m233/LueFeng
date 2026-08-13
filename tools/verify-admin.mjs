@@ -119,6 +119,20 @@ try {
   // 同一身份重复注册 → already_bound (客户端退出登录会重置 guestId 换新身份)
   const r12 = await wsOp([{ type: 'auth', guestId: 'smoke-merge-1' }, { type: 'register', password: 'pass1234' }]);
   ok('重复注册 already_bound', r12.some((m) => m.type === 'auth_fail' && m.reason === 'already_bound'));
+  // 重置密码 (管理后台): 旧密码失效 → 新密码可登录 → 旧 token 被踢
+  const rp1 = await wsOp([{ type: 'auth', guestId: 'smoke-rp-1' }, { type: 'register', password: 'oldpass1' }]);
+  const rpA = rp1.filter((m) => m.type === 'auth_ok').at(-1);
+  const rpList = await http('GET', '/api/users?search=' + encodeURIComponent(rpA.account), undefined, ck);
+  const rpUser = rpList.data.rows[0];
+  const rpSet = await http('PATCH', '/api/users/' + rpUser.id, { password: 'newpass9' }, ck);
+  ok('管理员重置密码', rpSet.status === 200);
+  const rpOld = await wsOp([{ type: 'auth', guestId: 'smoke-rp-2' }, { type: 'login', account: rpA.account, password: 'oldpass1' }]);
+  ok('旧密码失效 bad_credentials', rpOld.some((m) => m.type === 'auth_fail' && m.reason === 'bad_credentials'));
+  const rpNew = await wsOp([{ type: 'auth', guestId: 'smoke-rp-3' }, { type: 'login', account: rpA.account, password: 'newpass9' }]);
+  const rpNewAuth = rpNew.filter((m) => m.type === 'auth_ok').at(-1);
+  ok('新密码登录成功', !!rpNewAuth && rpNewAuth.account === rpA.account);
+  const rpTok = await wsOp([{ type: 'auth', token: rpA.token }]);
+  ok('重置后旧 token 失效', rpTok.some((m) => m.type === 'auth_fail' && m.reason === 'bad_token'));
 } finally {
   try { node.kill(); } catch {}
   await sleep(600);

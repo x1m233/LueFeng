@@ -38,7 +38,7 @@ export interface AuthState {
 
 type SendTo = (ws: WebSocket, msg: S2C) => void;
 
-function hashPassword(password: string, salt: Buffer): Promise<string> {
+export function hashPassword(password: string, salt: Buffer): Promise<string> {
   return scrypt(password, salt.toString('hex'), KEYLEN, SCRYPT_OPTS).then((h) => h.toString('hex'));
 }
 

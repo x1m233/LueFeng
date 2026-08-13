@@ -205,6 +205,11 @@ export class AuthDb {
     return u?.avatar ?? null;
   }
 
+  /** 重置密码 (管理后台): 写新 salt+hash */
+  setPassword(userId: number, salt: string, hash: string): void {
+    this.db.prepare('UPDATE users SET password_salt = ?, password_hash = ? WHERE id = ?').run(salt, hash, userId);
+  }
+
   touchLogin(userId: number): void {
     this.db.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').run(Date.now(), userId);
   }

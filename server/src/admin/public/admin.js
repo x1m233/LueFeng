@@ -65,6 +65,7 @@ async function loadUsers() {
         <td>${u.banned ? '🔒 已封禁' : '-'}</td>
         <td class="ops">
           <button class="btn-mini" onclick="saveUser(${u.id})">保存</button>
+          <button class="btn-mini" onclick="resetPw(${u.id})">重置密码</button>
           <button class="btn-mini ${u.banned ? 'ok' : 'danger'}" onclick="toggleBan(${u.id}, ${u.banned ? 0 : 1})">${u.banned ? '解封' : '封禁'}</button>
           <button class="btn-mini danger" onclick="delUser(${u.id})">删除</button>
         </td>
@@ -86,6 +87,14 @@ async function delUser(id) {
   if (!confirm('⚠️ 确定删除该用户档案？\n将删除账号、会话、头像（不可恢复）。该玩家将无法登录。')) return;
   if (!confirm('再次确认：删除用户 ' + id + ' 的档案？')) return;
   try { await api('/api/users/' + id, { method: 'DELETE' }); loadUsers(); }
+  catch (e) { alert(e.message); }
+}
+async function resetPw(id) {
+  const pw = prompt('为玩家 ' + id + ' 设置新密码（4-32 位）：\n设置后该玩家全部旧会话将失效，需用新密码重新登录。\n（原密码无法查看——密码仅加密存储）');
+  if (pw === null) return;
+  if (pw.length < 4 || pw.length > 32) { alert('密码须为 4-32 位'); return; }
+  if (!confirm('确认将玩家 ' + id + ' 的密码重置为「' + pw + '」？')) return;
+  try { await api('/api/users/' + id, { method: 'PATCH', body: JSON.stringify({ password: pw }) }); alert('密码已重置'); loadUsers(); }
   catch (e) { alert(e.message); }
 }
 async function toggleBan(id, banned) {

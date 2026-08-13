@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { AuthDb } from '../db';
+import { hashPassword } from '../auth';
 
 const PUBLIC_DIR = fileURLToPath(new URL('./public', import.meta.url));
 const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.ico': 'image/x-icon', '.png': 'image/png' };
@@ -125,6 +126,15 @@ export function startAdminServer(opts: AdminServerOpts): void {
             const clash = db.findByUid(uid);
             if (clash && clash.id !== id) return json(res, 409, { error: '该 uid 已被其他玩家使用' });
             db.setUid(id, uid);
+          }
+          // 重置密码 (管理员设新密码): 哈希写入 + 踢全部旧会话 (原密码不可查看, 哈希单向)
+          if (typeof body.password === 'string') {
+            const pw = body.password;
+            if (pw.length < 4 || pw.length > 32) return json(res, 400, { error: '密码须为 4-32 位' });
+            const salt = randomBytes(16);
+            const hash = await hashPassword(pw, salt);
+            db.setPassword(id, salt.toString('hex'), hash);
+            db.deleteUserSessions(id);
           }
           return json(res, 200, { ok: true });
         }
