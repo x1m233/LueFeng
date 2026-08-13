@@ -14,7 +14,7 @@ import {
   resumeLobbyBgm, readBgmLobby, readLobbyBgm, readLobbyStream, readBgmVolume, applyBgmVolume,
   BGM_LOBBY_KEY, LOBBY_BGM_KEY, LOBBY_STREAM_KEY,
 } from './bgm';
-import { anchorOldMatchPanel, showOverlay, currentNetMatch } from './lobby';
+import { anchorOldMatchPanel, showOverlay, currentNetMatch, disconnectOnline, connectOnline } from './lobby';
 import { isLoggedIn, displayName, signOutLocal, getAvatar, setAvatar, getToken, getUid, displayUid, getAccount } from '@ui/account';
 import {
   createLayoutEditor, gameApp, toast, input,
@@ -533,12 +533,14 @@ async function submitAccount(): Promise<void> {
       const id = getAccount() ?? '';
       toast(id ? `注册成功！账号 ID：${id}（请牢记）` : '注册成功');
     } else {
-      toast('绑定成功');
+      toast('登录成功');
     }
     showOverlay('account-dialog', false);
     refreshAccountUi();
   } else {
-    showAcctError(res.reason ?? '操作失败，请重试');
+    // v1.1.0: 常见失败给友好提示
+    if (res.reason === 'already_bound') showAcctError('该身份已绑定账号，请点「登录」');
+    else showAcctError(res.reason ?? '操作失败，请重试');
   }
 }
 
@@ -575,6 +577,9 @@ export function initAccountSection(): void {
       currentNetMatch.accountNickname = null;
     }
     refreshAccountUi();
+    // v1.1.0: 退出 = 断开旧身份连接 + 新 guestId 重连 (服务器端全新游客档案, 可再注册)
+    disconnectOnline();
+    void connectOnline().catch(() => { /* 离线环境忽略 */ });
     toast('已退出登录');
   });
   document.getElementById('btn-account-rename')?.addEventListener('click', () => {

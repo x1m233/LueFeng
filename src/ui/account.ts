@@ -138,13 +138,23 @@ export function isLoggedIn(): boolean {
   return getAccount() !== null;
 }
 
-/** 退出登录: 清 token/账号/头像/uid/持久昵称, 保留 guestId (可继续游客) */
+/** 退出登录: 清 token/账号/头像/uid/持久昵称, 重置 guestId (新游客身份, 可重新注册) */
 export function signOutLocal(): void {
   clearToken();
   clearAccount();
   clearAvatar();
   clearUid();
   clearSavedNickname();
+  resetGuestId();
+}
+
+/** 重置游客身份: 清 guestId, 下次 ensureGuestId 生成新 id (服务器端全新游客档案) */
+export function resetGuestId(): void {
+  try {
+    localStorage.removeItem(K_GUEST);
+  } catch {
+    /* ignore */
+  }
 }
 
 /** 当前展示名: 持久昵称 → 本机玩家名 → 游客 */

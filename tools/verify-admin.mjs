@@ -116,6 +116,9 @@ try {
   const r10 = await wsOp([{ type: 'auth', guestId: 'smoke-merge-2' }, { type: 'login', account: a9.uid, password: 'pass1234' }]);
   const a10 = r10.filter((m) => m.type === 'auth_ok').at(-1);
   ok('合并 ID 登录', !!a10 && a10.account === a9.account && a10.uid === a9.uid);
+  // 同一身份重复注册 → already_bound (客户端退出登录会重置 guestId 换新身份)
+  const r12 = await wsOp([{ type: 'auth', guestId: 'smoke-merge-1' }, { type: 'register', password: 'pass1234' }]);
+  ok('重复注册 already_bound', r12.some((m) => m.type === 'auth_fail' && m.reason === 'already_bound'));
 } finally {
   try { node.kill(); } catch {}
   await sleep(600);
