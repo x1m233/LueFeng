@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.99.1';
+export const CURRENT_VERSION = '0.99.2';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,14 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.99.2',
+    title: '结算界面修复与 VS 昵称显示',
+    items: [
+      '修复：在线 1v1 结算按钮跑到右上角变小（战役模式移除时残留的孤儿标签导致布局错乱，现已归位）',
+      '新增：结算 VS 界面显示双方玩家昵称（在线显示双方昵称，单机显示本机昵称 vs AI 对手）',
+    ],
+  },
   {
     version: '0.99.1',
     title: '在线对局崩溃与走位修复',

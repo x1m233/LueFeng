@@ -106,8 +106,9 @@ function animateNum(el: HTMLElement, target: number, dur = 480): void {
   requestAnimationFrame(frame);
 }
 
-/** 1v1 对阵渲染 (v0.99.1: HEROES 查表兜底 — 非法 id 不再读 undefined.avatar 崩溃) */
-export function render1v1Vs(pKey: HeroId, eKey: HeroId, pKills: number, eKills: number, state: 'win' | 'lose' | 'draw'): void {
+/** 1v1 对阵渲染 (v0.99.1: HEROES 查表兜底 — 非法 id 不再读 undefined.avatar 崩溃)
+ *  昵称 (v0.99.2): 在线/单机昵称优先展示, 无昵称回落英雄名 */
+export function render1v1Vs(pKey: HeroId, eKey: HeroId, pKills: number, eKills: number, state: 'win' | 'lose' | 'draw', pName?: string, eName?: string): void {
   const vs = document.getElementById('mrVs');
   if (!vs) return;
   const pd = HEROES[pKey] ?? HEROES.wuxiaojun;
@@ -115,11 +116,11 @@ export function render1v1Vs(pKey: HeroId, eKey: HeroId, pKills: number, eKills: 
   vs.innerHTML =
     `<div class="mr-fighter ${state === 'win' ? 'win-side' : ''}">` +
     `<div class="f-ava"><img src="${pd.avatar}" alt=""></div>` +
-    `<div class="f-meta"><span class="f-name">${pd.name}</span><span class="f-kills">击杀 ${pKills}</span></div></div>` +
+    `<div class="f-meta"><span class="f-name">${pName || pd.name}</span><span class="f-kills">击杀 ${pKills}</span></div></div>` +
     `<div class="mr-vsmark">VS</div>` +
     `<div class="mr-fighter ${state === 'lose' ? 'win-side' : ''}">` +
     `<div class="f-ava"><img src="${ed.avatar}" alt=""></div>` +
-    `<div class="f-meta"><span class="f-name">${ed.name}</span><span class="f-kills">击杀 ${eKills}</span></div></div>`;
+    `<div class="f-meta"><span class="f-name">${eName || ed.name}</span><span class="f-kills">击杀 ${eKills}</span></div></div>`;
 }
 /** 1v1 大立绘 + 铭牌 (v0.99.1: HEROES 查表兜底) */
 export function render1v1Hero(key: HeroId): void {
@@ -500,8 +501,9 @@ export function showResult1v1(sim: SimDriver, playerHeroId: HeroId): void {
   }
   // 对阵 + 立绘 (胜者大立绘, 平局=玩家)
   // v0.99.1: 直接用 SimDriver.enemyHeroId (此前强转读 NetMatch 不存在的字段 → undefined → 'avatar' 崩溃)
+  // v0.99.2: 昵称展示 (在线=服务器下发 / 单机=本机昵称, 缺省回落英雄名)
   const enemyHeroId = sim.enemyHeroId;
-  render1v1Vs(playerHeroId, enemyHeroId, sim.playerKills, sim.enemyKills, isDraw ? 'draw' : won ? 'win' : 'lose');
+  render1v1Vs(playerHeroId, enemyHeroId, sim.playerKills, sim.enemyKills, isDraw ? 'draw' : won ? 'win' : 'lose', sim.playerName, sim.enemyName);
   render1v1Hero(isDraw ? playerHeroId : won ? playerHeroId : enemyHeroId);
   playResultAnim();
   showOverlay('match-result', true);

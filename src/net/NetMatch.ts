@@ -90,6 +90,10 @@ export class NetMatch {
   playerId: number | null = null;
   /** 1v1 敌方英雄 id (match_start 下发; 结算/终结演出立绘用 — v0.99.1 修复 'avatar' 崩溃) */
   enemyHeroId: HeroId = 'huyufan';
+  /** 本机昵称 (connect 时注册; VS 结算展示) */
+  playerName = '';
+  /** 敌方昵称 (match_start 下发; VS 结算展示 — 缺省 '对手') */
+  enemyName = '对手';
   /** 当前房间号 */
   roomId: string | null = null;
   /** 在线玩家列表 (服务器全量广播; 大厅 UI 渲染) */
@@ -169,6 +173,7 @@ export class NetMatch {
     cb: NetMatchCallbacks,
   ): Promise<NetMatch> {
     const m = new NetMatch(cb, name);
+    m.playerName = name;
     await m.ws.connect();
     m.ws.send({ type: 'join', name });
     await m.waitForWelcome(); // 等身份确认 (welcome 带服务器分配的 playerId)
@@ -345,7 +350,8 @@ export class NetMatch {
       case 'match_start': {
         this.mode = msg.mode === '2v2' ? '2v2' : '1v1';
         // v0.99.1: 记录敌方英雄 id (此前 NetMatch 无此字段, 结算时强转读 undefined → HEROES[undefined].avatar 崩溃)
-        if (msg.enemyHeroId) this.enemyHeroId = msg.enemyHeroId as HeroId;
+        this.enemyHeroId = msg.enemyHeroId as HeroId;
+        this.enemyName = msg.enemyName ?? '对手';
         // v0.99.0: 新对局重置序号与缓冲 (服务器每房间 seq 从 1 重计; 此前不重置, 同连接连打会丢弃全部快照)
         this.lastSeq = 0;
         this.lastSnap = null;

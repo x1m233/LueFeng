@@ -238,6 +238,9 @@ export interface SimDriver {
   pickups: { x: number; y: number; isSuper: boolean }[];
   /** 1v1 敌方英雄 id (结算/终结演出立绘; v0.99.1 入接口 — 此前用强转读不存在的字段致崩溃) */
   enemyHeroId: HeroId;
+  /** 双方昵称 (VS 对阵展示; 在线=服务器下发, 单机=本机昵称+AI 对手; 缺省时回落英雄名) */
+  playerName?: string;
+  enemyName?: string;
 }
 
 /** 2v2 在线对局渲染 (工单 2V2 客户端接入) — 服务器权威 4 英雄全量快照, 独立于 1v1 startMatch

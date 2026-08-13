@@ -185,6 +185,9 @@ export function setupPlayerHeroAndSim(
     );
     enemyHero = tsMatch.enemy;
     sim = tsMatch;
+    // v0.99.2: 单机昵称 (本机 localStorage 昵称; 敌方固定 AI 对手 — 训练营同样生效)
+    (sim as SimDriver).playerName = localStorage.getItem('yjh-player-name') || '新玩家';
+    (sim as SimDriver).enemyName = 'AI 对手';
     // HUD 一键结束 (训练营常驻; onclick 赋值防跨对局重复绑定)
     const endBtn = document.getElementById('btn-training-end');
     if (endBtn) {
