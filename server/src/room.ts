@@ -1,6 +1,12 @@
 // 对局房间 — 管理一局在线对战 (1v1 / 2v2)
 // 收集输入 → 64Hz 权威模拟 (MatchSim/TeamSim) → 32Hz 快照广播 (seq 递增) → 胜负判定
 // v0.75.0 删除重连机制: 任一方退出/掉线 → 立即判负 (退出方判负, 存活方胜)
+// v0.99.0 (AI-05 修复):
+//   + tick 整体 try/catch (模拟异常不再穿透 setInterval 打崩进程)
+//   + 槽位回填: addPlayer 取第一个空槽 (此前房主离开后房间永不满员)
+//   + 1v1 退出/掉线者收到 winner='enemy' (此前被告知"你赢了")
+//   + 快照广播背压检查 (慢客户端积压保护)
+//   + 诊断日志 G60_DIAG 开关 + 死代码清理 (broadcast)
 import { WebSocket } from 'ws';
 import { appendFileSync, statSync, writeFileSync } from 'node:fs';
 import { MatchSim, TeamSim, emptyInput, heroSnapshot } from './sim';
@@ -12,9 +18,13 @@ import type { NetEvent, NetGameSnap, NetMatchHero, NetRoomPlayer, NetSnap2v2, S2
 const TICK_MS = 1000 / 64; // 64Hz 权威模拟
 /** 快照广播: 每 N tick 一次 (64Hz → 32Hz) */
 const SNAPSHOT_EVERY_TICKS = 2;
+/** 发送背压: 慢客户端积压超 512KB 跳过本帧快照 (下一帧继续, v0.99.0) */
+const MAX_BUFFERED = 512 * 1024;
 
-/** v0.94.9-diag: 同步写盘日志 (stdout 重定向全缓冲; 超 5MB 截断防撑爆磁盘) */
+/** v0.94.9-diag: 诊断日志 — G60_DIAG=1 才启用 (默认关, 生产不再同步写盘阻塞事件循环) */
+const DIAG_ENABLED = process.env.G60_DIAG === '1';
 function diag(msg: string): void {
+  if (!DIAG_ENABLED) return;
   try {
     const f = 'C:/wwwroot/game60/server/diag.log';
     try { if (statSync(f).size > 5 * 1024 * 1024) writeFileSync(f, ''); } catch { /* 不存在/读不到 */ }
@@ -79,10 +89,10 @@ export class Room {
 
   capacity(): number { return this.mode === '2v2' ? 4 : 2; }
 
-  /** 加入玩家 (1v1: 槽 1 红; 2v2 交替分队: 槽 2(红A) → 槽 1(蓝B) → 槽 3(红B)); 满返回 null */
+  /** 加入玩家: 取第一个空槽 (v0.99.0 修复 — 此前固定 [2,1,3]/[1] 顺序, 房主(槽0)离开后房间永不满员);
+   *  2v2 槽位语义: 槽 0,1=蓝队, 槽 2,3=红队; 满返回 null */
   addPlayer(p: RoomPlayer): number | null {
-    const order: number[] = this.mode === '2v2' ? [2, 1, 3] : [1];
-    for (const i of order) {
+    for (let i = 0; i < this.capacity(); i++) {
       if (!this.players[i]) {
         p.slot = i;
         this.players[i] = p;
@@ -118,7 +128,7 @@ export class Room {
     this.timer = setInterval(() => this.tick(), TICK_MS);
   }
 
-  /** 接收玩家输入 (由 matchmaking 转发; 掉线玩家输入置零) */
+  /** 接收玩家输入 (由 matchmaking 转发; 数值已在 gateway 卫生层钳制 — v0.99.0) */
   setInput(slot: number, input: NetInput): void {
     if (slot < 0 || slot > 3 || !this.players[slot] || this.ended) return;
     this.inputs[slot] = { ...input };
@@ -126,13 +136,6 @@ export class Room {
     // v0.94.5-diag: 技能帧到达日志 (定位「点技能没反应」: 帧到没到服务器)
     if (input.skill1 || input.skill2 || input.skillUlt) {
       diag(`INPUT room=${this.id} slot=${slot} s1=${input.skill1 ? 1 : 0} s2=${input.skill2 ? 1 : 0} ult=${input.skillUlt ? 1 : 0} atk=${input.attack ? 1 : 0}`);
-    }
-  }
-
-  /** 广播给在线玩家 */
-  broadcast(msg: S2C): void {
-    for (const p of this.players) {
-      if (p) this.sendTo(p.slot, msg);
     }
   }
 
@@ -152,36 +155,40 @@ export class Room {
     this.finishForDisconnect(slot);
   }
 
-  /** 64Hz 权威 tick */
+  /** 64Hz 权威 tick (v0.99.0: 整体 try/catch — 模拟异常不再穿透 setInterval 打崩进程) */
   private tick(): void {
     if (this.ended || !this.sim) return;
+    try {
+      const dt = TICK_MS / 1000;
+      if (this.mode === '2v2') {
+        (this.sim as TeamSim).step(dt, this.inputs);
+      } else {
+        (this.sim as MatchSim).step(dt, this.inputs[0] ?? emptyInput(), this.inputs[1] ?? emptyInput());
+      }
+      this.seq++;
+      this.tickCount++;
+      this.pendingEvents.push(...this.sim.events);
 
-    const dt = TICK_MS / 1000;
-    if (this.mode === '2v2') {
-      (this.sim as TeamSim).step(dt, this.inputs);
-    } else {
-      (this.sim as MatchSim).step(dt, this.inputs[0] ?? emptyInput(), this.inputs[1] ?? emptyInput());
-    }
-    this.seq++;
-    this.tickCount++;
-    this.pendingEvents.push(...this.sim.events);
+      // 快照广播 (32Hz) + 本窗口事件
+      if (this.tickCount % SNAPSHOT_EVERY_TICKS === 0) {
+        this.broadcastState();
+      }
 
-    // 快照广播 (32Hz) + 本窗口事件
-    if (this.tickCount % SNAPSHOT_EVERY_TICKS === 0) {
-      this.broadcastState();
-    }
+      // v0.94.5-diag: 对局心跳日志 (每秒 2 次) — 定位「进对局定格 5:00」: 看 timeLeft/seq 是否推进
+      if (this.tickCount % 32 === 0) {
+        const tl = (this.sim as unknown as { timeLeft?: number }).timeLeft;
+        const online = this.players.filter((p) => p && p.ws.readyState === 1).length;
+        diag(`tick room=${this.id} mode=${this.mode} n=${this.tickCount} seq=${this.seq} tl=${tl ?? '?'} online=${online}/${this.players.filter(Boolean).length} evt=${this.pendingEvents.length}`);
+      }
 
-    // v0.94.5-diag: 对局心跳日志 (每秒 2 次) — 定位「进对局定格 5:00」: 看 timeLeft/seq 是否推进
-    if (this.tickCount % 32 === 0) {
-      const tl = (this.sim as unknown as { timeLeft?: number }).timeLeft;
-      const online = this.players.filter((p) => p && p.ws.readyState === 1).length;
-      diag(`tick room=${this.id} mode=${this.mode} n=${this.tickCount} seq=${this.seq} tl=${tl ?? '?'} online=${online}/${this.players.filter(Boolean).length} evt=${this.pendingEvents.length}`);
-    }
-
-    // 胜负判定 (正常: 1v1 3 杀 / 2v2 队伍 10 分, 超时按击杀)
-    if (this.sim.done) {
-      const winnerTeam = this.mode === '2v2' ? (this.sim as TeamSim).winner ?? 'draw' : this.simWinner1v1();
-      this.finish(winnerTeam);
+      // 胜负判定 (正常: 1v1 3 杀 / 2v2 队伍 10 分, 超时按击杀)
+      if (this.sim.done) {
+        const winnerTeam = this.mode === '2v2' ? (this.sim as TeamSim).winner ?? 'draw' : this.simWinner1v1();
+        this.finish(winnerTeam);
+      }
+    } catch (e) {
+      console.error(`[room] tick 异常 room=${this.id}`, e);
+      this.finish('draw'); // 模拟异常 → 平局收场 (对局卡死也比全服崩溃好)
     }
   }
 
@@ -254,22 +261,22 @@ export class Room {
         this.sendTo(i, msg);
       }
     } else {
-      // 1v1: 存活者视角恒胜 (掉线者不通知)
+      // 1v1: 掉线/退出者判负 (winner='enemy' 为退出方视角), 存活者胜 (winner='player')
       const sim = this.sim as MatchSim;
       const pk = sim.match.playerKills;
       const ek = sim.match.enemyKills;
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < 2; i++) {
         const p = this.players[i];
-        if (!p || i >= 2) continue;
+        if (!p) continue;
         const playerKills = i === 0 ? pk : ek;
         const enemyKills = i === 0 ? ek : pk;
-        this.sendTo(i, { type: 'match_end', mode: '1v1', winner: 'player', playerKills, enemyKills });
+        const winner: 'player' | 'enemy' = i === slot ? 'enemy' : 'player';
+        this.sendTo(i, { type: 'match_end', mode: '1v1', winner, playerKills, enemyKills });
       }
     }
     this.onEnd?.(this);
   }
 
-  /** 通知其余玩家对方退出 (v0.75.0: 立即判负) */
   /** 快照广播: 每人按自己视角个性化 (1v1 翻转 / 2v2 me), 事件随快照下发 */
   private broadcastState(): void {
     const events = this.pendingEvents;
@@ -277,7 +284,8 @@ export class Room {
     for (let i = 0; i < 4; i++) {
       const p = this.players[i];
       if (!p) continue;
-      this.sendTo(i, this.buildStateMsg(i, events));
+      // v0.99.0: 背压检查 — 慢客户端积压超限跳过本帧快照 (下一帧自愈)
+      if (p.ws.bufferedAmount < MAX_BUFFERED) this.sendTo(i, this.buildStateMsg(i, events));
     }
   }
 

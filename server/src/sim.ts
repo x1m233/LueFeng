@@ -38,8 +38,6 @@ export class MatchSim {
   private hitStop = 0;
   private readonly map: MapDef;
   private readonly pickups: PickupManager;
-  /** 断线宽限冻结剩余 (秒): >0 时 step 冻结, 时间/战斗/击杀全部暂停 */
-  private graceRemaining = 0;
 
   constructor(heroBlue: HeroId, heroRed: HeroId, mapId: MapId = 'standard') {
     this.map = mapId === 'ring' ? createRingArenaMap() : mapId === 'epoch' ? createEpochRiftMap() : createStandardMap();
@@ -99,15 +97,9 @@ export class MatchSim {
     return this.pickups.pickups.filter((p) => !p.consumed).map((p) => ({ pos: { x: p.pos.x, y: p.pos.y }, isSuper: !!p.isSuper }));
   }
 
-  /** 断线宽限冻结: seconds>0 冻结, 0 解冻 */
-  setGrace(seconds: number): void { this.graceRemaining = seconds; }
-  get inGrace(): boolean { return this.graceRemaining > 0; }
-
   /** 推进一个固定步长 (dt 秒); 事件写入 this.events */
   step(dt: number, inputBlue: NetInput, inputRed: NetInput): void {
     this.events.length = 0;
-    // 断线宽限冻结: 不推进模拟/不累加时间/不判击杀, 事件清空不广播
-    if (this.graceRemaining > 0) return;
     // 命中顿帧: 冻结模拟推进 (打击感), 输入暂缓
     if (this.hitStop > 0) {
       this.hitStop -= dt;

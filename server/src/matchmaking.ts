@@ -1,6 +1,15 @@
 // 匹配服务 — 在线玩家注册表 + 房间管理 + 快速匹配 (1v1/2v2 分池)
 // v0.75.0 删除重连机制: 任一方断开/退出 → 立即判负; 无宽限保留
 // 后台任务: 1s 失联扫描 (对局 6s 判掉线 → 立即判负) + 10s 服务器 ping
+// v0.99.0 (AI-05 修复):
+//   + 连接上限 (总量 + 每 IP) — 此前任何客户端可无限开连接
+//   + welcome 带协议版本 (PROTOCOL_VERSION 协商)
+//   + 队列带时间戳: 半开幽灵 75s 清理 + 等待 180s 超时通知 (此前永久滞留污染匹配池)
+//   + input 每连接限流 (此前可无限刷包)
+//   + 移除玩家时主动关闭 WS (此前大厅僵尸连接残留)
+//   + 发送背压检查 (慢客户端积压保护)
+//   + 房间号防撞 (此前 9000 局循环复用)
+//   + 诊断日志 G60_DIAG 开关 (默认关, 此前同步写盘常开阻塞事件循环)
 import { WebSocket } from 'ws';
 import { appendFileSync, statSync, writeFileSync } from 'node:fs';
 import { Room, type RoomPlayer } from './room';
@@ -8,13 +17,27 @@ import { ALL_HERO_IDS } from '../../src/core/types';
 import type { HeroId } from '../../src/core/types';
 import { normalizeMapId } from '../../src/core/MapDef';
 import type { MapId } from '../../src/core/MapDef';
+import { PROTOCOL_VERSION } from '../../src/net/protocol';
 import type { C2S, PlayerInfo, S2C } from '../../src/net/protocol';
 
 const PING_MS = 10_000;       // 服务器 ping 间隔
 const SCAN_MS = 1_000;        // 失联/宽限扫描粒度
 
-/** v0.94.9-diag: 匹配池日志 (同步写盘, 超 5MB 截断) — 定位「4 人匹配不进」 */
+/** 资源上限 (v0.99.0): 总量 + 每 IP 连接频控, 防连接耗尽 */
+const MAX_CONNS = 128;
+const MAX_PER_IP = 8;
+/** 队列治理 (v0.99.0): 客户端 2s 心跳保活 → 75s 无消息=半开幽灵; 180s 无配对=超时通知 */
+const QUEUE_GHOST_IDLE_MS = 75_000;
+const QUEUE_TIMEOUT_MS = 180_000;
+/** input 限流: 正常 60Hz 上报, 上限 120/s 防刷包 (v0.99.0) */
+const MAX_INPUT_PER_SEC = 120;
+/** 发送背压: 慢客户端积压超 512KB 丢弃非关键消息 (v0.99.0) */
+const MAX_BUFFERED = 512 * 1024;
+
+/** v0.94.9-diag: 匹配池诊断日志 — G60_DIAG=1 才启用 (默认关, 生产不再同步写盘阻塞事件循环) */
+const DIAG_ENABLED = process.env.G60_DIAG === '1';
 function mlog(msg: string): void {
+  if (!DIAG_ENABLED) return;
   try {
     const f = 'C:/wwwroot/game60/server/diag.log';
     try { if (statSync(f).size > 5 * 1024 * 1024) writeFileSync(f, ''); } catch { /* 不存在 */ }
@@ -22,7 +45,7 @@ function mlog(msg: string): void {
   } catch { /* ignore */ }
 }
 const LOBBY_IDLE_MS = 25_000; // 大厅态失联: 清理 (无宽限)
-const GAME_IDLE_MS = 6_000;   // 对局态断线判定: 进宽限
+const GAME_IDLE_MS = 6_000;   // 对局态断线判定: 立即判负 (v0.75.0 无宽限)
 
 type PlayerState = 'idle' | 'queue' | 'room' | 'game';
 /** C2S input 消息 */
@@ -34,6 +57,9 @@ interface Player {
   name: string;
   /** 最后活跃时刻 (收到任何消息更新, 失联/断线判定用) */
   lastActive: number;
+  /** input 限流计数窗口 (v0.99.0) */
+  inputWinStart: number;
+  inputCount: number;
   /** 当前房间引用 */
   room?: { room: Room; slot: number };
 }
@@ -43,6 +69,8 @@ interface Queued {
   heroId: HeroId;
   mapId: MapId;
   mode: '1v1' | '2v2';
+  /** 入队时刻 (v0.99.0: 队列超时/幽灵判定) */
+  queuedAt: number;
 }
 
 export class Matchmaking {
@@ -60,18 +88,30 @@ export class Matchmaking {
   private scanTimer: ReturnType<typeof setInterval> | null = null;
   private pingSeq = 0;
 
-  /** 新连接注册 (gateway 调用); 身份由 join 消息确认 (welcome 在 join 时下发) */
-  register(ws: WebSocket): void {
+  /** 新连接注册 (gateway 调用); 身份由 join 消息确认 (welcome 在 join 时下发)
+   *  v0.99.0: 超总量/每 IP 上限返回 false → gateway 拒绝连接 */
+  register(ws: WebSocket): boolean {
+    if (this.players.size >= MAX_CONNS) return false;
+    const ra = ((ws as WebSocket & { _socket?: { remoteAddress?: string } })._socket?.remoteAddress) ?? '';
+    let ipCount = 0;
+    for (const p of this.players.values()) {
+      const other = (p.ws as WebSocket & { _socket?: { remoteAddress?: string } })._socket?.remoteAddress ?? '';
+      if (ra && other === ra) ipCount++;
+    }
+    if (ipCount >= MAX_PER_IP) return false;
     const id = this.nextPlayerId++;
     const p: Player = {
       ws,
       id,
       name: `玩家${1000 + id}`,
       lastActive: Date.now(),
+      inputWinStart: Date.now(),
+      inputCount: 0,
     };
     this.byId.set(id, p);
     this.players.set(ws, p);
     this.startTimers();
+    return true;
   }
 
   /** 记录玩家最后活跃时刻 (gateway 收到任何消息时调用) */
@@ -80,13 +120,13 @@ export class Matchmaking {
     if (p) p.lastActive = Date.now();
   }
 
-  /** join: 进入大厅 (改名) */
-  handleJoin(ws: WebSocket, name: string, _playerId: number | null, _roomId: string | null): void {
+  /** join: 进入大厅 (改名) — v0.99.0: welcome 带协议版本, 供客户端协商校验 */
+  handleJoin(ws: WebSocket, name: string): void {
     const p = this.players.get(ws);
     if (!p) return;
     const n = (name || '').trim().slice(0, 12);
     if (n) p.name = n;
-    this.send(ws, { type: 'welcome', playerId: p.id, name: p.name });
+    this.send(ws, { type: 'welcome', playerId: p.id, name: p.name, protocolVersion: PROTOCOL_VERSION });
     this.broadcastPlayers();
   }
 
@@ -164,6 +204,7 @@ export class Matchmaking {
       heroId: hero,
       mapId: normalizeMapId(mapId),
       mode: mode === '2v2' ? '2v2' : '1v1',
+      queuedAt: Date.now(),
     });
     mlog(`ENQ player=${p.id}(${p.name}) mode=${mode} pool1v1=${this.queue.filter((q) => q.mode === '1v1').length} pool2v2=${this.queue.filter((q) => q.mode === '2v2').length} total=${this.queue.length}`);
     this.send(ws, { type: 'queueing' });
@@ -182,10 +223,18 @@ export class Matchmaking {
     }
   }
 
-  /** 转发对局输入 (2v2 时 switchTarget 切换锁定目标) */
+  /** 转发对局输入 (2v2 时 switchTarget 切换锁定目标)
+   *  v0.99.0: 每连接限流 (正常 60Hz, 上限 120/s, 超限丢弃 — 数值已由 gateway 卫生层钳制) */
   forwardInput(ws: WebSocket, msg: NetInputMsg): void {
     const p = this.players.get(ws);
     if (!p) return;
+    const now = Date.now();
+    if (now - p.inputWinStart >= 1000) {
+      p.inputWinStart = now;
+      p.inputCount = 0;
+    }
+    p.inputCount++;
+    if (p.inputCount > MAX_INPUT_PER_SEC) return;
     const sess = this.session.get(p.id);
     if (!sess) return;
     const room = this.rooms.get(sess.roomId);
@@ -246,7 +295,8 @@ export class Matchmaking {
     if (!room) return;
     if (!room.started) {
       room.players[sess.slot] = null;
-      if (room.mode === '2v2') this.broadcastRoomUpdate(room.id);
+      // v0.99.0: 1v1 离开也广播 room_update (此前仅 2v2, 剩余玩家无从得知)
+      this.broadcastRoomUpdate(room.id);
       if (room.players.filter((q) => q !== null).length === 0) this.rooms.delete(room.id);
     } else {
       room.onPlayerDisconnect(sess.slot);
@@ -255,7 +305,16 @@ export class Matchmaking {
 
   /** 建房 (房主入房 + room_created + 2v2 广播成员 + 玩家列表) */
   private createRoomFor(p: Player, mapId: MapId, heroId: HeroId, mode: '1v1' | '2v2'): void {
-    const roomId = String(1000 + (this.nextRoomId++ % 9000));
+    // v0.99.0: 房间号防撞 (此前 9000 局循环复用可能撞存量房间)
+    let roomId: string | null = null;
+    for (let tries = 0; tries < 9000; tries++) {
+      const cand = String(1000 + (this.nextRoomId++ % 9000));
+      if (!this.rooms.has(cand)) { roomId = cand; break; }
+    }
+    if (!roomId) {
+      this.send(p.ws, { type: 'error', code: 'rooms_full', message: '房间已满，请稍后再试' });
+      return;
+    }
     const host: RoomPlayer = { id: p.id, ws: p.ws, name: p.name, heroId, slot: 0, lastSeen: Date.now() };
     const room = new Room(roomId, mapId, host, mode);
     room.onEnd = (r) => this.onRoomEnd(r);
@@ -268,7 +327,7 @@ export class Matchmaking {
   }
 
   /** 匹配池配对: 按 mode 分池 (1v1 取 2 人, 2v2 取 4 人)
-   *  2v2 交替分队: 第 1、3 名蓝队 (槽 0,1), 第 2、4 名红队 (槽 2,3); 地图取第 1 名所选 */
+   *  2v2 按入队序分队: 第 1、2 名蓝队 (槽 0,1), 第 3、4 名红队 (槽 2,3); 地图取第 1 名所选 (v0.99.0 槽位顺序修复后) */
   private tryMatch(): void {
     const modes: ('1v1' | '2v2')[] = ['1v1', '2v2'];
     for (const mode of modes) {
@@ -324,7 +383,7 @@ export class Matchmaking {
     this.broadcastPlayers();
   }
 
-  /** 移除玩家记录 (队列/房间/身份) + 广播列表 */
+  /** 移除玩家记录 (队列/房间/身份) + 广播列表 + 关闭连接 (v0.99.0: 防大厅僵尸连接残留) */
   private removePlayer(p: Player): void {
     this.leaveRoom(p.id);
     p.room = undefined;
@@ -333,6 +392,11 @@ export class Matchmaking {
     this.byId.delete(p.id);
     this.players.delete(p.ws);
     this.broadcastPlayers();
+    try {
+      if (p.ws.readyState === WebSocket.OPEN || p.ws.readyState === WebSocket.CONNECTING) {
+        p.ws.close(1000, 'server cleanup');
+      }
+    } catch { /* ignore */ }
   }
 
   /** 当前在线玩家快照 */
@@ -386,7 +450,8 @@ export class Matchmaking {
     for (const p of this.players.values()) this.send(p.ws, msg);
   }
 
-  /** 1s 失联扫描: 大厅 25s 清理, 对局 6s 判定掉线 → 立即判负 (v0.75.0 无宽限) */
+  /** 1s 失联扫描: 大厅 25s 清理, 对局 6s 判定掉线 → 立即判负 (v0.75.0 无宽限)
+   *  v0.99.0 队列治理: 排队玩家心跳保活 (2s) → 75s 无消息=半开幽灵清理; 等待 180s=超时通知 */
   private scan(): void {
     const now = Date.now();
     for (const p of [...this.players.values()]) {
@@ -398,18 +463,37 @@ export class Matchmaking {
           // 对局态失联 → 立即判负 (退出方判负, 存活方胜)
           room.onPlayerDisconnect(sess.slot);
           this.removePlayer(p);
-        } else if (idle > LOBBY_IDLE_MS) {
-          // 大厅态 (room 未开局) 失联 → 清理; v0.94.7-fix: 匹配队列中的玩家跳过 (等待匹配=有效状态, 否则 25s 凑不齐被踢)
-          if (!this.queue.some((q) => q.playerId === p.id)) this.removePlayer(p);
+          continue;
         }
-      } else if (idle > LOBBY_IDLE_MS) {
-        // v0.94.7-fix: 匹配队列中的玩家不因失联清理被踢 (等待匹配 = 有效在线; 真离开由 ws close 处理)
-        if (!this.queue.some((q) => q.playerId === p.id)) this.removePlayer(p);
+        if (idle > LOBBY_IDLE_MS && !this.queue.some((q) => q.playerId === p.id)) {
+          // 大厅态 (room 未开局) 失联 → 清理; 排队中玩家走下方队列分支
+          this.removePlayer(p);
+        }
+        continue;
       }
+      const q = this.queue.find((x) => x.playerId === p.id);
+      if (q) {
+        // 排队中: 客户端 2s 心跳保活 → 75s 无任何消息 = 半开幽灵 (真离开由 ws close 处理, 半开无 close)
+        if (idle > QUEUE_GHOST_IDLE_MS) {
+          this.removePlayer(p);
+          continue;
+        }
+        // 等待超时: 180s 仍未配对 → 通知 + 出队 (此前可永久滞留)
+        if (now - q.queuedAt > QUEUE_TIMEOUT_MS) {
+          this.queue = this.queue.filter((x) => x.playerId !== p.id);
+          this.send(p.ws, { type: 'queue_timeout' });
+          this.broadcastPlayers();
+        }
+        continue;
+      }
+      if (idle > LOBBY_IDLE_MS) this.removePlayer(p);
     }
   }
 
   private send(ws: WebSocket, msg: S2C): void {
-    if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+    // v0.99.0: 背压检查 — 慢客户端积压超限丢弃 (关键消息走 sendTo 不受限, 见 room.ts)
+    if (ws.readyState === WebSocket.OPEN && ws.bufferedAmount < MAX_BUFFERED) {
+      ws.send(JSON.stringify(msg));
+    }
   }
 }

@@ -1,5 +1,15 @@
 // 在线对战协议 (TS 服务器与客户端共享, v0.73.0 起为唯一实现)
 // C2S: type=snake_case, 字段=camelCase; S2C: 同 (serde rename_all_fields)
+// v0.99.0 (AI-05 全链路修复):
+//   + PROTOCOL_VERSION=2 版本协商 (welcome 下发, 客户端校验, 不匹配即拒绝)
+//   + C2S 增加 pong (客户端应答服务器 10s ping, 保活契约闭合)
+//   + join 移除死字段 playerId/roomId (服务器从未使用)
+//   + state 按 mode 判别联合收紧 (1v1 恒带 snapshot, 2v2 恒带 snap2v2)
+//   + match_end.winner 强类型 ('player'|'enemy'|'draw'|'blue'|'red')
+//   + S2C 增加 queue_timeout (匹配超时), 删除死消息 peer_left
+
+/** 协议版本: 两端不符即拒绝服务 (防止旧客户端/旧服务器静默错乱) */
+export const PROTOCOL_VERSION = 2;
 
 /** 英雄快照 (Rust HeroSnapshot camelCase) */
 export interface NetHeroSnap {
@@ -90,14 +100,15 @@ export interface NetEvent {
 
 /** 客户端 → 服务器 */
 export type C2S =
-  | { type: 'join'; name: string; playerId?: number | null; roomId?: string | null }
+  | { type: 'join'; name: string }
   | { type: 'create_room'; mapId: string; heroId: string; mode?: '1v1' | '2v2' }
   | { type: 'join_room'; roomId: string; heroId: string }
   | { type: 'leave_room' }
   | { type: 'queue'; heroId: string; mapId: string; mode?: '1v1' | '2v2' }
   | { type: 'cancel_queue' }
   | { type: 'input'; moveX: number; moveY: number; skill1: boolean; skill2: boolean; skillUlt: boolean; attack: boolean; switchTarget?: boolean }
-  | { type: 'ping'; seq: number };
+  | { type: 'ping'; seq: number }
+  | { type: 'pong'; seq: number };
 
 /** 在线玩家信息 (服务器玩家列表广播项; 与 Rust PlayerInfo 对齐) */
 export interface PlayerInfo {
@@ -107,21 +118,29 @@ export interface PlayerInfo {
   state: 'idle' | 'queue' | 'room' | 'game';
 }
 
+/** 结算胜者: 1v1 为收件人视角 ('player'/'enemy'), 2v2 为绝对队伍 ('blue'/'red') */
+export type MatchWinner = 'player' | 'enemy' | 'draw' | 'blue' | 'red';
+
+/** 对局快照消息 (v0.99.0 按 mode 判别联合: 1v1 恒带 snapshot, 2v2 恒带 snap2v2) */
+export type StateMsg =
+  | { type: 'state'; mode: '1v1'; snapshot: NetGameSnap; seq: number; events: NetEvent[] }
+  | { type: 'state'; mode: '2v2'; snap2v2: NetSnap2v2; seq: number; events: NetEvent[] };
+
 /** 服务器 → 客户端 */
 export type S2C =
-  | { type: 'welcome'; playerId: number; name: string }
+  | { type: 'welcome'; playerId: number; name: string; protocolVersion: number }
   | { type: 'players_update'; players: PlayerInfo[] }
   | { type: 'room_created'; roomId: string; mode: '1v1' | '2v2' }
   | { type: 'room_joined'; roomId: string; playerIndex: number; mode: '1v1' | '2v2' }
   | { type: 'room_update'; roomId: string; mode: '1v1' | '2v2'; players: NetRoomPlayer[] }
   | { type: 'queueing' }
   | { type: 'queue_cancelled' }
+  | { type: 'queue_timeout' }
   | { type: 'room_full' }
   | { type: 'room_not_found' }
   | { type: 'match_start'; mapId: string; mode: '1v1' | '2v2'; playerHeroId?: string; enemyHeroId?: string; enemyName?: string; heroes?: NetMatchHero[]; me?: number }
-  | { type: 'state'; mode: '1v1' | '2v2'; snapshot?: NetGameSnap; snap2v2?: NetSnap2v2; seq: number; events: NetEvent[] }
-  | { type: 'match_end'; mode: '1v1' | '2v2'; winner: string; playerKills?: number; enemyKills?: number; teamScores?: [number, number]; totalDamage?: [number, number]; kills?: number[] }
-  | { type: 'peer_left'; message: string; slot?: number }
+  | StateMsg
+  | { type: 'match_end'; mode: '1v1' | '2v2'; winner: MatchWinner; playerKills?: number; enemyKills?: number; teamScores?: [number, number]; totalDamage?: [number, number]; kills?: number[] }
   | { type: 'ping'; seq: number }
   | { type: 'pong'; seq: number }
   | { type: 'error'; code: string; message: string };

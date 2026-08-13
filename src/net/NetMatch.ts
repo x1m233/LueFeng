@@ -1,13 +1,15 @@
 // 在线对局宿主 — 服务器权威 (阶段5)
 // 渲染镜像: TS Hero 保留渲染镜像, 权威模拟在 TS 服务器 (game-主线/server)
 // 每帧: step(dt, input) → 发送输入 + 消费事件(特效/飘字/击杀) + 从最新快照同步镜像
-// 服务器 20Hz 快照 + 事件, 客户端 60Hz 渲染插值
+// 服务器 32Hz 快照 (64Hz 模拟, 每 2 tick 广播) + 事件, 客户端 60Hz 渲染插值
+// v0.99.0 (AI-05 修复): 心跳全程保活(welcome→destroy) + pong 应答 + 客户端 watchdog +
+//   lastSeq 开局重置 + 2v2 插值缓冲只在快照到达时入列 + 输入变化检测(闲置 2Hz 重发保活)
 
 import type { Hero } from '@core/Hero';
 import type { HeroId } from '@core/types';
 import { normalizeMapId, type MapId } from '@core/MapDef';
 import { WsClient } from './WsClient';
-import { serverUrl, type NetEvent, type NetGameSnap, type NetHeroSnap, type NetRoomPlayer, type NetSnap2v2, type PlayerInfo, type S2C } from './protocol';
+import { serverUrl, PROTOCOL_VERSION, type NetEvent, type NetGameSnap, type NetHeroSnap, type NetRoomPlayer, type NetSnap2v2, type PlayerInfo, type S2C } from './protocol';
 
 /** 对局开始信息 (服务器 MatchStart; 1v1 用 playerHeroId/enemyHeroId, 2v2 用 heroes/me) */
 export interface NetMatchStart {
@@ -32,8 +34,8 @@ export interface NetMatchCallbacks {
   onQueueing?: () => void;
   /** 匹配已取消 */
   onQueueCancelled?: () => void;
-  /** 对方离开/掉线 */
-  onPeerLeft?: (message: string) => void;
+  /** 匹配超时 (服务器 180s 未配对) */
+  onQueueTimeout?: () => void;
   /** 连接意外断开 */
   onDisconnect?: () => void;
   /** 服务器错误 */
@@ -64,8 +66,6 @@ export class NetMatch {
   enemyKills = 0;
   timeLeft = 300;
   winner: 'player' | 'enemy' | 'draw' | null = null;
-  /** 2v2 结算原始结果 ('blue'|'red'|'draw'; 实施工单按 me 队伍转 win/lose) */
-  winnerRaw: string | null = null;
   /** 2v2: 渲染镜像数组 (槽位序 0-3, [蓝0,蓝1,红0,红1]; matchStart 2v2 后 bindTeam) */
   teamHeroes: Hero[] = [];
   /** 2v2: 自己槽位 */
@@ -106,9 +106,9 @@ export class NetMatch {
 
   // 快照/事件缓冲
   private lastSnap: NetGameSnap | null = null;
-  /** 2v2: 最新全量快照 (30Hz 广播) */
+  /** 2v2: 最新全量快照 (32Hz 广播) */
   private lastSnap2v2: NetSnap2v2 | null = null;
-  /** 2v2 快照到达缓冲 (渲染延迟插值用, 消除走路 PPT) */
+  /** 2v2 快照到达缓冲 (渲染延迟插值用, 消除走路 PPT; 仅在 state 到达时入列) */
   private snap2Buf: { snap: NetSnap2v2; t: number }[] = [];
   /** 快照到达缓冲 (渲染延迟插值用: 始终在两帧已知快照之间匀速补间, 消除顿挫) */
   private snapBuf: { snap: NetGameSnap; t: number }[] = [];
@@ -118,7 +118,16 @@ export class NetMatch {
   private eventQueue: NetEvent[] = [];
   /** 最近一次 RTT (ms, 性能侦测显示; -1=未测量/未连接) */
   rttMs = -1;
+  private pingSeq = 0;
+  /** 待回应的 RTT 测量 seq (-1=无) */
+  private pingSentSeq = -1;
   private pingSentAt = 0;
+  /** 输入变化检测: 上次已发送输入签名/时刻 (闲置 2Hz 重发保活, v0.99.0) */
+  private lastInputSig = '';
+  private lastInputSentAt = 0;
+  /** 客户端看门狗: 最后收到服务器消息时刻 (v0.99.0, 档案 A4 遗留) */
+  private lastMsgAt = 0;
+  private watchdogTimer: number | null = null;
 
   /** 性能侦测: 发送一次 ping 测量延迟 (pong 到达时写入 rttMs) */
   measurePing(): void {
@@ -126,8 +135,10 @@ export class NetMatch {
       this.rttMs = -1;
       return;
     }
+    this.pingSeq++;
+    this.pingSentSeq = this.pingSeq;
     this.pingSentAt = performance.now();
-    this.ws.send({ type: 'ping', seq: 0 });
+    this.ws.send({ type: 'ping', seq: this.pingSeq });
   }
   /** 设置暂停期间心跳 (防止服务器 6s 无消息判掉线) */
   private heartbeatTimer: number | null = null;
@@ -141,7 +152,7 @@ export class NetMatch {
 
   /** 改名: 通知服务器更新玩家列表中的名字 (服务器回广播 players_update) */
   rename(name: string): void {
-    this.ws.send({ type: 'join', name, playerId: this.playerId, roomId: this.roomId });
+    this.ws.send({ type: 'join', name });
   }
 
   /** 绑定本机英雄渲染镜像 (由主流程在选人后构造) */
@@ -156,7 +167,7 @@ export class NetMatch {
   ): Promise<NetMatch> {
     const m = new NetMatch(cb, name);
     await m.ws.connect();
-    m.ws.send({ type: 'join', name, playerId: null, roomId: null });
+    m.ws.send({ type: 'join', name });
     await m.waitForWelcome(); // 等身份确认 (welcome 带服务器分配的 playerId)
     return m;
   }
@@ -216,14 +227,22 @@ export class NetMatch {
     this.mode = '2v2';
   }
 
-  /** 推进一帧: 发送输入 + 本地预测移动 + 消费事件 + 同步快照 (60Hz 硬切纠偏) */
+  /** 推进一帧: 发送输入 + 本地预测移动 + 消费事件 + 同步快照 (60Hz 硬切纠偏)
+   *  v0.99.0 输入变化检测: 输入与上帧一致时最多 2Hz 重发 (保活), 变动时立即发送 —
+   *  此前站桩不动也 60Hz 全量上行 (~50kbps), 现在闲置约 0.2kbps */
   step(_dt: number, input: { moveX: number; moveY: number; skill1: boolean; skill2: boolean; skillUlt: boolean; attack: boolean; switchTarget?: boolean }, onEvent: (e: NetEvent) => void): void {
     // 分段 try/catch: 精确定位对局异常来源 (toast 会显示 message)
     try {
-      // 发送本帧输入 (服务器 60Hz 读取); 2v2 时附带切目标信号
+      // 发送本帧输入 (服务器 64Hz tick 读取最新值); 2v2 时附带切目标信号
       const msg: { type: 'input'; moveX: number; moveY: number; skill1: boolean; skill2: boolean; skillUlt: boolean; attack: boolean; switchTarget?: boolean } = { type: 'input', ...input };
       if (input.switchTarget) msg.switchTarget = true;
-      this.ws.send(msg);
+      const sig = `${msg.moveX}|${msg.moveY}|${msg.skill1 ? 1 : 0}|${msg.skill2 ? 1 : 0}|${msg.skillUlt ? 1 : 0}|${msg.attack ? 1 : 0}|${msg.switchTarget ? 1 : 0}`;
+      const now = performance.now();
+      if (sig !== this.lastInputSig || now - this.lastInputSentAt >= 500) {
+        this.lastInputSig = sig;
+        this.lastInputSentAt = now;
+        this.ws.send(msg);
+      }
     } catch (e) {
       console.error('[step:send]', e);
       throw e;
@@ -252,11 +271,14 @@ export class NetMatch {
     }
   }
 
-  /** 开始保活心跳 (进入设置暂停对局时, 每 2s 发 ping 防服务器判掉线) */
+  /** 开始保活心跳 (welcome 后全程 2s ping: 大厅/对局/暂停/结算通用保活, 防服务器判掉线) */
   startHeartbeat(): void {
     if (this.heartbeatTimer !== null) return;
     this.heartbeatTimer = window.setInterval(() => {
-      if (!this.destroyed) this.ws.send({ type: 'ping', seq: 0 });
+      if (!this.destroyed) {
+        this.pingSeq++;
+        this.ws.send({ type: 'ping', seq: this.pingSeq });
+      }
     }, 2000);
   }
 
@@ -268,11 +290,21 @@ export class NetMatch {
     }
   }
 
-  /** 服务器消息分发 */
+  /** 服务器消息分发 (任何消息都刷新看门狗计时) */
   private handleMessage(msg: S2C): void {
+    this.lastMsgAt = performance.now();
     switch (msg.type) {
       case 'welcome':
+        // v0.99.0 协议版本协商: 不匹配 → 提示刷新并断开 (防旧客户端/旧服务器静默错乱)
+        if (msg.protocolVersion !== PROTOCOL_VERSION) {
+          this.cb.onError?.(`协议版本不匹配 (客户端 v${PROTOCOL_VERSION} / 服务器 v${msg.protocolVersion})，请刷新页面`);
+          this.destroy();
+          this.cb.onDisconnect?.();
+          break;
+        }
         this.playerId = msg.playerId;
+        this.startHeartbeat(); // v0.99.0: 大厅保活 — 心跳从 welcome 全程伴随 (此前仅对局中, 大厅挂机 25s 变僵尸)
+        this.startWatchdog();
         for (const r of this.welcomeResolvers.splice(0)) r(msg.playerId);
         break;
       case 'players_update':
@@ -303,8 +335,19 @@ export class NetMatch {
       case 'queue_cancelled':
         this.cb.onQueueCancelled?.();
         break;
+      case 'queue_timeout':
+        // v0.99.0: 服务器 180s 未配对超时通知
+        this.cb.onQueueTimeout?.();
+        break;
       case 'match_start': {
         this.mode = msg.mode === '2v2' ? '2v2' : '1v1';
+        // v0.99.0: 新对局重置序号与缓冲 (服务器每房间 seq 从 1 重计; 此前不重置, 同连接连打会丢弃全部快照)
+        this.lastSeq = 0;
+        this.lastSnap = null;
+        this.lastSnap2v2 = null;
+        this.snapBuf = [];
+        this.snap2Buf = [];
+        this.winner = null;
         const info: NetMatchStart = {
           mapId: normalizeMapId(msg.mapId),
           mode: this.mode,
@@ -316,8 +359,6 @@ export class NetMatch {
         };
         this.started = true;
         this.startInfo = info;
-        // v0.94.5-fix: 对局全程保活 (每 2s ping) — 服务器 6s 无消息即判掉线, 站着不动会被误判
-        this.startHeartbeat();
         for (const r of this.startResolvers.splice(0)) r(info);
         break;
       }
@@ -325,11 +366,13 @@ export class NetMatch {
         // 忽略重放旧快照 (按 seq 递增)
         if (msg.seq > this.lastSeq) {
           this.lastSeq = msg.seq;
-          if (msg.snap2v2) {
-            // 2v2: 全量快照路径
+          if (msg.mode === '2v2') {
+            // 2v2: 全量快照路径 (插值缓冲只在快照到达时入列, v0.99.0 修复同值填充)
             this.lastSnap2v2 = msg.snap2v2;
+            this.snap2Buf.push({ snap: msg.snap2v2, t: performance.now() });
+            if (this.snap2Buf.length > 8) this.snap2Buf.shift(); // 保留 ~130ms 缓冲
             this.eventQueue.push(...msg.events);
-          } else if (msg.snapshot) {
+          } else {
             // 1v1: snapshot 路径
             this.snapBuf.push({ snap: msg.snapshot, t: performance.now() });
             if (this.snapBuf.length > 8) this.snapBuf.shift(); // 保留 ~130ms 缓冲
@@ -339,14 +382,16 @@ export class NetMatch {
         }
         break;
       case 'match_end':
-        this.winnerRaw = msg.winner;
         this.playerKills = msg.playerKills ?? 0;
         this.enemyKills = msg.enemyKills ?? 0;
-        this.stopHeartbeat(); // v0.94.5-fix: 对局结束停保活
+        // 心跳保持运行 (结算/大厅继续保活; 仅 destroy/断线时停止)
         if (msg.mode === '2v2') {
           // 2v2 结算: 按 me 队伍转 win/lose
           const myTeam: 'blue' | 'red' = this.meIndex < 2 ? 'blue' : 'red';
-          this.teamWinner = (msg.winner === 'blue' || msg.winner === 'red' || msg.winner === 'draw') ? msg.winner : null;
+          const w = msg.winner;
+          this.teamWinner = (w === 'blue' || w === 'red' || w === 'draw') ? w : null;
+          this.winner = this.teamWinner === 'draw' ? 'draw'
+            : this.teamWinner ? (this.teamWinner === myTeam ? 'player' : 'enemy') : null;
           this.teamScores = msg.teamScores ? [...msg.teamScores] as [number, number] : [0, 0];
           this.totalDamage = msg.totalDamage ? [...msg.totalDamage] as [number, number] : [0, 0];
           this.personalKills = msg.kills ?? [0, 0, 0, 0];
@@ -363,31 +408,58 @@ export class NetMatch {
             reason,
           });
         } else {
-          this.winner = msg.winner as 'player' | 'enemy' | 'draw';
+          const w = msg.winner;
+          this.winner = (w === 'player' || w === 'enemy' || w === 'draw') ? w : 'draw';
           this.cb.onEnd?.(this.winner, this.playerKills, this.enemyKills);
         }
         break;
-      case 'peer_left':
-        this.cb.onPeerLeft?.(msg.message);
-        break;
       case 'pong':
-        // 性能侦测: 计算 RTT (measurePing 发送后记录时间)
-        if (this.pingSentAt > 0) {
+        // 性能侦测: 计算 RTT (仅回应当前测量 seq, 心跳 pong 不干扰)
+        if (this.pingSentSeq >= 0 && msg.seq === this.pingSentSeq) {
           this.rttMs = Math.round(performance.now() - this.pingSentAt);
-          this.pingSentAt = 0;
+          this.pingSentSeq = -1;
         }
         break;
       case 'ping':
+        // v0.99.0: 应答服务器 10s 协议 ping (此前客户端无 pong 类型, 保活契约单边断)
+        this.ws.send({ type: 'pong', seq: msg.seq });
+        break;
       case 'error':
-        if (msg.type === 'error') this.cb.onError?.(msg.message);
+        this.cb.onError?.(msg.message);
         break;
     }
   }
 
-  /** 连接关闭: 非主动 → 掉线处理 (v0.75.0 无重连, 直接通知上层; 服务器已判对方获胜) */
+  /** 连接关闭: 非主动 → 掉线处理 (v0.75.0 无重连, 直接通知上层; 服务器已判对方获胜)
+   *  v0.99.0: 断开时停止心跳/看门狗 (此前定时器泄漏, 每 2s 空发直到刷新页面) */
   private handleClose(ev: { byClient: boolean }): void {
     if (ev.byClient || this.destroyed) return;
+    this.destroyed = true;
+    this.stopHeartbeat();
+    this.stopWatchdog();
     this.cb.onDisconnect?.();
+  }
+
+  /** 客户端看门狗 (v0.99.0, 档案 A4 遗留): 15s 无任何服务器消息判定失联 (服务器 ping 10s 必刷新) */
+  private startWatchdog(): void {
+    if (this.watchdogTimer !== null) return;
+    this.watchdogTimer = window.setInterval(() => {
+      if (this.destroyed) return;
+      if (performance.now() - this.lastMsgAt > 15_000) {
+        this.stopHeartbeat();
+        this.destroyed = true;
+        this.stopWatchdog();
+        this.ws.close();
+        this.cb.onDisconnect?.();
+      }
+    }, 5000);
+  }
+
+  private stopWatchdog(): void {
+    if (this.watchdogTimer !== null) {
+      window.clearInterval(this.watchdogTimer);
+      this.watchdogTimer = null;
+    }
   }
 
   /** 将快照写入渲染镜像 (60Hz 硬切, 差值极小) */
@@ -410,11 +482,9 @@ export class NetMatch {
     this.summonSnaps = snap.summons ?? [];
   }
 
-  /** 将 2v2 全量快照写入渲染镜像 (4 英雄按槽位序同步; 全量视角无翻转) */
+  /** 将 2v2 全量快照写入渲染镜像 (4 英雄按槽位序同步; 全量视角无翻转)
+   *  注: 插值缓冲入列已上移至 state 到达时 (v0.99.0, 修复同值填充) */
   private syncSnap2v2(snap: NetSnap2v2): void {
-    // v0.94.5-fix: 2v2 快照入插值缓冲 (消除走路 PPT — 原硬切每 31ms 跳一次)
-    this.snap2Buf.push({ snap, t: performance.now() });
-    if (this.snap2Buf.length > 8) this.snap2Buf.shift();
     for (let i = 0; i < 4 && i < this.teamHeroes.length; i++) {
       const h = snap.heroes[i];
       if (!h) continue;
@@ -428,7 +498,10 @@ export class NetMatch {
     this.totalDamage = [snap.totalDamage[0] ?? 0, snap.totalDamage[1] ?? 0];
     this.timeLeft = snap.timeLeft;
     this.teamWinner = snap.winner;
-    this.winner = snap.winner ? (snap.winner === 'blue' || snap.winner === 'red' ? 'player' : 'draw') : null;
+    // v0.99.0: 2v2 绝对胜者 (blue/red) 映射为本人视角 (此前恒写 'player', 语义错乱)
+    const myTeam: 'blue' | 'red' = this.meIndex < 2 ? 'blue' : 'red';
+    this.winner = snap.winner === 'draw' ? 'draw'
+      : snap.winner ? (snap.winner === myTeam ? 'player' : 'enemy') : null;
     this.pickups = snap.pickups.map((p) => ({ x: p.pos.x, y: p.pos.y, isSuper: p.isSuper }));
     // 召唤物快照 (刘泽中幻术): 渲染层据此创建/销毁/同步分身与假身
     this.summonSnaps = snap.summons ?? [];
@@ -516,6 +589,7 @@ export class NetMatch {
   destroy(): void {
     this.destroyed = true;
     this.stopHeartbeat(); // v0.94.5-fix: 销毁停保活
+    this.stopWatchdog();
     this.ws.close();
   }
 }

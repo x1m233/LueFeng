@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.98.2';
+export const CURRENT_VERSION = '0.99.0';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,18 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.99.0',
+    title: '在线模式全链路加固',
+    items: [
+      '服务器信任边界硬化: 运行时 schema 校验 + 异常兜底 + maxPayload 16KB + 连接/IP 上限 + input 限流',
+      '协议 v2: welcome 版本协商 / C2S pong 保活契约闭合 / join 死字段清理 / winner 强类型 / state 判别联合',
+      '匹配治理: 队列幽灵清理 + 匹配超时通知 + 槽位回填(房主离开可补位) + 房间号防撞',
+      '客户端: 心跳全程保活 + 15s 看门狗 + lastSeq 开局重置 + 2v2 插值缓冲修复 + 输入变化检测(闲置省带宽) + CONNECTING 竞态修复',
+      '认输语义: 退出方结算 DEFEAT; 1v1 房内离开广播 room_update; 断线清理面板遮罩',
+      '运维: 崩溃自动拉起(监督循环+5分钟巡检) + 明文密码移除 + diag 默认关 + 日志限频 + 背压保护',
+    ],
+  },
   {
     version: '0.98.2',
     title: '召唤物受击打击感优化',

@@ -9,7 +9,7 @@ import type { HeroId } from '@core/types';
 import type { AIDifficulty } from '@core/AIState';
 import type { MapId } from '@core/MapDef';
 import { resumeLobbyBgm } from './bgm';
-import { playFinisher, showResult2v2, matchEnded, currentMatchCamera, currentTeamHeroes } from './result';
+import { playFinisher, showResult2v2, currentMatchCamera, currentTeamHeroes } from './result';
 import { buildThemePicker, refreshThemeSelection } from './settings';
 import { clearPendingTraining } from './training';
 import {
@@ -98,7 +98,7 @@ function backFromSettings(): void {
     (!currentNetMatch || !currentNetMatch.winner);
   if (matchAlive) {
     currentLoop!.start(); // 恢复暂停的对局
-    currentNetMatch?.stopHeartbeat(); // 恢复后停止保活心跳
+    // v0.99.0: 心跳自 welcome 起全程保活, 不再在恢复时停止 (此前停止后大厅挂机无保活)
   } else {
     showOverlay('lobby', true);
   }
@@ -307,20 +307,21 @@ async function connectOnline(): Promise<void> {
         hideOnlinePanels();
         setOnlineStatus('已连接 · 可快速匹配');
       },
-      onPeerLeft: (message) => {
-        // v0.75.0: 服务器已删除重连机制 — 任一方退出即立即判负 (match_end 结算),
-        // 此回调不再被触发, 保留兜底提示
-        if (matchEnded) {
-          toast('对方已离开本局');
-          return;
-        }
-        toast(message);
+      onQueueTimeout: () => {
+        // v0.99.0: 服务器 180s 未配对超时 (此前可永久卡在匹配面板)
+        onlineMatching = false;
+        updatePlayBtn();
+        hideOnlinePanels();
+        setOnlineStatus('已连接 · 可快速匹配');
+        toast('匹配超时，请重新匹配');
       },
       onDisconnect: () => {
         toast('与服务器断开连接');
         setOnlineStatus('已断开');
         currentNetMatch = null;
         onlineMatching = false;
+        onlineAction = null; // v0.99.0: 断线清在线动作状态 (防选人遮罩残留)
+        hideOnlinePanels();
         updatePlayBtn();
       },
       onError: (msg) => toast(msg),

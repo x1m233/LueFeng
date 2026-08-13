@@ -22,6 +22,8 @@ Write-Host '[2/6] Stage local files...'
 robocopy "$G\dist" "$G\deploy\dist" /MIR /NFL /NDL /NJH /NJS
 robocopy "$G\src" "$G\deploy\src" /MIR /NFL /NDL /NJH /NJS
 robocopy "$G\server\src" "$G\deploy\server\src" /MIR /NFL /NDL /NJH /NJS
+# v0.99.0: 同步监督/重启脚本副本 (含崩溃自动拉起)
+Copy-Item "$G\脚本\restart-g60.ps1" "$G\deploy\restart-g60.ps1" -Force
 
 Write-Host '[3/6] Upload dist (frontend)...'
 scp -r -q -o StrictHostKeyChecking=no "$G\deploy\dist" "${RH}:${RDP}/"
@@ -37,7 +39,9 @@ scp -r -q -o StrictHostKeyChecking=no "$G\deploy\src" "${RH}:${RDP}/"
 
 Write-Host '[6/6] Upload launcher scripts + restart...'
 scp -q -o StrictHostKeyChecking=no "$G\deploy\start-server.bat" "$G\deploy\remote-restart.bat" "${RH}:${RDP}/"
-ssh -o StrictHostKeyChecking=no $RH "schtasks /create /tn g60restart /tr `"powershell -NoProfile -ExecutionPolicy Bypass -File C:\wwwroot\game60\restart-g60.ps1`" /sc once /st 23:59 /f /ru SYSTEM >nul 2>&1 & schtasks /run /tn g60restart >nul 2>&1 & echo RUST-RESTART-TRIGGERED"
+# v0.99.0: 上传监督脚本 + 注册巡检任务 (每 5 分钟检查 5555, 监督进程也死时兜底拉起)
+scp -q -o StrictHostKeyChecking=no "$G\deploy\restart-g60.ps1" "${RH}:${RDP}/"
+ssh -o StrictHostKeyChecking=no $RH "schtasks /create /tn g60restart /tr `"powershell -NoProfile -ExecutionPolicy Bypass -File C:\wwwroot\game60\restart-g60.ps1`" /sc once /st 23:59 /f /ru SYSTEM >nul 2>&1 & schtasks /create /tn g60check /tr `"powershell -NoProfile -ExecutionPolicy Bypass -File C:\wwwroot\game60\restart-g60.ps1 -Check`" /sc minute /mo 5 /f /ru SYSTEM >nul 2>&1 & schtasks /run /tn g60restart >nul 2>&1 & echo RUST-RESTART-TRIGGERED"
 
 Write-Host ''
 Write-Host '============================================'

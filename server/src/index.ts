@@ -12,9 +12,22 @@ import { WebSocketServer } from 'ws';
 import { setupGateway } from './gateway';
 import { Matchmaking } from './matchmaking';
 
-// 正式服 (TS 权威): 5555 端口 — 与前端同端口托管静态 + WS 网关
+// v0.99.0: 进程级兜底 — 未预期异常记录后退出, 由部署侧监督脚本自动拉起 (崩溃不再无声下线)
+process.on('uncaughtException', (e) => {
+  console.error('[fatal] uncaughtException', e);
+  process.exit(1);
+});
+process.on('unhandledRejection', (e) => {
+  console.error('[fatal] unhandledRejection', e);
+  process.exit(1);
+});
+
+// 端口参数化 (v0.99.0 测试服): PORT 环境变量指定监听端口, 未设置时默认 5555 正式服行为不变
+// 用法: PORT=5560 TAG='掠锋 测试服' node src/index.ts → 独立进程跑测试服 (与正式服隔离匹配池)
+const PORT = Number(process.env.PORT) || 5555;
+const TAG = process.env.TAG || '掠锋 正式服 (TS 权威 60架构)';
 const PORTS: { port: number; distName: string; ws: boolean; tag: string }[] = [
-  { port: 5555, distName: 'dist', ws: true, tag: '掠锋 正式服 (TS 权威 60架构)' },
+  { port: PORT, distName: 'dist', ws: true, tag: TAG },
 ];
 
 // dist 静态目录: 从 server 所在位置逐级向上探测 (兼容 deploy 扁平/嵌套多种结构)
@@ -59,7 +72,15 @@ const makeHandler = (DIST_DIR: string) => (req: IncomingMessage, res: ServerResp
     return;
   }
 
-  let urlPath = decodeURIComponent((req.url ?? '/').split('?')[0]);
+  let urlPath: string;
+  try {
+    urlPath = decodeURIComponent((req.url ?? '/').split('?')[0]);
+  } catch {
+    // v0.99.0: 畸形 URL 编码 (如 /%zz) 不再抛 URIError 打崩进程
+    res.writeHead(400);
+    res.end('Bad Request');
+    return;
+  }
   if (urlPath === '/') urlPath = '/index.html';
 
   const filePath = normalize(join(DIST_DIR, urlPath));
@@ -133,7 +154,13 @@ for (const cfg of PORTS) {
   const srv = createServer(makeHandler(distDir));
   if (cfg.ws) {
     // v0.94.5-fix: 开 WS 压缩 (permessage-deflate) — 快照 JSON 高度可压缩, 带宽降 70%+ (小带宽服务器多人对局不拥塞)
-    const wss = new WebSocketServer({ server: srv, path: '/ws', perMessageDeflate: { threshold: 128 } });
+    // v0.99.0: maxPayload 16KB (最大合法消息仅 ~1KB 的 input; 此前缺省 ws 默认 100MB, 恶意大包可直通 JSON.parse 吃满内存)
+    const wss = new WebSocketServer({
+      server: srv,
+      path: '/ws',
+      maxPayload: 16 * 1024,
+      perMessageDeflate: { threshold: 128 },
+    });
     setupGateway(wss, matchmaking); // 心跳/失联扫描在 matchmaking 内 (P0-4 协议层 ping)
   }
 

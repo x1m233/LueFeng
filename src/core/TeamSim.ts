@@ -150,7 +150,6 @@ export class TeamSim {
   private damageTaken: number[] = [0, 0, 0, 0];
   private introTimer = 0;
   private hitStop = 0;
-  private graceRemaining = 0;
 
   constructor(heroIds: [HeroId, HeroId, HeroId, HeroId], mapId: MapId = 'standard') {
     this.map = mapId === 'ring' ? createRingArenaMap() : mapId === 'epoch' ? createEpochRiftMap() : createStandardMap();
@@ -207,13 +206,9 @@ export class TeamSim {
     return this.pickups.pickups.filter((p) => !p.consumed).map((p) => ({ pos: { x: p.pos.x, y: p.pos.y }, isSuper: !!p.isSuper }));
   }
 
-  setGrace(seconds: number): void { this.graceRemaining = seconds; }
-  get inGrace(): boolean { return this.graceRemaining > 0; }
-
   /** 推进一个固定步长; inputs[i] = null → 输入置零 (掉线英雄原地冻结) */
   step(dt: number, inputs: (NetInput | null)[]): void {
     this.events.length = 0;
-    if (this.graceRemaining > 0) return;
     if (this.hitStop > 0) {
       this.hitStop -= dt;
       return;

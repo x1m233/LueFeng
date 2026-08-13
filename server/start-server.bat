@@ -74,13 +74,16 @@ for /f "tokens=5" %%a in ('netstat -ano ^| findstr /r /c:":5555 .*LISTENING"') d
 )
 timeout /t 1 >nul
 
-REM ---------- 6. Start ----------
+REM ---------- 6. Start (v0.99.0: 崩溃自动拉起 — 进程退出后 3s 重启; 连按两次 Ctrl+C 可终止) ----------
+:loop
 echo [START] Port 5555
 echo   Local:   http://localhost:5555/
 echo   Public:  http://124.221.0.97:5555/
 echo.
-echo   Press Ctrl+C to stop the server
+echo   Press Ctrl+C twice to stop the server
 echo.
 call npm run start
-
-pause
+echo.
+echo [SUP] 服务器进程已退出 (exit %errorlevel%) — 3 秒后自动重启...
+timeout /t 3 >nul
+goto loop
