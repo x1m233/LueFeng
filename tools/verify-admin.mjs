@@ -109,6 +109,13 @@ try {
   ok('删除用户', del.status === 200);
   const r8 = await wsOp([{ type: 'auth', token: a4.token }]);
   ok('删除后旧 token 失效', r8.some((m) => m.type === 'auth_fail' && m.reason === 'bad_token'));
+  // 账号=uid 合并: 注册不传账号 → 系统生成合并 ID (account=uid 同值) + 用合并 ID 登录
+  const r9 = await wsOp([{ type: 'auth', guestId: 'smoke-merge-1' }, { type: 'register', password: 'pass1234', nickname: '合并玩家' }]);
+  const a9 = r9.filter((m) => m.type === 'auth_ok').at(-1);
+  ok('注册无账号→系统生成合并ID', !!a9 && typeof a9.uid === 'string' && a9.uid.length >= 5 && a9.account === a9.uid);
+  const r10 = await wsOp([{ type: 'auth', guestId: 'smoke-merge-2' }, { type: 'login', account: a9.uid, password: 'pass1234' }]);
+  const a10 = r10.filter((m) => m.type === 'auth_ok').at(-1);
+  ok('合并 ID 登录', !!a10 && a10.account === a9.account && a10.uid === a9.uid);
 } finally {
   try { node.kill(); } catch {}
   await sleep(600);

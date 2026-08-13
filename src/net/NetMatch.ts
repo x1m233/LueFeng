@@ -175,8 +175,8 @@ export class NetMatch {
     this.ws.send({ type: 'join', name });
   }
 
-  /** 注册账号 (成功回 auth_ok, 失败回 auth_fail) */
-  register(account: string, password: string, nickname?: string): Promise<{ ok: boolean; nickname?: string; reason?: string }> {
+  /** 注册账号 (v1.1.0 账号=uid 合并: account 可空, 缺省系统生成合并 ID; 成功回 auth_ok) */
+  register(account: string | undefined, password: string, nickname?: string): Promise<{ ok: boolean; nickname?: string; reason?: string }> {
     return this.authOp(() => this.ws.send({ type: 'register', account, password, nickname }));
   }
 

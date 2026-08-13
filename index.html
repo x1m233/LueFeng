@@ -784,7 +784,10 @@
     <div class="acct-card">
       <div class="acct-title" id="acct-dlg-title">注册账号</div>
       <div class="acct-sub" id="acct-dlg-sub">注册后昵称与战绩多设备同步</div>
-      <input class="acct-input" id="acct-input-account" maxlength="24" placeholder="手机号 / 用户名" inputmode="text" autocomplete="username">
+      <div class="acct-field" id="acct-account-row">
+        <input class="acct-input" id="acct-input-account" maxlength="24" placeholder="账号 ID / 用户名（可留空自动分配）" inputmode="text" autocomplete="username">
+      </div>
+      <div class="acct-sub acct-idhint hidden" id="acct-dlg-idhint">注册后系统自动分配账号 ID（登录用，请牢记）</div>
       <input class="acct-input" id="acct-input-nickname" maxlength="12" placeholder="昵称（注册选填）" inputmode="text" style="display:none">
       <input class="acct-input" id="acct-input-password" maxlength="32" placeholder="密码" type="password" inputmode="text" autocomplete="current-password">
       <div class="acct-error hidden" id="acct-error"></div>

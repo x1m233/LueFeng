@@ -14,7 +14,7 @@
 /* ===== 界面切换动画 (overlay 容器通用) + 弹窗标题统一语言 ===== */
     /* 界面切换灵动: 淡入 + 轻微上浮 (游戏对局画布除外, 避免影响 fixed 定位) */
     #lobby, #settings, #hero-select, #map-select, #changelog,
-    #rename-dialog, #theme-picker {
+    #profile, #rename-dialog, #theme-picker {
       animation: overlayIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
     }
     @keyframes overlayIn {

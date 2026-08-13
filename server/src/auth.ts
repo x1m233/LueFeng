@@ -146,7 +146,7 @@ export class AuthService {
     }
   }
 
-  /** register: 已鉴权游客升级为账号 (绑定 account+密码; 成功后发新 token) */
+  /** register: 已鉴权游客升级为账号 (v1.1.0 账号=uid 合并: account 可选, 缺省系统生成合并 ID) */
   async handleRegister(ws: WebSocket, msg: RegisterMsg, sendTo: SendTo): Promise<void> {
     if (!this.rateOk(ws)) return this.fail(ws, 'rate_limited', sendTo);
     const st = this.states.get(ws);
@@ -156,11 +156,17 @@ export class AuthService {
       if (!user) return this.fail(ws, 'not_authenticated', sendTo);
       if (user.account) return this.fail(ws, 'already_bound', sendTo);
       if (msg.password.length < MIN_PASSWORD) return this.fail(ws, 'weak_password', sendTo);
-      if (this.db.findByAccount(msg.account)) return this.fail(ws, 'account_taken', sendTo);
+      // 合并 ID: 玩家不提供账号 → 系统生成 (特权名单 FIFO 优先), 账号=uid 同值
+      let account = (msg.account ?? '').trim();
+      if (account) {
+        if (this.db.findByAccount(account)) return this.fail(ws, 'account_taken', sendTo);
+      } else {
+        account = this.db.assignUid(user.id); // 生成/取特权 uid 作为合并账号
+      }
       const salt = randomBytes(16);
       const hash = await hashPassword(msg.password, salt);
-      this.db.setAccount(user.id, msg.account, salt.toString('hex'), hash, msg.nickname);
-      this.db.assignUid(user.id); // 绑定账号 → 分配展示 uid (特权名单优先)
+      this.db.setAccount(user.id, account, salt.toString('hex'), hash, msg.nickname);
+      this.db.assignUid(user.id); // 自定义账号路径补分配 uid (幂等)
       const token = this.issueSession(user.id);
       const fresh = this.db.getUser(user.id)!;
       this.ok(ws, user.id, token, fresh.nickname, sendTo);
@@ -191,7 +197,7 @@ export class AuthService {
     }
   }
 
-  /** bind: 已登录游客补绑定 (phone/account 二选一作为账号名) */
+  /** bind: 已登录游客补绑定 (v1.1.0 账号=uid 合并: account 可选, 缺省系统生成合并 ID) */
   async handleBind(ws: WebSocket, msg: BindMsg, sendTo: SendTo): Promise<void> {
     if (!this.rateOk(ws)) return this.fail(ws, 'rate_limited', sendTo);
     const st = this.states.get(ws);
@@ -200,14 +206,17 @@ export class AuthService {
       const user = this.db.getUser(st.userId);
       if (!user) return this.fail(ws, 'not_authenticated', sendTo);
       if (user.account) return this.fail(ws, 'already_bound', sendTo);
-      const account = (msg.account || msg.phone || '').trim();
-      if (!account) return this.fail(ws, 'bad_account', sendTo);
       if (msg.password.length < MIN_PASSWORD) return this.fail(ws, 'weak_password', sendTo);
-      if (this.db.findByAccount(account)) return this.fail(ws, 'account_taken', sendTo);
+      let account = (msg.account || '').trim();
+      if (account) {
+        if (this.db.findByAccount(account)) return this.fail(ws, 'account_taken', sendTo);
+      } else {
+        account = this.db.assignUid(user.id); // 生成/取特权 uid 作为合并账号
+      }
       const salt = randomBytes(16);
       const hash = await hashPassword(msg.password, salt);
       this.db.setAccount(user.id, account, salt.toString('hex'), hash);
-      this.db.assignUid(user.id); // 绑定账号 → 分配展示 uid (特权名单优先)
+      this.db.assignUid(user.id); // 自定义账号路径补分配 uid (幂等)
       const token = this.issueSession(user.id);
       const fresh = this.db.getUser(user.id)!;
       this.ok(ws, user.id, token, fresh.nickname, sendTo);

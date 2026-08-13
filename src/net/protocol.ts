@@ -111,10 +111,9 @@ export type C2S =
   | { type: 'pong'; seq: number }
   // v1.0.0 账号系统 (AI-05 server 端): 鉴权时序 auth → join
   | { type: 'auth'; token?: string | null; guestId?: string | null }
-  | { type: 'register'; account: string; password: string; nickname?: string }
+  | { type: 'register'; account?: string; password: string; nickname?: string }
   | { type: 'login'; account: string; password: string }
-  | { type: 'bind'; phone?: string; account?: string; password: string }
-  | { type: 'update_nickname'; name: string };
+  | { type: 'bind'; phone?: string; account?: string; password: string }  | { type: 'update_nickname'; name: string };
 
 /** 在线玩家信息 (服务器玩家列表广播项; 与 Rust PlayerInfo 对齐) */
 export interface PlayerInfo {

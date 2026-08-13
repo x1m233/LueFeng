@@ -1,0 +1,166 @@
+/* 掠锋 — 个人主页标签页 (AI-01 派工单: 个人主页标签页实装 20260814)
+   横屏沉浸一屏: 复用共享大厅背景 (#bg-shared), 六要素三列网格, 无滚动兜底
+   原创硬边风格: 主题 Token (--primary/--ally/--score) + 右上 8px 斜切签名 + 硬边卡
+   本页无动画 (仅继承 overlay 通用 overlayIn 入场) — 无需 reduced-motion 兜底 */
+
+/* 保持 .overlay 的 position:fixed; inset:0 不被覆盖; 主页透明底透出共享大厅背景 */
+#profile { align-items: stretch; justify-content: flex-start; padding: 0; gap: 0; overflow: hidden; background: transparent; }
+
+/* 三列网格: 左(身份/天梯/成就) | 中(最拿手立绘) | 右(战绩/账号操作); 顶部避让固定状态栏 */
+.pf-layout {
+  position: absolute; inset: 0; padding: 72px 22px 20px;
+  display: grid; grid-template-columns: minmax(250px, 300px) minmax(0, 1fr) minmax(250px, 300px); gap: 14px;
+}
+.pf-side { display: flex; flex-direction: column; gap: 14px; min-height: 0; min-width: 0; }
+
+/* 卡片: 半透明面 + 边框 + 右上 8px 斜切签名 + 左侧主色压条 */
+.pf-card {
+  position: relative; min-height: 0; min-width: 0; display: flex; flex-direction: column;
+  background: rgba(var(--bg-surface-rgb), 0.72); border: 1px solid var(--border);
+  padding: 12px 14px; gap: 10px; overflow: hidden;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+}
+.pf-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--primary); }
+.pf-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; }
+.pf-head-label { font-family: var(--font-heading); font-weight: 800; font-size: 0.82rem; letter-spacing: 0.16em; color: var(--text-primary); }
+.pf-tag {
+  font-family: var(--font-data); font-size: 0.62rem; letter-spacing: 0.1em; color: var(--text-muted);
+  border: 1px solid var(--border); padding: 2px 8px; white-space: nowrap;
+  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%);
+}
+.pf-tag.on { color: var(--text-primary); border-color: rgba(var(--primary-rgb), 0.7); background: rgba(var(--primary-rgb), 0.14); }
+
+/* ① 身份区 */
+.pf-side-left .pf-id { flex: 1.25 1 0; }
+.pf-id-row { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.pf-avatar {
+  width: 58px; height: 58px; object-fit: cover; flex: none;
+  border: 1px solid var(--border-hi); background: var(--bg-elevated);
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+}
+.pf-id-info { min-width: 0; }
+.pf-name {
+  font-family: var(--font-heading); font-weight: 800; font-size: 1.15rem; line-height: 1.2;
+  color: var(--text-primary); letter-spacing: 0.04em;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.pf-uid { font-family: var(--font-data); font-size: 0.72rem; letter-spacing: 0.14em; color: var(--text-secondary); margin-top: 3px; }
+.pf-uid span { color: var(--primary); }
+.pf-line { font-size: 0.72rem; color: var(--text-secondary); line-height: 1.5; }
+.pf-guide { display: flex; gap: 10px; margin-top: auto; }
+.pf-guide .pf-btn { flex: 1; }
+
+/* ② 最拿手角色 (中列大立绘, 双色意象光晕 + 斜切地台) */
+.pf-hero { padding: 14px 16px; }
+.pf-hero-body { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.pf-hero-body::before {
+  content: ''; position: absolute; inset: 4% 10% 12% 10%; pointer-events: none;
+  background: radial-gradient(ellipse 60% 55% at 50% 62%, rgba(var(--primary-rgb), 0.16) 0%, transparent 70%);
+}
+.pf-hero-body img {
+  max-width: 100%; max-height: 100%; min-height: 0; object-fit: contain;
+  filter: drop-shadow(0 14px 22px rgba(0, 0, 0, 0.5));
+}
+/* 斜切硬边地台 (主色) */
+.pf-hero-body::after {
+  content: ''; position: absolute; left: 50%; transform: translateX(-50%); bottom: 2%;
+  width: 46%; height: 5px; background: var(--primary); opacity: 0.85;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 100%, 0 100%);
+}
+.pf-hero-meta {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 1;
+  display: flex; align-items: baseline; justify-content: center; gap: 14px;
+  padding: 10px 12px 2px; background: linear-gradient(to top, rgba(var(--hp-bg-rgb), 0.88), transparent);
+}
+.pf-hero-name { font-family: var(--font-heading); font-weight: 800; font-size: 1.3rem; color: var(--text-primary); letter-spacing: 0.12em; }
+.pf-hero-sub { font-size: 0.74rem; color: var(--text-secondary); letter-spacing: 0.06em; white-space: nowrap; }
+
+/* ③ 天梯展示位 (占位) */
+.pf-side-left .pf-tier { flex: 1 1 0; }
+.pf-tier-row { display: flex; align-items: center; gap: 12px; }
+.pf-tier-icon {
+  width: 34px; height: 34px; flex: none; transform: rotate(45deg);
+  background: linear-gradient(135deg, var(--primary) 0%, rgba(var(--primary-rgb), 0.35) 100%);
+  border: 1px solid rgba(var(--primary-rgb), 0.8); box-shadow: 0 0 14px rgba(var(--primary-rgb), 0.35);
+}
+.pf-tier-name { font-family: var(--font-heading); font-weight: 800; font-size: 0.92rem; color: var(--text-primary); letter-spacing: 0.1em; }
+.pf-tier-score { font-size: 0.72rem; color: var(--text-secondary); margin-top: 2px; }
+.pf-tier-score b { font-family: var(--font-data); font-size: 1.05rem; color: var(--score); margin-right: 4px; }
+.pf-progress {
+  margin-top: auto; height: 8px; overflow: hidden;
+  background: rgba(var(--text-muted-rgb), 0.25); border: 1px solid var(--border);
+  clip-path: polygon(0 0, calc(100% - 4px) 0, 100% 4px, 100% 100%, 0 100%);
+}
+.pf-progress-fill { height: 100%; width: 6%; background: var(--score); }
+
+/* ④ 成就展示位 (徽章墙 + 未解锁暗格, 占位) */
+.pf-side-left .pf-ach { flex: 1.1 1 0; }
+.pf-badges { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pf-badge {
+  height: 34px; display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-label); font-size: 0.68rem; letter-spacing: 0.06em; color: var(--text-muted);
+  border: 1px dashed var(--border-hi); background: rgba(var(--hp-bg-rgb), 0.4);
+  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%);
+}
+.pf-badge.on {
+  color: var(--text-primary); border-style: solid; border-color: rgba(var(--primary-rgb), 0.65);
+  background: rgba(var(--primary-rgb), 0.16);
+}
+.pf-ach-foot { margin-top: auto; font-family: var(--font-data); font-size: 0.66rem; color: var(--text-muted); letter-spacing: 0.1em; }
+
+/* ⑤ 战绩概览 (示例数据占位) */
+.pf-side-right .pf-stats { flex: 1.5 1 0; }
+.pf-stats-num { font-family: var(--font-data); font-size: 2.1rem; font-weight: 700; color: var(--text-primary); line-height: 1; }
+.pf-stats-num em { font-style: normal; font-size: 0.8rem; color: var(--text-secondary); margin-left: 6px; letter-spacing: 0.1em; }
+.pf-stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: auto; }
+.pf-stat {
+  text-align: center; padding: 8px 4px;
+  border: 1px solid var(--border); background: rgba(var(--hp-bg-rgb), 0.35);
+  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%);
+}
+.pf-stat-v { font-family: var(--font-data); font-size: 1.05rem; font-weight: 700; }
+.pf-stat-v.gold { color: var(--score); }
+.pf-stat-v.red { color: var(--primary); }
+.pf-stat-v.blue { color: var(--ally); }
+.pf-stat-k { font-size: 0.64rem; color: var(--text-muted); margin-top: 2px; letter-spacing: 0.08em; }
+
+/* ⑥ 账号操作 */
+.pf-side-right .pf-actions { flex: 0.9 1 0; }
+.pf-actions-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; }
+.pf-actions-row .pf-btn { flex: 1; min-width: 88px; }
+
+/* 按钮: ≥44px 触控, 斜切签名, 主色悬停 (设计铁律) */
+.pf-btn {
+  height: 44px; padding: 0 14px; cursor: pointer;
+  font-family: var(--font-label); font-weight: 600; font-size: 0.82rem; letter-spacing: 0.1em;
+  color: var(--text-primary); background: rgba(var(--bg-elevated-rgb), 0.5); border: 1px solid var(--border-hi);
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+.pf-btn:hover { border-color: var(--primary); color: #ffffff; }
+.pf-btn:active { transform: translateY(1px); }
+.pf-btn-solid {
+  background: var(--primary); border-color: var(--primary);
+  color: rgba(var(--hp-bg-rgb), 0.95); font-weight: 800;
+}
+.pf-btn-solid:hover { filter: brightness(1.1); color: rgba(var(--hp-bg-rgb), 0.95); }
+.pf-btn-danger { border-color: rgba(var(--danger-rgb), 0.7); color: var(--danger); }
+.pf-btn-danger:hover { border-color: var(--danger); color: var(--danger); background: rgba(var(--danger-rgb), 0.12); }
+
+/* 矮横屏压缩 (仍一屏无滚动, 不压缩按钮高度 — 保持 ≥44px 触控) */
+@media (max-height: 480px) {
+  .pf-layout { padding: 64px 16px 10px; gap: 10px; }
+  .pf-side { gap: 10px; }
+  .pf-card { padding: 8px 12px; gap: 6px; }
+  .pf-avatar { width: 44px; height: 44px; }
+  .pf-name { font-size: 1rem; }
+  .pf-hero-name { font-size: 1.1rem; }
+  .pf-stats-num { font-size: 1.7rem; }
+  .pf-badge { height: 28px; }
+  .pf-tier-icon { width: 26px; height: 26px; }
+}
+
+/* 动效降级: 偏好减动效时悬停过渡瞬时生效 */
+@media (prefers-reduced-motion: reduce) {
+  .pf-btn { transition: none; }
+}

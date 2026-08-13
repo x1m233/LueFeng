@@ -14,6 +14,8 @@
     /* 游戏大厅 — 原创硬边竞技风格 (v0.54.0): 顶部导航 + 玩家卡 + PLAY + 模式切换 */
     /* 注意: 保持 .overlay 的 position:fixed; inset:0 — 不可覆盖, 否则绝对定位子元素会错乱堆叠 */
     #lobby { align-items: stretch; justify-content: flex-start; padding: 0; gap: 0; overflow: hidden; background: transparent; }
+    /* 共享大厅背景 (个人主页实装 20260814): 移出 #lobby, 大厅/主页共用; 显隐由 showOverlay 联动 */
+    #bg-shared { position: fixed; inset: 0; z-index: 0; overflow: hidden; }
     /* 大厅背景: 照片/蓝黑 + 无畏红 + 背景灯明暗闪烁 (lobby-bg demo 实装, v0.67) — 只渲染不改判定 */
     #bg-stage { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
     .bg-layer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }

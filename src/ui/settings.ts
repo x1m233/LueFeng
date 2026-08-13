@@ -15,7 +15,7 @@ import {
   BGM_LOBBY_KEY, LOBBY_BGM_KEY, LOBBY_STREAM_KEY,
 } from './bgm';
 import { anchorOldMatchPanel, showOverlay, currentNetMatch } from './lobby';
-import { isLoggedIn, displayName, signOutLocal, getAvatar, setAvatar, getToken, getUid, displayUid } from '@ui/account';
+import { isLoggedIn, displayName, signOutLocal, getAvatar, setAvatar, getToken, getUid, displayUid, getAccount } from '@ui/account';
 import {
   createLayoutEditor, gameApp, toast, input,
   applyFontSelection, applyGlassSelection, FONT_KEY, GLASS_KEY,
@@ -513,15 +513,22 @@ async function submitAccount(): Promise<void> {
   const account = accountEl.value.trim();
   const password = passEl.value;
   const nickname = nickEl ? nickEl.value.trim() : '';
-  if (!account) { showAcctError('请输入账号'); return; }
+  // v1.1.0 账号=uid 合并: 注册模式账号可空(系统自动分配 ID)
+  if (acctMode === 'login' && !account) { showAcctError('请输入账号'); return; }
   if (!password) { showAcctError('请输入密码'); return; }
   const net = currentNetMatch;
   if (!net) { showAcctError('未连接服务器，请先进入在线大厅'); return; }
   const res = acctMode === 'register'
-    ? await net.register(account, password, nickname || undefined)
+    ? await net.register(account || undefined, password, nickname || undefined)
     : await net.bindAccount(account, password);
   if (res.ok) {
-    toast(acctMode === 'register' ? '注册成功' : '绑定成功');
+    if (acctMode === 'register') {
+      // 注册成功: 系统分配的账号 ID = uid (auth_ok 已落地)
+      const id = getAccount() ?? '';
+      toast(id ? `注册成功！账号 ID：${id}（请牢记）` : '注册成功');
+    } else {
+      toast('绑定成功');
+    }
     showOverlay('account-dialog', false);
     refreshAccountUi();
   } else {
@@ -535,6 +542,11 @@ function openAccountDialog(mode: AcctMode): void {
   const sub = document.getElementById('acct-dlg-sub');
   const nickRow = document.getElementById('acct-input-nickname');
   const submit = document.getElementById('btn-acct-submit');
+  // v1.1.0 账号=uid 合并: 注册模式隐藏账号输入, 显示「自动分配 ID」提示
+  const accountRow = document.getElementById('acct-account-row');
+  const idHint = document.getElementById('acct-dlg-idhint');
+  if (accountRow) accountRow.style.display = mode === 'register' ? 'none' : '';
+  if (idHint) idHint.classList.toggle('hidden', mode !== 'register');
   if (title) title.textContent = mode === 'register' ? '注册账号' : '绑定账号';
   if (sub) sub.textContent = mode === 'register' ? '注册后昵称与战绩多设备同步' : '游客绑定账号，昵称与战绩保留';
   if (nickRow) nickRow.style.display = mode === 'register' ? '' : 'none';
