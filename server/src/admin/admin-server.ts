@@ -128,9 +128,9 @@ export function startAdminServer(opts: AdminServerOpts): void {
         }
         if (path === '/api/privileged' && req.method === 'POST') {
           const body = await readBody(req);
-          const uid = typeof body.uid === 'string' ? body.uid.toUpperCase().trim().slice(0, 8) : '';
+          const uid = typeof body.uid === 'string' ? body.uid.toUpperCase().trim() : '';
           const note = typeof body.note === 'string' ? body.note.slice(0, 64) : '';
-          if (!/^[A-Z2-9]{8}$/.test(uid)) return json(res, 400, { error: 'uid 须为 8 位字母数字（无 I/L/O/0/1）' });
+          if (!/^[A-Z2-9]{5,16}$/.test(uid)) return json(res, 400, { error: 'uid 须为 5-16 位字母数字（无 I/L/O/0/1）' });
           return json(res, db.addPrivilegedUid(uid, note) ? 200 : 409, { ok: true, error: '已存在' });
         }
         const priMatch = /^\/api\/privileged\/([A-Za-z0-9]+)$/.exec(path);

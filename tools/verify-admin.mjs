@@ -49,7 +49,7 @@ try {
   ok('游客 auth_ok 无 uid', !!a1 && a1.uid === null);
   const r2 = await wsOp([{ type: 'auth', guestId: 'smoke-guest-1' }, { type: 'register', account: 'smoke1', password: 'pass1234', nickname: '冒烟甲' }]);
   const a2 = r2.filter((m) => m.type === 'auth_ok').at(-1); // 注册成功后的 auth_ok
-  ok('注册后 auth_ok 带 8 位 uid', !!a2 && typeof a2.uid === 'string' && a2.uid.length === 8);
+  ok('注册后 auth_ok 带 8 位随机 uid', !!a2 && typeof a2.uid === 'string' && a2.uid.length === 8);
   const uid1 = a2?.uid;
   const r3 = await wsOp([{ type: 'auth', guestId: 'smoke-guest-2' }, { type: 'login', account: uid1, password: 'pass1234' }]);
   const a3 = r3.filter((m) => m.type === 'auth_ok').at(-1); // login 成功后的 auth_ok

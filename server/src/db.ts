@@ -46,7 +46,7 @@ const MIGRATIONS: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id)`,
   `CREATE INDEX IF NOT EXISTS idx_users_account ON users(account)`,
   `CREATE INDEX IF NOT EXISTS idx_users_guest ON users(guest_id)`,
-  '-- v2: uid 系统 (绑定后分配 8 位展示 ID) + 特权 uid 名单 + 封禁',
+  '-- v2: uid 系统 (绑定后分配 5-16 位展示 ID) + 特权 uid 名单 + 封禁',
   `ALTER TABLE users ADD COLUMN uid TEXT`,
   `ALTER TABLE users ADD COLUMN banned INTEGER NOT NULL DEFAULT 0`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_users_uid ON users(uid)`,
@@ -107,7 +107,7 @@ export class AuthDb {
     return r ? this.getUser(r.id) : null;
   }
 
-  /** uid 字符集: 去易混淆 (I/L/O/0/1) — 8 位 ≈ 32^8 ≈ 1.1 万亿组合 */
+  /** uid 字符集: 去易混淆 (I/L/O/0/1); 普通玩家随机固定 8 位 (特权名单 5-16 位由管理员指定) */
   private static readonly UID_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   private randomUid(): string {
     for (let i = 0; i < 20; i++) {
