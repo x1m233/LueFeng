@@ -672,9 +672,9 @@
     /* 击杀者立绘转场: 画面中心半透明浮现 → 放大移动到结算左侧立绘位 (结算弹出同图无缝) */
     .finisher-fly {
       position: fixed; z-index: 8800; pointer-events: none;
-      transform: translate(-50%, -50%);
+      transform: translate(0, -100%); /* 左上点定位+上移自身高: left=左边缘, top=底边 (与结算左侧立绘同几何) */
       filter: drop-shadow(0 12px 30px rgba(0,0,0,.7));
-      will-change: left, top, width, opacity;
+      will-change: left, top, width, height, opacity;
     }
     .finisher-heroes .fh-card {
       border: 2px solid rgba(255, 255, 255, .85);

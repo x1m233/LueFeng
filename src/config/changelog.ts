@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.97.8';
+export const CURRENT_VERSION = '0.97.9';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,13 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.97.9',
+    title: '终结立绘转场与战报无缝对齐',
+    items: [
+      '修复：决胜终结时飞出的英雄立绘落点与战报页面立绘位置/大小完全对齐（1v1/2v2 均生效）',
+    ],
+  },
   {
     version: '0.97.8',
     title: '修复训练营无限技能漏掉刘泽中二技能',

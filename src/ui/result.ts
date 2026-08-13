@@ -40,6 +40,7 @@ interface FinisherState {
   baseZoom: number;
   zoomTarget: number;
   winHeroNames: string[]; // 2v2 定格立绘 (4 人, 败方压暗)
+  winTeam?: 'blue' | 'red'; // 2v2 胜方队伍 (转场立绘预渲染测量用)
   atkPlayed: boolean;  // 最后一击攻击特效已播
   flyStarted: boolean; // 击杀者立绘转场已启动
   onDone: () => void;
@@ -164,6 +165,7 @@ export function playFinisher(opts: {
     killerPos: opts.killerPos, killerKey: opts.killerKey,
     baseZoom: opts.baseZoom, zoomTarget: opts.baseZoom * opts.zoomMul,
     winHeroNames: opts.heroNames ?? [],
+    winTeam: opts.winTeam,
     atkPlayed: false, flyStarted: false,
     onDone: opts.onDone,
   };
@@ -279,21 +281,64 @@ function startFinisherFly(): void {
   const def = HEROES[finisher.killerKey];
   if (!def) return;
   fly.src = def.portrait;
-  // 起点: 画面中心 (镜头已锁定击杀者) 半透明叠化浮现
-  fly.style.transition = 'none';
-  fly.style.left = '50%';
-  fly.style.top = '45%';
-  fly.style.width = '14%';
-  fly.style.opacity = '0.35';
-  void fly.offsetWidth; // 强制重排, 让 transition 生效
-  // 逐渐放大 + 移动到结算左侧立绘位 (1.4s 缓动), 叠化到不透明
-  fly.style.transition =
-    'left 1.4s cubic-bezier(.22,1,.36,1), top 1.4s cubic-bezier(.22,1,.36,1), ' +
-    'width 1.4s cubic-bezier(.22,1,.36,1), opacity .45s ease';
-  fly.style.left = '5%';
-  fly.style.top = '54%';
-  fly.style.width = '30%';
-  fly.style.opacity = '1';
+  const run = () => {
+    const f = finisher;
+    if (!f) return; // 异步加载期间演出已结束, 不启动转场
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    const aspect = fly.naturalWidth > 0 && fly.naturalHeight > 0
+      ? fly.naturalWidth / fly.naturalHeight
+      : 0.5; // 全身立绘常规宽高比兜底
+    // —— 终点: 结算左侧立绘真实渲染位置 (单一事实来源: 预渲染 + 冻结入场动画测量, 与 CSS 媒体查询/动画终态完全一致) ——
+    let target: { left: number; bottom: number; width: number; height: number } | null = null;
+    const panel = document.getElementById('match-result');
+    const heroesEl = document.getElementById('mrHeroes');
+    if (panel && heroesEl) {
+      const is2v2 = f.winHeroNames.length > 0;
+      // 预渲染结算立绘 (与 showResult1v1/showResult2v2 同模板同函数)
+      if (is2v2) render2v2Heroes(f.winHeroNames, f.winTeam ?? 'blue');
+      else render1v1Hero(f.killerKey);
+      panel.dataset['2v2'] = is2v2 ? '1' : '0';
+      // 面板临时可见 (z-index 150, 被终结覆层 8800 遮住, 无闪烁) 以获取布局
+      panel.classList.remove('hidden');
+      // 冻结入场动画 (mrHero translateX(-60px) 滑入), 测量静止终态 (转场对齐的目标态)
+      const animEls = Array.from(panel.querySelectorAll<HTMLElement>('.mr-hero, .mr-hero-big, .mr-2v2hero-main'));
+      animEls.forEach((el) => { el.style.animation = 'none'; el.style.transform = 'none'; });
+      const img = heroesEl.querySelector<HTMLImageElement>(is2v2 ? '.mr-2v2hero-main img' : '.mr-hero-big img');
+      if (img) {
+        const r = img.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) {
+          target = { left: r.left, bottom: r.bottom, width: r.width, height: r.height };
+        }
+      }
+      animEls.forEach((el) => { el.style.animation = ''; el.style.transform = ''; });
+      panel.classList.add('hidden');
+      panel.dataset['2v2'] = '0';
+    }
+    // 起点: 画面中心半透明浮现 (左上点定位, 回算中心)
+    const startW = W * 0.14;
+    const startH = startW / aspect;
+    fly.style.transition = 'none';
+    fly.style.left = `${(W - startW) / 2}px`;
+    fly.style.top = `${H * 0.45 - startH / 2}px`;
+    fly.style.width = `${startW}px`;
+    fly.style.height = `${startH}px`;
+    fly.style.opacity = '0.35';
+    void fly.offsetWidth; // 强制重排, 让 transition 生效
+    // 终点: 与结算左侧立绘同几何 (左边缘/底边对齐; 测量失败则保持原位不动)
+    if (target) {
+      fly.style.transition =
+        'left 1.4s cubic-bezier(.22,1,.36,1), top 1.4s cubic-bezier(.22,1,.36,1), ' +
+        'width 1.4s cubic-bezier(.22,1,.36,1), height 1.4s cubic-bezier(.22,1,.36,1), opacity .45s ease';
+      fly.style.left = `${target.left}px`;
+      fly.style.top = `${target.bottom}px`; // transform translate(0,-100%): top = 底边
+      fly.style.width = `${target.width}px`;
+      fly.style.height = `${target.height}px`;
+      fly.style.opacity = '1';
+    }
+  };
+  if (fly.complete && fly.naturalWidth > 0) run();
+  else fly.onload = run;
 }
 
 /** 结算弹出后移除转场立绘 (结算左侧立绘同图, 无缝衔接) */
