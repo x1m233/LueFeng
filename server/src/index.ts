@@ -93,7 +93,8 @@ const makeHandler = (DIST_DIR: string) => (req: IncomingMessage, res: ServerResp
     if (!existsSync(file)) { res.writeHead(404); res.end('Not Found'); return; }
     const data = readFileSync(file);
     const ct = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' }[extname(file)] ?? 'application/octet-stream';
-    res.writeHead(200, { 'Content-Type': ct, 'Cache-Control': 'public, max-age=86400' });
+    // v1.1.0: 头像 URL 固定 (avatars/{userId}.{ext), 必须 no-store 防旧图缓存 (上传新头像后立即生效)
+    res.writeHead(200, { 'Content-Type': ct, 'Cache-Control': 'no-store' });
     res.end(data);
     return;
   }

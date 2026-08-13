@@ -435,12 +435,14 @@ export function refreshAccountUi(): void {
     line.append(b);
   }
   // v1.1.0 头像: auth_ok.avatar 相对路径 → 大厅/设置页/个人主页显示 (未设置隐藏)
+  // v1.2.0: src 带时间戳 cache-bust — URL 固定(avatars/{userId}.{ext}) 且 img 同 src 不重载, 上传新头像后强制刷新
   const avatar = getAvatar();
+  const ts = Date.now();
   for (const id of ['lb-avatar', 'acct-avatar', 'pf-avatar']) {
     const img = document.getElementById(id) as HTMLImageElement | null;
     if (!img) continue;
     if (avatar) {
-      img.src = avatar; // 相对路径, 按当前页面 origin 解析 (线上即服务器)
+      img.src = avatar + '?t=' + ts; // 相对路径, 按当前页面 origin 解析; 服务器 no-store
       img.classList.remove('hidden');
     } else {
       img.classList.add('hidden');
