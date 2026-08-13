@@ -54,26 +54,37 @@ const AI_DIFF_KEY = 'yjh-ai-difficulty';
 
 let oldPanelObserver: ResizeObserver | null = null;
 
-/** 顶部固定状态栏 (v0.68): 右侧内容随 大厅/设置 切换 (ID/主题/改名 ⇄ 更新日志) */
-function updateTopbar(active: 'lobby' | 'settings'): void {
+/** 顶部固定状态栏 (v0.68; 个人主页 20260814): 右侧内容随 大厅/主页/设置 切换 (ID/主题/改名 ⇄ 更新日志) */
+function updateTopbar(active: 'lobby' | 'settings' | 'profile'): void {
   const user = document.getElementById('topbar-user');
   const changelog = document.getElementById('btn-changelog');
-  if (user) user.style.display = active === 'lobby' ? '' : 'none';
+  if (user) user.style.display = active === 'settings' ? 'none' : '';
   if (changelog) changelog.style.display = active === 'settings' ? '' : 'none';
 }
 
 /** 显示/隐藏 DOM 遮罩层 (大厅显示时刷新玩家 ID/版本/地图; 顶部状态栏仅大厅/设置/弹窗显示, 选人/地图等界面隐藏) */
 export function showOverlay(id: string, visible: boolean): void {
   document.getElementById(id)?.classList.toggle('hidden', !visible);
+  // 个人主页 20260814: 其他页面显示时自动收起主页 (弹窗除外) — 防页面残留叠加
+  if (visible && id !== 'profile' && id !== 'rename-dialog' && id !== 'theme-picker' && id !== 'account-dialog') {
+    document.getElementById('profile')?.classList.add('hidden');
+  }
   const topbar = document.getElementById('topbar');
   if (topbar) {
-    if (id === 'lobby' || id === 'settings') {
+    if (id === 'lobby' || id === 'settings' || id === 'profile') {
       topbar.classList.toggle('hidden', !visible);
     } else if (id === 'theme-picker' || id === 'rename-dialog' || id === 'account-dialog') {
       if (visible) topbar.classList.remove('hidden'); // 弹窗打开: 固定状态栏保留; 关闭: 不动 (底下仍是大厅/设置)
     } else if (visible) {
       topbar.classList.add('hidden'); // 选人/地图等界面有自己的顶部栏
     }
+  }
+  // 共享大厅背景 20260814: 移出 #lobby 后由 showOverlay 联动 — 大厅/个人主页任一可见即显示
+  const bg = document.getElementById('bg-shared');
+  if (bg) {
+    const lobbyOn = !document.getElementById('lobby')?.classList.contains('hidden');
+    const profileOn = !document.getElementById('profile')?.classList.contains('hidden');
+    bg.classList.toggle('hidden', !lobbyOn && !profileOn);
   }
   if (id === 'lobby' && visible) {
     refreshLobby();
@@ -82,8 +93,8 @@ export function showOverlay(id: string, visible: boolean): void {
   }
 }
 
-/** 顶部导航标签激活态: 大厅与设置界面的"游戏/设置"标签联动 (v0.54.3) */
-export function setNavTab(active: 'lobby' | 'settings'): void {
+/** 顶部导航标签激活态: 游戏/个人主页/设置 三标签联动 (v0.54.3; 个人主页 20260814) */
+export function setNavTab(active: 'lobby' | 'settings' | 'profile'): void {
   document.querySelectorAll<HTMLElement>('.nav-tab').forEach((el) => {
     el.classList.toggle('on', el.dataset.tab === active);
   });
@@ -219,10 +230,18 @@ function setupLobby(): void {
     showOverlay('settings', true);
   });
 
-  // 大厅"游戏"标签: 若正停留在设置界面则切回 (兜底, 通常设置界面的"游戏"标签负责返回)
+  // 大厅"游戏"标签: 设置界面 → backFromSettings; 个人主页 → 收起主页回大厅 (兜底)
   document.getElementById('nav-lobby')?.addEventListener('click', () => {
-    if (document.getElementById('settings')?.classList.contains('hidden')) return;
-    backFromSettings();
+    const settingsEl = document.getElementById('settings');
+    if (settingsEl && !settingsEl.classList.contains('hidden')) {
+      backFromSettings();
+      return;
+    }
+    const profileEl = document.getElementById('profile');
+    if (profileEl && !profileEl.classList.contains('hidden')) {
+      showOverlay('profile', false);
+      showOverlay('lobby', true);
+    }
   });
 
   // 更改名称 (v0.54.1): 大厅入口弹窗, 与在线模式共用同一玩家名称

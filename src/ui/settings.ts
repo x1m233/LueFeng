@@ -15,7 +15,7 @@ import {
   BGM_LOBBY_KEY, LOBBY_BGM_KEY, LOBBY_STREAM_KEY,
 } from './bgm';
 import { anchorOldMatchPanel, showOverlay, currentNetMatch } from './lobby';
-import { isLoggedIn, displayName, signOutLocal, getAvatar, setAvatar, getToken } from '@ui/account';
+import { isLoggedIn, displayName, signOutLocal, getAvatar, setAvatar, getToken, getUid, displayUid } from '@ui/account';
 import {
   createLayoutEditor, gameApp, toast, input,
   applyFontSelection, applyGlassSelection, FONT_KEY, GLASS_KEY,
@@ -434,9 +434,9 @@ export function refreshAccountUi(): void {
     b.textContent = name;
     line.append(b);
   }
-  // v1.1.0 头像: auth_ok.avatar 相对路径 → 大厅/设置页显示 (未设置隐藏)
+  // v1.1.0 头像: auth_ok.avatar 相对路径 → 大厅/设置页/个人主页显示 (未设置隐藏)
   const avatar = getAvatar();
-  for (const id of ['lb-avatar', 'acct-avatar']) {
+  for (const id of ['lb-avatar', 'acct-avatar', 'pf-avatar']) {
     const img = document.getElementById(id) as HTMLImageElement | null;
     if (!img) continue;
     if (avatar) {
@@ -457,6 +457,20 @@ export function refreshAccountUi(): void {
     badge.textContent = logged ? name : '游客';
     badge.classList.toggle('acct-logged', logged);
   }
+  // 个人主页实装 20260814: 身份区同步 (昵称/uid/头像/账号态, 游客与已登录两态) — 复用本刷新链
+  const pfName = document.getElementById('pf-name');
+  if (pfName) pfName.textContent = name;
+  const pfUid = document.getElementById('pf-uid');
+  if (pfUid) pfUid.textContent = logged ? (getUid() ?? '--------') : displayUid();
+  const pfState = document.getElementById('pf-state-tag');
+  if (pfState) {
+    pfState.textContent = logged ? '已登录' : '游客';
+    pfState.classList.toggle('on', logged);
+  }
+  const pfLine = document.getElementById('pf-state-line');
+  if (pfLine) pfLine.textContent = logged ? '已登录 · 昵称与战绩多设备同步' : '游客模式 · 注册后昵称与战绩多设备同步';
+  document.getElementById('pf-guide')?.classList.toggle('hidden', logged);
+  document.getElementById('pf-btn-logout')?.classList.toggle('hidden', !logged);
 }
 
 /** 头像上传 (v1.1.0): 读当前 token → POST /api/avatar → 成功本地缓存 avatar 路径 */
@@ -578,8 +592,8 @@ export function initAccountSection(): void {
   });
 }
 
-// 导出供 main / lobby 使用
+// 导出供 main / lobby / profile 使用
 export {
   setupSettings, renderChangelog, renderChangelogBody, applyPaletteSelection, refreshThemeSelection,
-  buildThemePicker, readUiVersion, applyUiVersion, applyQualityUi, applyQualityLive,
+  buildThemePicker, readUiVersion, applyUiVersion, applyQualityUi, applyQualityLive, openAccountDialog,
 };

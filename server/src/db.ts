@@ -110,7 +110,7 @@ export class AuthDb {
     return r ? this.getUser(r.id) : null;
   }
 
-  /** uid 字符集: 去易混淆 (I/L/O/0/1); 普通玩家随机固定 8 位 (特权名单 5-16 位由管理员指定) */
+  /** uid 字符集: 普通玩家随机生成用安全集 (去 I/L/O/0/1 防混淆); 自定义 uid (管理员) 已放开全字母数字 */
   private static readonly UID_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   private randomUid(): string {
     for (let i = 0; i < 20; i++) {

@@ -7,6 +7,7 @@ const K_GUEST = 'luefeng.account.guestId';
 const K_NICK = 'luefeng.account.nickname';
 const K_ACCOUNT = 'luefeng.account.account';
 const K_AVATAR = 'luefeng.account.avatar';
+const K_UID = 'luefeng.account.uid'; // 个人主页实装 20260814: 展示 uid 客户端落地
 
 function readStr(key: string): string | null {
   try {
@@ -111,16 +112,38 @@ export function clearAvatar(): void {
   }
 }
 
+/** 展示 uid (8 位, auth_ok.uid 下发; null=游客未绑定) */
+export function getUid(): string | null {
+  return readStr(K_UID);
+}
+export function setUid(uid: string | null): void {
+  if (uid) writeStr(K_UID, uid);
+  else clearUid();
+}
+export function clearUid(): void {
+  try {
+    localStorage.removeItem(K_UID);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** 主页展示 uid: 已登录=服务器 8 位 uid; 游客=guestId 派生 8 位 (大写, 与服务器 uid 同构) */
+export function displayUid(): string {
+  return getUid() ?? ensureGuestId().replace(/-/g, '').slice(0, 8).toUpperCase();
+}
+
 /** 是否已登录账号 (绑定过账号; 游客 token 不算登录) */
 export function isLoggedIn(): boolean {
   return getAccount() !== null;
 }
 
-/** 退出登录: 清 token/账号/头像/持久昵称, 保留 guestId (可继续游客) */
+/** 退出登录: 清 token/账号/头像/uid/持久昵称, 保留 guestId (可继续游客) */
 export function signOutLocal(): void {
   clearToken();
   clearAccount();
   clearAvatar();
+  clearUid();
   clearSavedNickname();
 }
 

@@ -80,15 +80,15 @@ try {
   const lg = await http('POST', '/api/login', { password: 'SmokePass2026' });
   ok('后台正确密码登录', lg.status === 200 && !!lg.setCookie);
   const ck = 'admin_session=' + /admin_session=([^;]+)/.exec(lg.setCookie)?.[1];
-  const pu = await http('POST', '/api/privileged', { uid: 'T3ST2345', note: '冒烟特权' }, ck);
+  const pu = await http('POST', '/api/privileged', { uid: 'T3ST1A2B', note: '冒烟特权' }, ck);
   ok('添加特权 uid', pu.status === 200);
   const r4 = await wsOp([{ type: 'auth', guestId: 'smoke-guest-3' }, { type: 'register', account: 'smoke2', password: 'pass1234', nickname: '冒烟乙' }]);
   const a4 = r4.filter((m) => m.type === 'auth_ok').at(-1);
-  ok('特权名单 FIFO 优先分配', !!a4 && a4.uid === 'T3ST2345');
+  ok('特权名单 FIFO 优先分配', !!a4 && a4.uid === 'T3ST1A2B');
   const ul = await http('GET', '/api/users?search=smoke', undefined, ck);
   ok('用户列表搜索(无密码字段)', ul.status === 200 && Array.isArray(ul.data.rows) && ul.data.rows.length >= 2 && ul.data.rows.every((x) => !('passwordSalt' in x)));
   const pl = await http('GET', '/api/privileged', undefined, ck);
-  ok('特权列表 used 标记', pl.status === 200 && pl.data.rows.some((x) => x.uid === 'T3ST2345' && x.used === true));
+  ok('特权列表 used 标记', pl.status === 200 && pl.data.rows.some((x) => x.uid === 'T3ST1A2B' && x.used === true));
   const st = await http('GET', '/api/status', undefined, ck);
   ok('运维状态(版本/用户数)', st.status === 200 && st.data.dbUsers >= 3 && typeof st.data.version === 'string');
   const target = ul.data.rows.find((x) => x.account === 'smoke1');
