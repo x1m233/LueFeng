@@ -1,7 +1,7 @@
 // 召唤物系统 (刘泽中幻术 v0.95.0) — 分身/假身
 // 分身 (clone): 攻击 owner 的当前目标 (自动追击普攻), 造成 owner 基础攻击 × damageRatio
 // 假身 (decoy): 站桩幻影, 进入敌人目标候选 (骗攻击), 受击 hitsLeft 次或到期消失
-// 由模拟层 (TSMatch/TeamSim/CampaignSim) 驱动: create → tick → 事件/快照同步
+// 由模拟层 (TSMatch/TeamSim) 驱动: create → tick → 事件/快照同步
 
 import { Hero } from './Hero';
 import type { Vec2 } from './types';
@@ -29,7 +29,7 @@ export interface SummonCreateOpts {
 }
 
 /**
- * 召唤物管理器 — 纯逻辑, 事件输出对齐模拟层 (T extends { type: string }: NetEvent/CampaignEvent)
+ * 召唤物管理器 — 纯逻辑, 事件输出对齐模拟层 (T extends { type: string }: NetEvent)
  */
 export class SummonManager<T extends { type: string }> {
   readonly summons: Summon[] = [];

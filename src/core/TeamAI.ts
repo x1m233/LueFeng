@@ -1,5 +1,5 @@
-// AI 包装层 — 可变目标 (SimpleAI 内核, 战役切换操控/波次敌人/目标集火时目标会变)
-// 战役模式: 队友 AI / 敌人 AI 共用本包装 — setTarget 目标变化时重建 SimpleAI (丢弃旧状态, 避免突跳)
+// AI 包装层 — 可变目标 (SimpleAI 内核, 波次敌人/目标集火时目标会变)
+// 队友 AI / 敌人 AI 共用本包装 — setTarget 目标变化时重建 SimpleAI (丢弃旧状态, 避免突跳)
 // 复用 SimpleAI 三层决策 (意图/状态/技能), ADR-0001 纯逻辑
 
 import { SimpleAI, type PickupInfo } from './AI';

@@ -1,7 +1,6 @@
 // 2v2 队伍对局核心 — 共享模拟 (ADR-0001: 服务器权威与前端复用同一份)
 // 原 server/src/sim.ts 上提 (工单-战役模式核心-AI3-20260810): TeamSim/TeamMatch/heroSnapshot 等
 // 纯逻辑: 无渲染、无 DOM; 事件统一输出 NetEvent (随 state 广播)
-// 战役模式 CampaignSim 复用本模块的目标锁定/击杀归属/血包编排范式
 
 import { Hero } from './Hero';
 import { SkillExecutor } from './Skills';
