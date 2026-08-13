@@ -181,6 +181,14 @@ export class TeamSim {
       hero.onAttack = (empowered) => this.events.push({ type: 'attack', side: idx < 2 ? 'player' : 'enemy', empowered: !!empowered });
       this.heroes.push(hero);
     }
+    // 召唤物受击顿帧 (打击感补齐): 与英雄同规则 — 仅 hit 触发, dot/silent 不触发;
+    // 大伤害 0.06s / 普攻 0.035s, Math.max 保留较长顿帧 (对齐上方英雄 onDamaged)
+    this.summons.onSummonHit = (dmg, kind) => {
+      if (kind === 'hit') {
+        const big = dmg >= 70;
+        this.hitStop = Math.max(this.hitStop, big ? 0.06 : 0.035);
+      }
+    };
     this.pickups = new PickupManager(this.map);
   }
 

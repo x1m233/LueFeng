@@ -74,6 +74,13 @@ export class MatchSim {
     this.blue.onAttack = (empowered) => this.events.push({ type: 'attack', side: 'player', empowered: !!empowered });
     this.red.onAttack = (empowered) => this.events.push({ type: 'attack', side: 'enemy', empowered: !!empowered });
 
+    // 召唤物受击顿帧 (打击感补齐, 对齐 TeamSim 同规则): 仅 hit 触发, dot/silent 不触发
+    this.summons.onSummonHit = (dmg, kind) => {
+      if (kind === 'hit') {
+        this.hitStop = Math.max(this.hitStop, dmg >= 70 ? 0.06 : 0.035);
+      }
+    };
+
     this.pickups = new PickupManager(this.map);
   }
 

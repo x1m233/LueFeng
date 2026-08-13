@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.98.1';
+export const CURRENT_VERSION = '0.98.2';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,13 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.98.2',
+    title: '召唤物受击打击感优化',
+    items: [
+      '刘泽中的幻影分身与假身被击中时增加顿帧反馈（与英雄受击一致，打击感更扎实）',
+    ],
+  },
   {
     version: '0.98.1',
     title: '代码结构重构（行为不变）',

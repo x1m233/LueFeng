@@ -33,6 +33,8 @@ export interface SummonCreateOpts {
  */
 export class SummonManager<T extends { type: string }> {
   readonly summons: Summon[] = [];
+  /** 召唤物受击上报 (分身/假身统一回调; 模拟层可接入顿帧等手感反馈, 不接入则行为不变) */
+  onSummonHit?: (dmg: number, kind: DamageKind) => void;
 
   constructor(private events: T[]) {}
 
@@ -64,6 +66,7 @@ export class SummonManager<T extends { type: string }> {
           this.events.push({ type: 'popup', pos: { x: hero.pos.x, y: hero.pos.y }, dmg, kind, heal: false, team: hero.team } as unknown as T);
         }
         if (kind === 'hit') s.hitsLeft--;
+        this.onSummonHit?.(dmg, kind); // 受击上报 (顿帧等手感反馈由模拟层接入)
       };
       this.summons.push(s);
     }
@@ -119,6 +122,7 @@ export class SummonManager<T extends { type: string }> {
       if (kind === 'hit' || kind === 'dot') {
         this.events.push({ type: 'popup', pos: { x: hero.pos.x, y: hero.pos.y }, dmg, kind, heal: false, team } as unknown as T);
       }
+      this.onSummonHit?.(dmg, kind); // 受击上报 (顿帧等手感反馈由模拟层接入)
     };
     hero.onAttack = (empowered) =>
       this.events.push({ type: 'attack', side: team === 'blue' ? 'player' : 'enemy', empowered: !!empowered } as unknown as T);
