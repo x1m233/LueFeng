@@ -150,7 +150,7 @@ export type S2C =
   | { type: 'ping'; seq: number }
   | { type: 'pong'; seq: number }
   // v1.0.0 账号系统 (AI-05 server 端)
-  | { type: 'auth_ok'; userId: number; token: string; nickname: string; uid: string | null }
+  | { type: 'auth_ok'; userId: number; token: string; nickname: string; uid: string | null; account: string | null }
   | { type: 'auth_fail'; reason: string }
   | { type: 'error'; code: string; message: string };
 

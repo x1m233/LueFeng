@@ -10,7 +10,7 @@ import type { HeroId } from '@core/types';
 import { normalizeMapId, type MapId } from '@core/MapDef';
 import { WsClient } from './WsClient';
 import { serverUrl, PROTOCOL_VERSION, type NetEvent, type NetGameSnap, type NetHeroSnap, type NetRoomPlayer, type NetSnap2v2, type PlayerInfo, type S2C } from './protocol';
-import { ensureGuestId, getToken, setToken, setSavedNickname, getSavedNickname } from '@ui/account';
+import { ensureGuestId, getToken, setToken, setSavedNickname, getSavedNickname, setAccount } from '@ui/account';
 
 /** 对局开始信息 (服务器 MatchStart; 1v1 用 playerHeroId/enemyHeroId, 2v2 用 heroes/me) */
 export interface NetMatchStart {
@@ -371,7 +371,9 @@ export class NetMatch {
     switch (msg.type) {
       case 'auth_ok':
         // v1.0.0 账号: 免密凭证落地 + 持久昵称为全局昵称源
+        // v1.1.0: account 字段区分游客/已登录 (游客 token ≠ 账号登录)
         setToken(msg.token);
+        setAccount(msg.account ?? null);
         this.authed = true;
         this.accountNickname = msg.nickname || getSavedNickname() || null;
         if (msg.nickname) setSavedNickname(msg.nickname);

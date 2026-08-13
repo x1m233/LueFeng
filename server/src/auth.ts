@@ -32,6 +32,7 @@ export interface AuthState {
   token: string;
   nickname: string;
   uid: string | null;
+  account: string | null;
 }
 
 type SendTo = (ws: WebSocket, msg: S2C) => void;
@@ -71,9 +72,11 @@ export class AuthService {
   }
 
   private ok(ws: WebSocket, userId: number, token: string, nickname: string, sendTo: SendTo): void {
-    const uid = this.db.getUser(userId)?.uid ?? null;
-    this.states.set(ws, { userId, token, nickname, uid });
-    sendTo(ws, { type: 'auth_ok', userId, token, nickname, uid });
+    const user = this.db.getUser(userId);
+    const uid = user?.uid ?? null;
+    const account = user?.account ?? null;
+    this.states.set(ws, { userId, token, nickname, uid, account });
+    sendTo(ws, { type: 'auth_ok', userId, token, nickname, uid, account });
   }
 
   private fail(ws: WebSocket, reason: string, sendTo: SendTo): void {

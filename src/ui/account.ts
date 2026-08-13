@@ -5,6 +5,7 @@
 const K_TOKEN = 'luefeng.account.token';
 const K_GUEST = 'luefeng.account.guestId';
 const K_NICK = 'luefeng.account.nickname';
+const K_ACCOUNT = 'luefeng.account.account';
 
 function readStr(key: string): string | null {
   try {
@@ -77,14 +78,31 @@ export function clearSavedNickname(): void {
   }
 }
 
-/** 是否已登录 (有 token) */
-export function isLoggedIn(): boolean {
-  return getToken() !== null;
+/** 绑定账号名 (auth_ok.account; null=游客 — 区分「游客凭证 token」与「已登录账号」) */
+export function getAccount(): string | null {
+  return readStr(K_ACCOUNT);
+}
+export function setAccount(account: string | null): void {
+  if (account) writeStr(K_ACCOUNT, account);
+  else clearAccount();
+}
+export function clearAccount(): void {
+  try {
+    localStorage.removeItem(K_ACCOUNT);
+  } catch {
+    /* ignore */
+  }
 }
 
-/** 退出登录: 清 token 与持久昵称, 保留 guestId (可继续游客) */
+/** 是否已登录账号 (绑定过账号; 游客 token 不算登录) */
+export function isLoggedIn(): boolean {
+  return getAccount() !== null;
+}
+
+/** 退出登录: 清 token/账号/持久昵称, 保留 guestId (可继续游客) */
 export function signOutLocal(): void {
   clearToken();
+  clearAccount();
   clearSavedNickname();
 }
 
