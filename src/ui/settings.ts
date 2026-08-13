@@ -471,6 +471,12 @@ export function refreshAccountUi(): void {
   if (pfLine) pfLine.textContent = logged ? '已登录 · 昵称与战绩多设备同步' : '游客模式 · 注册后昵称与战绩多设备同步';
   document.getElementById('pf-guide')?.classList.toggle('hidden', logged);
   document.getElementById('pf-btn-logout')?.classList.toggle('hidden', !logged);
+  const pfAcct = document.getElementById('pf-acct-tag');
+  if (pfAcct) {
+    pfAcct.textContent = logged ? '已绑定' : '未绑定';
+    pfAcct.classList.toggle('on', logged);
+  }
+  document.getElementById('pf-logged-line')?.classList.toggle('hidden', !logged);
 }
 
 /** 头像上传 (v1.1.0): 读当前 token → POST /api/avatar → 成功本地缓存 avatar 路径 */
@@ -520,7 +526,7 @@ async function submitAccount(): Promise<void> {
   if (!net) { showAcctError('未连接服务器，请先进入在线大厅'); return; }
   const res = acctMode === 'register'
     ? await net.register(account || undefined, password, nickname || undefined)
-    : await net.bindAccount(account, password);
+    : await net.login(account, password);
   if (res.ok) {
     if (acctMode === 'register') {
       // 注册成功: 系统分配的账号 ID = uid (auth_ok 已落地)
@@ -547,8 +553,8 @@ function openAccountDialog(mode: AcctMode): void {
   const idHint = document.getElementById('acct-dlg-idhint');
   if (accountRow) accountRow.style.display = mode === 'register' ? 'none' : '';
   if (idHint) idHint.classList.toggle('hidden', mode !== 'register');
-  if (title) title.textContent = mode === 'register' ? '注册账号' : '绑定账号';
-  if (sub) sub.textContent = mode === 'register' ? '注册后昵称与战绩多设备同步' : '游客绑定账号，昵称与战绩保留';
+  if (title) title.textContent = mode === 'register' ? '注册账号' : '登录账号';
+  if (sub) sub.textContent = mode === 'register' ? '注册后昵称与战绩多设备同步' : '输入已有账号登录（游客战绩将保留在本机）';
   if (nickRow) nickRow.style.display = mode === 'register' ? '' : 'none';
   if (submit) submit.textContent = mode === 'register' ? '注册' : '绑定';
   (document.getElementById('acct-input-account') as HTMLInputElement | null)?.focus?.();

@@ -353,23 +353,42 @@
   <!-- 个人主页 (AI-01 实装 20260814): 复用共享大厅背景, 横屏一屏六要素 — 身份/最拿手/天梯/成就/战绩/账号操作 -->
   <div id="profile" class="overlay hidden">
     <div class="pf-layout">
-      <!-- 左列: ① 身份区 / ③ 天梯 / ④ 成就 -->
-      <div class="pf-side pf-side-left">
+      <!-- 上行: ① 身份区 | ② 最拿手角色 | ⑤ 战绩概览 -->
+      <div class="pf-row-a">
         <section class="pf-card pf-id">
-          <div class="pf-head"><span class="pf-head-label">玩家身份</span><span class="pf-tag" id="pf-state-tag">游客</span></div>
+          <div class="pf-head"><span class="pf-head-label">玩家身份</span></div>
           <div class="pf-id-row">
             <img id="pf-avatar" class="pf-avatar hidden" alt="">
             <div class="pf-id-info">
               <div class="pf-name" id="pf-name">新玩家</div>
               <div class="pf-uid">UID · <span id="pf-uid">--------</span></div>
+              <div class="pf-id-state"><span class="pf-tag" id="pf-state-tag">游客</span></div>
             </div>
           </div>
           <div class="pf-line" id="pf-state-line">游客模式 · 注册后昵称与战绩多设备同步</div>
-          <div class="pf-guide" id="pf-guide">
-            <button class="pf-btn pf-btn-solid" id="pf-btn-register">注册账号</button>
-            <button class="pf-btn" id="pf-btn-login">绑定账号</button>
+        </section>
+        <section class="pf-card pf-hero">
+          <div class="pf-head"><span class="pf-head-label">最拿手角色</span><span class="pf-tag">按战绩自动计算</span></div>
+          <div class="pf-hero-body">
+            <img id="pf-hero-portrait" alt="英雄立绘" draggable="false">
+            <div class="pf-hero-meta">
+              <div class="pf-hero-name" id="pf-hero-name">武小钧</div>
+              <div class="pf-hero-sub" id="pf-hero-sub">嗜血狂戈 · 使用 128 场 · 胜率 61%</div>
+            </div>
           </div>
         </section>
+        <section class="pf-card pf-stats">
+          <div class="pf-head"><span class="pf-head-label">战绩概览</span><span class="pf-tag">示例数据</span></div>
+          <div class="pf-stats-num">248 <em>场胜</em></div>
+          <div class="pf-stats-row">
+            <div class="pf-stat"><div class="pf-stat-v gold">61%</div><div class="pf-stat-k">胜率</div></div>
+            <div class="pf-stat"><div class="pf-stat-v red">1,204</div><div class="pf-stat-k">总击杀</div></div>
+            <div class="pf-stat"><div class="pf-stat-v blue">996</div><div class="pf-stat-k">总助攻</div></div>
+          </div>
+        </section>
+      </div>
+      <!-- 下行: ③ 天梯 | ④ 成就 | ⑥ 账号操作 | 账号 (游客引导 ⇄ 已登录提示) -->
+      <div class="pf-row-b">
         <section class="pf-card pf-tier">
           <div class="pf-head"><span class="pf-head-label">天梯</span><span class="pf-tag">即将上线</span></div>
           <div class="pf-tier-row">
@@ -391,30 +410,6 @@
             <div class="pf-badge"></div>
             <div class="pf-badge"></div>
           </div>
-          <div class="pf-ach-foot">已解锁 3 · 共 9</div>
-        </section>
-      </div>
-      <!-- 中列: ② 最拿手角色 (立绘大图占位, 按战绩自动计算) -->
-      <section class="pf-card pf-hero">
-        <div class="pf-head"><span class="pf-head-label">最拿手角色</span><span class="pf-tag">按战绩自动计算</span></div>
-        <div class="pf-hero-body">
-          <img id="pf-hero-portrait" alt="英雄立绘" draggable="false">
-          <div class="pf-hero-meta">
-            <div class="pf-hero-name" id="pf-hero-name">武小钧</div>
-            <div class="pf-hero-sub" id="pf-hero-sub">嗜血狂戈 · 使用 128 场 · 胜率 61%</div>
-          </div>
-        </div>
-      </section>
-      <!-- 右列: ⑤ 战绩概览 / ⑥ 账号操作 -->
-      <div class="pf-side pf-side-right">
-        <section class="pf-card pf-stats">
-          <div class="pf-head"><span class="pf-head-label">战绩概览</span><span class="pf-tag">示例数据</span></div>
-          <div class="pf-stats-num">248 <em>场胜</em></div>
-          <div class="pf-stats-row">
-            <div class="pf-stat"><div class="pf-stat-v gold">61%</div><div class="pf-stat-k">胜率</div></div>
-            <div class="pf-stat"><div class="pf-stat-v red">1,204</div><div class="pf-stat-k">总击杀</div></div>
-            <div class="pf-stat"><div class="pf-stat-v blue">996</div><div class="pf-stat-k">总助攻</div></div>
-          </div>
         </section>
         <section class="pf-card pf-actions">
           <div class="pf-head"><span class="pf-head-label">账号操作</span></div>
@@ -424,6 +419,14 @@
             <input type="file" id="pf-avatar-file" accept="image/png,image/jpeg,image/webp" class="hidden">
             <button class="pf-btn pf-btn-danger hidden" id="pf-btn-logout">退出登录</button>
           </div>
+        </section>
+        <section class="pf-card pf-acct">
+          <div class="pf-head"><span class="pf-head-label">账号</span><span class="pf-tag" id="pf-acct-tag">未绑定</span></div>
+          <div class="pf-guide" id="pf-guide">
+            <button class="pf-btn pf-btn-solid" id="pf-btn-register">注册账号</button>
+            <button class="pf-btn" id="pf-btn-login">登录</button>
+          </div>
+          <div class="pf-logged-line hidden" id="pf-logged-line">已登录 · 昵称与战绩多设备同步</div>
         </section>
       </div>
     </div>
@@ -586,7 +589,7 @@
           </div>
             <div class="acct-actions" id="acct-actions-guest">
               <button class="set-btn" id="btn-account-register">注册账号</button>
-              <button class="set-btn" id="btn-account-login">绑定账号</button>
+              <button class="set-btn" id="btn-account-login">登录</button>
             </div>
             <div class="acct-actions hidden" id="acct-actions-logged">
               <span class="set-name acct-logged-name" id="acct-logged-name"></span>

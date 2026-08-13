@@ -39,7 +39,7 @@ function bindAvatarUpload(): void {
   btn?.addEventListener('click', () => {
     sound.init();
     if (!isLoggedIn()) {
-      toast('请先注册或绑定账号'); // 游客引导: 上传头像需账号
+      toast('请先注册或登录'); // 游客引导: 上传头像需账号
       return;
     }
     fileInput.click();

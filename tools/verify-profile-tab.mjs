@@ -53,6 +53,8 @@ const send = (method, params = {}) => new Promise((res) => { const i = ++id; pen
 const evalv = async (expr) => (await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true })).result?.result?.value;
 
 await send('Runtime.enable');
+// 精确视口: 主目标 844×390 (手机横屏), 窄屏验证 640×360 (16:9 小屏) — 避免 headless window-size 失真
+await send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 1, mobile: true });
 const errs = [];
 const exceptions = [];
 sock.onmessage = ((orig) => (e) => {
@@ -130,6 +132,21 @@ check('主页零溢出', guest.overflow.p[0] <= guest.overflow.p[1] && guest.ove
   && guest.overflow.l[0] <= guest.overflow.l[1], JSON.stringify(guest.overflow));
 check('卡片内容无裁切', guest.cardOver.length === 0, JSON.stringify(guest.cardOver) + ' 视口 ' + JSON.stringify(guest.viewport));
 await shot('_tmp-profile-guest.png');
+
+// ===== ①b 窄屏 640×360 (16:9 小屏): 零溢出 + 无裁切 + 立绘可见 =====
+await send('Emulation.setDeviceMetricsOverride', { width: 640, height: 360, deviceScaleFactor: 1, mobile: true });
+await sleep(600);
+const narrow = {
+  overflow: await evalv(`(() => { const p = document.getElementById('profile'); return [p.scrollHeight, p.clientHeight, p.scrollWidth, p.clientWidth]; })()`),
+  cardOver: await evalv(`(() => Array.from(document.querySelectorAll('.pf-card')).map(c => [c.className, c.scrollHeight, c.clientHeight]).filter(x => x[1] > x[2] + 1))()`),
+  heroOk: await evalv(`document.getElementById('pf-hero-portrait').naturalWidth > 0 && document.getElementById('pf-hero-portrait').getBoundingClientRect().height > 60`),
+};
+check('窄屏零溢出', narrow.overflow[0] <= narrow.overflow[1] && narrow.overflow[2] <= narrow.overflow[3], JSON.stringify(narrow.overflow));
+check('窄屏卡片无裁切', narrow.cardOver.length === 0, JSON.stringify(narrow.cardOver));
+check('窄屏立绘可见', narrow.heroOk);
+await shot('_tmp-profile-narrow.png');
+await send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 1, mobile: true });
+await sleep(400);
 
 // ===== ② tab 切换 =====
 await evalv(`document.getElementById('nav-settings')?.click()`);
