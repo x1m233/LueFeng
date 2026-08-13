@@ -1,0 +1,94 @@
+// 账号系统 — 凭证持久化 (工单 B: 账号系统客户端)
+// localStorage 键: luefeng.account.{token,guestId,nickname} — JSON 封装一层 (与设置持久化风格一致)
+// 首次启动无凭证 → 生成 guestId (crypto.randomUUID(), 兜底时间戳+随机)
+
+const K_TOKEN = 'luefeng.account.token';
+const K_GUEST = 'luefeng.account.guestId';
+const K_NICK = 'luefeng.account.nickname';
+
+function readStr(key: string): string | null {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const v: unknown = JSON.parse(raw);
+    return typeof v === 'string' && v.length > 0 ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStr(key: string, v: string): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(v));
+  } catch {
+    /* 存储不可用时静默 (游客可继续) */
+  }
+}
+
+/** 生成 guestId: crypto.randomUUID(), 兜底时间戳+随机串 */
+export function generateGuestId(): string {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+  } catch {
+    /* fallthrough */
+  }
+  return `g-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/** 取或生成 guestId (首次启动持久化, 后续复用) */
+export function ensureGuestId(): string {
+  let g = readStr(K_GUEST);
+  if (!g) {
+    g = generateGuestId();
+    writeStr(K_GUEST, g);
+  }
+  return g;
+}
+
+/** 已登录 token (auth_ok 下发后保存, 下次连接免密) */
+export function getToken(): string | null {
+  return readStr(K_TOKEN);
+}
+export function setToken(token: string): void {
+  if (token) writeStr(K_TOKEN, token);
+}
+export function clearToken(): void {
+  try {
+    localStorage.removeItem(K_TOKEN);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** 持久昵称 (auth_ok.nickname 缓存, 断网/重连前仍可显示) */
+export function getSavedNickname(): string | null {
+  return readStr(K_NICK);
+}
+export function setSavedNickname(nick: string): void {
+  if (nick) writeStr(K_NICK, nick);
+}
+export function clearSavedNickname(): void {
+  try {
+    localStorage.removeItem(K_NICK);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** 是否已登录 (有 token) */
+export function isLoggedIn(): boolean {
+  return getToken() !== null;
+}
+
+/** 退出登录: 清 token 与持久昵称, 保留 guestId (可继续游客) */
+export function signOutLocal(): void {
+  clearToken();
+  clearSavedNickname();
+}
+
+/** 当前展示名: 持久昵称 → 本机玩家名 → 游客 */
+export function displayName(): string {
+  return getSavedNickname() ?? localStorage.getItem('yjh-player-name') ?? '游客';
+}

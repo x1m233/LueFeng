@@ -11,6 +11,8 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { setupGateway } from './gateway';
 import { Matchmaking } from './matchmaking';
+import { AuthDb } from './db';
+import { AuthService } from './auth';
 
 // v0.99.0: 进程级兜底 — 未预期异常记录后退出, 由部署侧监督脚本自动拉起 (崩溃不再无声下线)
 process.on('uncaughtException', (e) => {
@@ -148,7 +150,10 @@ const makeHandler = (DIST_DIR: string) => (req: IncomingMessage, res: ServerResp
 };
 
 // 每个端口独立 server + (可选)WebSocket 网关，共享同一匹配池
-const matchmaking = new Matchmaking();
+// v1.0.0 账号系统: 鉴权服务 + sqlite 落盘 (AUTH_DB_PATH 可覆盖, 默认 server/data/users.db; 两服各自 server/ 天然隔离)
+const authDbPath = process.env.AUTH_DB_PATH || resolve(SRC_DIR, '..', 'data', 'users.db');
+const auth = new AuthService(new AuthDb(authDbPath));
+const matchmaking = new Matchmaking(auth);
 for (const cfg of PORTS) {
   const distDir = findDist(PROJECT_ROOT, cfg.distName);
   const srv = createServer(makeHandler(distDir));
@@ -161,7 +166,7 @@ for (const cfg of PORTS) {
       maxPayload: 16 * 1024,
       perMessageDeflate: { threshold: 128 },
     });
-    setupGateway(wss, matchmaking); // 心跳/失联扫描在 matchmaking 内 (P0-4 协议层 ping)
+    setupGateway(wss, matchmaking, auth); // 心跳/失联扫描在 matchmaking 内 (P0-4 协议层 ping)
   }
 
   // 端口被占用时给出明确提示（如 5555 被旧静态服务占用）
@@ -177,6 +182,7 @@ for (const cfg of PORTS) {
     console.log(`[掠锋] ${cfg.tag} 已启动 (端口 ${cfg.port})`);
     console.log(`  静态页面: http://localhost:${cfg.port}/`);
     console.log(`  [静态] 目录: ${distDir} (存在: ${existsSync(distDir)})`);
+    console.log(`  [账号] DB: ${authDbPath}`);
     if (cfg.ws) console.log(`  WebSocket: ws://localhost:${cfg.port}/ws`);
   });
 }

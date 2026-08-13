@@ -9,6 +9,7 @@ import './ui/heroSelect.css';
 import './ui/result.css';
 import './ui/lobby.css';
 import './ui/settings.css';
+import './ui/account.css';
 import './ui/matchHud.css';
 import './ui/training.css';
 
@@ -38,7 +39,7 @@ import {
   setOnlineMyIndex, hideOnlinePanels,
   disconnectOnline, connectOnline, showMatchingPanel, startOnlineMatch,
 } from './ui/lobby';
-import { setupSettings } from './ui/settings';
+import { setupSettings, initAccountSection } from './ui/settings';
 import { setupTrainingCamp } from './ui/training';
 import { initWatermark, finishLoading, setLdPctTimer } from './ui/watermark';
 import { build2v2Hud } from './ui/heroStatus';
@@ -166,6 +167,7 @@ async function main() {
   initLobbyBg(); // 大厅背景灯明暗闪烁 (lobby-bg demo 实装: 蓝灯呼吸 + 粒子, 只渲染不改判定)
   setupOnlinePanel();
   setupSettings();
+  initAccountSection(); // v1.0.0 账号区块: 设置页账号 + 登录/注册面板 + 顶栏角标 (工单 B)
   initOldMatchPanelAnchor(); // v0.69.8: 旧版匹配面板跟随 PLAY 区尺寸自动重锚 (切版本/缩放/标题字号)
 
   // 4. 再来一局 / 返回大厅 (每一层界面都有退出路径)

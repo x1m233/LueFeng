@@ -19,6 +19,7 @@ import { normalizeMapId } from '../../src/core/MapDef';
 import type { MapId } from '../../src/core/MapDef';
 import { PROTOCOL_VERSION } from '../../src/net/protocol';
 import type { C2S, PlayerInfo, S2C } from '../../src/net/protocol';
+import type { AuthService } from './auth';
 
 const PING_MS = 10_000;       // 服务器 ping 间隔
 const SCAN_MS = 1_000;        // 失联/宽限扫描粒度
@@ -87,6 +88,25 @@ export class Matchmaking {
   private pingTimer: ReturnType<typeof setInterval> | null = null;
   private scanTimer: ReturnType<typeof setInterval> | null = null;
   private pingSeq = 0;
+  /** v1.0.0 账号系统: 鉴权服务引用 (昵称变化 → 大厅名单同步) */
+  private auth: AuthService;
+
+  constructor(auth: AuthService) {
+    this.auth = auth;
+    // 鉴权/登录/改昵称后同步大厅玩家名 + 广播
+    auth.onNameChange = (ws, nickname) => {
+      const p = this.players.get(ws);
+      if (p) {
+        p.name = nickname;
+        this.broadcastPlayers();
+      }
+    };
+  }
+
+  /** v1.0.0: 供 auth 服务回包 (auth_ok/auth_fail 不经过玩家会话检查) */
+  sendToWs(ws: WebSocket, msg: S2C): void {
+    this.send(ws, msg);
+  }
 
   /** 新连接注册 (gateway 调用); 身份由 join 消息确认 (welcome 在 join 时下发)
    *  v0.99.0: 超总量/每 IP 上限返回 false → gateway 拒绝连接 */
@@ -120,11 +140,17 @@ export class Matchmaking {
     if (p) p.lastActive = Date.now();
   }
 
-  /** join: 进入大厅 (改名) — v0.99.0: welcome 带协议版本, 供客户端协商校验 */
+  /** join: 进入大厅 (改名) — welcome 带协议版本供客户端协商校验
+   *  v1.0.0: 已鉴权连接 join 带名 → 持久化到账号 (update_nickname 同链路); 未鉴权 (旧客户端) 维持匿名会话名 */
   handleJoin(ws: WebSocket, name: string): void {
     const p = this.players.get(ws);
     if (!p) return;
     const n = (name || '').trim().slice(0, 12);
+    const st = this.auth.getState(ws);
+    if (st) {
+      if (n) this.auth.rename(ws, n); // 已鉴权: 改名持久化 (昵称同步由 onNameChange 广播)
+      else if (st.nickname) p.name = st.nickname;
+    }
     if (n) p.name = n;
     this.send(ws, { type: 'welcome', playerId: p.id, name: p.name, protocolVersion: PROTOCOL_VERSION });
     this.broadcastPlayers();

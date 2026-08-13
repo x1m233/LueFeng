@@ -8,6 +8,7 @@
 //   + 解析失败告警限频 (防 err.log 被刷爆)
 import type { WebSocketServer } from 'ws';
 import { Matchmaking } from './matchmaking';
+import { AuthService } from './auth';
 import type { C2S } from '../../src/net/protocol';
 
 /** 数值钳制: 非有限数 → fallback; 否则夹取到 [lo, hi] */
@@ -55,12 +56,23 @@ function sanitizeC2S(raw: unknown): C2S | null {
       return { type: 'ping', seq: Math.trunc(num(m.seq, 0, -1e9, 1e9)) };
     case 'pong':
       return { type: 'pong', seq: Math.trunc(num(m.seq, 0, -1e9, 1e9)) };
+    // v1.0.0 账号系统: 凭证/账号字段截断 (token 128 / 账号 64 / 昵称 24 / 手机 32)
+    case 'auth':
+      return { type: 'auth', token: m.token ? str(m.token, 128) : null, guestId: m.guestId ? str(m.guestId, 64) : null };
+    case 'register':
+      return { type: 'register', account: str(m.account, 64), password: str(m.password, 64), nickname: m.nickname ? str(m.nickname, 24) : undefined };
+    case 'login':
+      return { type: 'login', account: str(m.account, 64), password: str(m.password, 64) };
+    case 'bind':
+      return { type: 'bind', phone: m.phone ? str(m.phone, 32) : undefined, account: m.account ? str(m.account, 64) : undefined, password: str(m.password, 64) };
+    case 'update_nickname':
+      return { type: 'update_nickname', name: str(m.name, 24) };
     default:
       return null;
   }
 }
 
-export function setupGateway(wss: WebSocketServer, mm: Matchmaking): void {
+export function setupGateway(wss: WebSocketServer, mm: Matchmaking, auth: AuthService): void {
   let warnAt = 0; // 解析失败告警限频 (垃圾帧风暴不刷爆 err.log)
   wss.on('connection', (ws) => {
     // 新连接自动注册身份 (服务器分配数字 id; welcome 在 join 消息确认后下发)
@@ -117,6 +129,22 @@ export function setupGateway(wss: WebSocketServer, mm: Matchmaking): void {
           case 'pong':
             // 客户端应答服务器 10s ping: 活跃度已由 touch 记录, 无需处理
             break;
+          case 'auth':
+            // v1.0.0 账号系统: 鉴权时序 auth → join (异步 scrypt, 异常已在 auth 层兜底)
+            void auth.handleAuth(ws, msg, mm.sendToWs.bind(mm));
+            break;
+          case 'register':
+            void auth.handleRegister(ws, msg, mm.sendToWs.bind(mm));
+            break;
+          case 'login':
+            void auth.handleLogin(ws, msg, mm.sendToWs.bind(mm));
+            break;
+          case 'bind':
+            void auth.handleBind(ws, msg, mm.sendToWs.bind(mm));
+            break;
+          case 'update_nickname':
+            void auth.handleUpdateNickname(ws, msg, mm.sendToWs.bind(mm));
+            break;
         }
       } catch (e) {
         // v0.99.0: handler 异常不再穿透 ws.on('message') 打崩进程 (此前一行畸形消息可崩溃全服)
@@ -124,7 +152,10 @@ export function setupGateway(wss: WebSocketServer, mm: Matchmaking): void {
       }
     });
 
-    ws.on('close', () => mm.disconnect(ws));
+    ws.on('close', () => {
+      mm.disconnect(ws);
+      auth.remove(ws);
+    });
     ws.on('error', () => mm.disconnect(ws));
   });
 }

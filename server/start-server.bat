@@ -53,8 +53,9 @@ set /p GO=Continue starting server anyway? [y/n]:
 if /i not "%GO%"=="y" exit /b 1
 
 :distok
-REM ---------- 4. Install dependencies if tsx is missing ----------
+REM ---------- 4. Install dependencies if tsx / better-sqlite3 (v1.0.0 账号系统) is missing ----------
 if not exist node_modules\.bin\tsx.cmd goto :setup
+if not exist node_modules\better-sqlite3 goto :setup
 goto :setupok
 
 :setup

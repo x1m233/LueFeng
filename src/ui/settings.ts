@@ -14,7 +14,8 @@ import {
   resumeLobbyBgm, readBgmLobby, readLobbyBgm, readLobbyStream, readBgmVolume, applyBgmVolume,
   BGM_LOBBY_KEY, LOBBY_BGM_KEY, LOBBY_STREAM_KEY,
 } from './bgm';
-import { anchorOldMatchPanel, showOverlay } from './lobby';
+import { anchorOldMatchPanel, showOverlay, currentNetMatch } from './lobby';
+import { isLoggedIn, displayName, signOutLocal } from '@ui/account';
 import {
   createLayoutEditor, gameApp, toast, input,
   applyFontSelection, applyGlassSelection, FONT_KEY, GLASS_KEY,
@@ -416,6 +417,111 @@ function setupSettings(): void {
   document.getElementById('btn-changelog-back')?.addEventListener('click', () => {
     showOverlay('changelog', false);
     showOverlay('settings', true);
+  });
+}
+
+/* ==================== 账号区块 (工单 B: 账号系统客户端) ==================== */
+
+/** 刷新账号状态 (设置页账号区块 + 顶栏账号角标) */
+export function refreshAccountUi(): void {
+  const logged = isLoggedIn();
+  const name = displayName();
+  const line = document.getElementById('acct-line');
+  if (line) {
+    line.textContent = '';
+    line.append(document.createTextNode(logged ? '已登录 · 昵称 ' : '游客模式 · 昵称 '));
+    const b = document.createElement('b');
+    b.textContent = name;
+    line.append(b);
+  }
+  const g = document.getElementById('acct-actions-guest');
+  const l = document.getElementById('acct-actions-logged');
+  g?.classList.toggle('hidden', logged);
+  l?.classList.toggle('hidden', !logged);
+  const ln = document.getElementById('acct-logged-name');
+  if (ln) ln.textContent = name;
+  const badge = document.getElementById('btn-account-badge');
+  if (badge) {
+    badge.textContent = logged ? name : '游客';
+    badge.classList.toggle('acct-logged', logged);
+  }
+}
+
+type AcctMode = 'register' | 'login';
+
+let acctMode: AcctMode = 'register';
+
+function showAcctError(msg: string): void {
+  const e = document.getElementById('acct-error');
+  if (!e) return;
+  e.textContent = msg;
+  e.classList.remove('hidden');
+}
+
+async function submitAccount(): Promise<void> {
+  const accountEl = document.getElementById('acct-input-account') as HTMLInputElement | null;
+  const passEl = document.getElementById('acct-input-password') as HTMLInputElement | null;
+  const nickEl = document.getElementById('acct-input-nickname') as HTMLInputElement | null;
+  if (!accountEl || !passEl) return;
+  const account = accountEl.value.trim();
+  const password = passEl.value;
+  const nickname = nickEl ? nickEl.value.trim() : '';
+  if (!account) { showAcctError('请输入账号'); return; }
+  if (!password) { showAcctError('请输入密码'); return; }
+  const net = currentNetMatch;
+  if (!net) { showAcctError('未连接服务器，请先进入在线大厅'); return; }
+  const res = acctMode === 'register'
+    ? await net.register(account, password, nickname || undefined)
+    : await net.bindAccount(account, password);
+  if (res.ok) {
+    toast(acctMode === 'register' ? '注册成功' : '绑定成功');
+    showOverlay('account-dialog', false);
+    refreshAccountUi();
+  } else {
+    showAcctError(res.reason ?? '操作失败，请重试');
+  }
+}
+
+function openAccountDialog(mode: AcctMode): void {
+  acctMode = mode;
+  const title = document.getElementById('acct-dlg-title');
+  const sub = document.getElementById('acct-dlg-sub');
+  const nickRow = document.getElementById('acct-input-nickname');
+  const submit = document.getElementById('btn-acct-submit');
+  if (title) title.textContent = mode === 'register' ? '注册账号' : '绑定账号';
+  if (sub) sub.textContent = mode === 'register' ? '注册后昵称与战绩多设备同步' : '游客绑定账号，昵称与战绩保留';
+  if (nickRow) nickRow.style.display = mode === 'register' ? '' : 'none';
+  if (submit) submit.textContent = mode === 'register' ? '注册' : '绑定';
+  (document.getElementById('acct-input-account') as HTMLInputElement | null)?.focus?.();
+  showOverlay('account-dialog', true);
+}
+
+/** 账号区块初始化: 设置页按钮 + 登录/注册面板 + 顶栏角标 (main.ts 调用) */
+export function initAccountSection(): void {
+  refreshAccountUi();
+  document.getElementById('btn-account-register')?.addEventListener('click', () => openAccountDialog('register'));
+  document.getElementById('btn-account-login')?.addEventListener('click', () => openAccountDialog('login'));
+  document.getElementById('btn-acct-cancel')?.addEventListener('click', () => showOverlay('account-dialog', false));
+  document.getElementById('btn-acct-submit')?.addEventListener('click', () => void submitAccount());
+  document.getElementById('btn-account-logout')?.addEventListener('click', () => {
+    signOutLocal();
+    if (currentNetMatch) {
+      currentNetMatch.authed = false;
+      currentNetMatch.accountNickname = null;
+    }
+    refreshAccountUi();
+    toast('已退出登录');
+  });
+  document.getElementById('btn-account-rename')?.addEventListener('click', () => {
+    const input = document.getElementById('rename-input') as HTMLInputElement | null;
+    if (input) input.value = displayName();
+    showOverlay('rename-dialog', true);
+  });
+  // 顶栏账号角标: 点击进设置账号页
+  document.getElementById('btn-account-badge')?.addEventListener('click', () => {
+    showOverlay('settings', true);
+    const tab = document.querySelector<HTMLElement>('.set-tab[data-tab="account"]');
+    if (tab) tab.click();
   });
 }
 

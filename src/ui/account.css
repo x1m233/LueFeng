@@ -1,0 +1,60 @@
+/* 掠锋 — 账号系统 UI (工单 B: 账号系统客户端)
+ * 原创硬边风: 斜切切角 + 左语义色条 + 严格语义色 + 标准字体栈
+ * 铁律: 横屏沉浸, 一屏装下 (禁滚动兜底), 触控 ≥44px
+ */
+
+/* ===== 设置页账号区块 ===== */
+#settings .acct-status {
+  display: flex; flex-direction: column; gap: 12px;
+}
+#settings .acct-line {
+  position: relative; padding: 12px 16px 12px 20px;
+  background: rgba(0, 0, 0, 0.22); border: 1px solid var(--border);
+  font-size: 0.95rem; color: var(--text-secondary); letter-spacing: 0.05em;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+}
+#settings .acct-line::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+  background: var(--primary);
+}
+#settings .acct-line b { color: var(--text-primary); font-weight: 700; }
+#settings .acct-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+#settings .acct-actions .set-btn { flex: 0 0 auto; min-width: 108px; padding: 10px 16px; }
+#settings .acct-logged-name { font-size: 0.95rem; color: var(--text-primary); }
+
+/* ===== 登录/注册面板 (原创硬边卡, 横屏一屏装下) ===== */
+#account-dialog { gap: 14px; }
+#account-dialog .acct-card {
+  position: relative; width: min(380px, 86vw);
+  display: flex; flex-direction: column; gap: 12px;
+  padding: 28px 30px 24px;
+  background: var(--bg-surface); border: 1px solid var(--border);
+  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 0 100%);
+  box-shadow: 10px 10px 0 rgba(0, 0, 0, 0.35);
+}
+#account-dialog .acct-card::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px;
+  background: var(--primary);
+}
+#account-dialog .acct-title {
+  font-size: 1.4rem; font-weight: 800; letter-spacing: 5px; color: #ffffff;
+  font-family: var(--font-heading);
+}
+#account-dialog .acct-sub { font-size: 0.78rem; color: var(--text-secondary); letter-spacing: 1px; margin-top: -6px; }
+#account-dialog .acct-input {
+  background: var(--bg-base); border: 1px solid var(--border); color: var(--text-primary);
+  font-family: var(--font-label); font-size: 16px; padding: 12px 14px; outline: none; border-radius: 0;
+  height: 48px; /* 触控 ≥44px */
+}
+#account-dialog .acct-input:focus { border-color: var(--primary); }
+#account-dialog .acct-error {
+  position: relative; padding: 8px 14px 8px 18px;
+  background: rgba(var(--danger-rgb), 0.12); border: 1px solid rgba(var(--danger-rgb), 0.6);
+  color: var(--danger); font-size: 0.82rem; letter-spacing: 0.05em;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+}
+#account-dialog .acct-actions { display: flex; gap: 12px; justify-content: flex-end; }
+#account-dialog .acct-actions .ov-btn { min-width: 96px; padding: 12px 18px; }
+
+/* 顶栏账号角标 (游客灰 / 已登录主题色) */
+#btn-account-badge.acct-logged { border-color: var(--primary); color: var(--primary); }

@@ -108,7 +108,13 @@ export type C2S =
   | { type: 'cancel_queue' }
   | { type: 'input'; moveX: number; moveY: number; skill1: boolean; skill2: boolean; skillUlt: boolean; attack: boolean; switchTarget?: boolean }
   | { type: 'ping'; seq: number }
-  | { type: 'pong'; seq: number };
+  | { type: 'pong'; seq: number }
+  // v1.0.0 账号系统 (AI-05 server 端): 鉴权时序 auth → join
+  | { type: 'auth'; token?: string | null; guestId?: string | null }
+  | { type: 'register'; account: string; password: string; nickname?: string }
+  | { type: 'login'; account: string; password: string }
+  | { type: 'bind'; phone?: string; account?: string; password: string }
+  | { type: 'update_nickname'; name: string };
 
 /** 在线玩家信息 (服务器玩家列表广播项; 与 Rust PlayerInfo 对齐) */
 export interface PlayerInfo {
@@ -143,6 +149,9 @@ export type S2C =
   | { type: 'match_end'; mode: '1v1' | '2v2'; winner: MatchWinner; playerKills?: number; enemyKills?: number; teamScores?: [number, number]; totalDamage?: [number, number]; kills?: number[] }
   | { type: 'ping'; seq: number }
   | { type: 'pong'; seq: number }
+  // v1.0.0 账号系统 (AI-05 server 端)
+  | { type: 'auth_ok'; userId: number; token: string; nickname: string }
+  | { type: 'auth_fail'; reason: string }
   | { type: 'error'; code: string; message: string };
 
 /** 服务器地址配置 (v0.78.0 收敛 — 公网正式服, 改服务器地址时只动这里) */

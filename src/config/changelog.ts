@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.99.2';
+export const CURRENT_VERSION = '1.0.0';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,17 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '1.0.0',
+    title: '账号系统上线（正式版）',
+    items: [
+      '全新账号系统：游客自动建档，换设备/重开重连免登录',
+      '支持注册账号与账号登录（密码加密存储，安全可靠）',
+      '昵称持久保存：改一次，大厅/对战/结算处处显示',
+      '登录保护：异常登录自动踢下线、尝试限流防爆破',
+      '为天梯段位与成就系统打好地基',
+    ],
+  },
   {
     version: '0.99.2',
     title: '结算界面修复与 VS 昵称显示',

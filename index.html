@@ -274,6 +274,7 @@
     </div>
     <div class="lb-user" id="topbar-user">
       <span class="lb-id" id="lobby-player-id">新玩家</span>
+      <button class="lb-id-btn" id="btn-account-badge" title="账号状态">游客</button>
       <button class="lb-id-btn" id="btn-lobby-theme">主题</button>
       <button class="lb-id-btn" id="btn-lobby-rename">更改名称</button>
     </div>
@@ -373,6 +374,7 @@
         <button class="set-tab" data-tab="audio">声音</button>
         <button class="set-tab" data-tab="hud">按键与HUD</button>
         <button class="set-tab" data-tab="game">游戏</button>
+        <button class="set-tab" data-tab="account">账号</button>
       </div>
       <div class="set-body">
         <div class="set-page" data-page="quality">
@@ -485,6 +487,23 @@
           <div class="set-hint">游戏加载异常 / 更新不生效时使用：清除浏览器缓存并自动重启（玩家设置保留）</div>
           <div class="set-label" style="margin-top:16px">版本信息</div>
           <div class="set-row"><span class="set-name" id="set-game-version">--</span></div>
+        </div>
+        <!-- v1.0.0 账号区块: 游客/已登录状态 + 注册/绑定/改昵称/退出 (工单 B) -->
+        <div class="set-page hidden" data-page="account">
+          <div class="set-label">账号</div>
+          <div class="acct-status" id="acct-status">
+            <div class="acct-line" id="acct-line">游客模式 · 昵称 <b id="acct-display-name">新玩家</b></div>
+            <div class="acct-actions" id="acct-actions-guest">
+              <button class="set-btn" id="btn-account-register">注册账号</button>
+              <button class="set-btn" id="btn-account-login">绑定账号</button>
+            </div>
+            <div class="acct-actions hidden" id="acct-actions-logged">
+              <span class="set-name acct-logged-name" id="acct-logged-name"></span>
+              <button class="set-btn" id="btn-account-rename">修改昵称</button>
+              <button class="set-btn" id="btn-account-logout">退出登录</button>
+            </div>
+            <div class="set-hint" id="acct-hint">注册账号后，昵称与战绩可在多设备同步</div>
+          </div>
         </div>
       </div>
     </div>
@@ -669,7 +688,21 @@
       </div>
     </div>
   </div>
-  <!-- 对方掉线遮罩 v0.67: 提示等待重连 + 可主动返回大厅 (按钮逻辑由集成者接线) -->
+  <!-- 账号登录/注册面板 (v1.0.0 工单 B): 原创硬边风, 横屏沉浸一屏装下 -->
+  <div id="account-dialog" class="overlay hidden">
+    <div class="acct-card">
+      <div class="acct-title" id="acct-dlg-title">注册账号</div>
+      <div class="acct-sub" id="acct-dlg-sub">注册后昵称与战绩多设备同步</div>
+      <input class="acct-input" id="acct-input-account" maxlength="24" placeholder="手机号 / 用户名" inputmode="text" autocomplete="username">
+      <input class="acct-input" id="acct-input-nickname" maxlength="12" placeholder="昵称（注册选填）" inputmode="text" style="display:none">
+      <input class="acct-input" id="acct-input-password" maxlength="32" placeholder="密码" type="password" inputmode="text" autocomplete="current-password">
+      <div class="acct-error hidden" id="acct-error"></div>
+      <div class="acct-actions">
+        <button class="ov-btn" id="btn-acct-cancel" style="background:var(--neutral)">取消</button>
+        <button class="ov-btn" id="btn-acct-submit">注册</button>
+      </div>
+    </div>
+  </div>
   <div id="peer-drop" class="overlay hidden">
     <div class="pd-card">
       <div class="pd-title" id="peer-drop-text"></div>

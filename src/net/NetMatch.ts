@@ -10,6 +10,7 @@ import type { HeroId } from '@core/types';
 import { normalizeMapId, type MapId } from '@core/MapDef';
 import { WsClient } from './WsClient';
 import { serverUrl, PROTOCOL_VERSION, type NetEvent, type NetGameSnap, type NetHeroSnap, type NetRoomPlayer, type NetSnap2v2, type PlayerInfo, type S2C } from './protocol';
+import { ensureGuestId, getToken, setToken, setSavedNickname, getSavedNickname } from '@ui/account';
 
 /** 对局开始信息 (服务器 MatchStart; 1v1 用 playerHeroId/enemyHeroId, 2v2 用 heroes/me) */
 export interface NetMatchStart {
@@ -44,6 +45,8 @@ export interface NetMatchCallbacks {
   onPlayers?: (players: PlayerInfo[]) => void;
   /** 对局结束 (服务器判定; 1v1 走此回调) */
   onEnd?: (winner: 'player' | 'enemy' | 'draw', playerKills: number, enemyKills: number) => void;
+  /** 账号鉴权结果 (auth_ok/auth_fail; 大厅刷新账号状态角标) */
+  onAuth?: (info: { authed: boolean; nickname: string | null; reason?: string }) => void;
   /** 2v2 对局结束 (服务器 match_end mode=2v2) */
   onEnd2v2?: (data: {
     myTeam: 'blue' | 'red';
@@ -92,6 +95,16 @@ export class NetMatch {
   enemyHeroId: HeroId = 'huyufan';
   /** 本机昵称 (connect 时注册; VS 结算展示) */
   playerName = '';
+  /** 账号已登录 (auth_ok 到达) */
+  authed = false;
+  /** 账号持久昵称 (auth_ok.nickname; 全局昵称源, 优先于 localStorage 玩家名) */
+  accountNickname: string | null = null;
+  /** 最近一次鉴权错误 (auth_fail.reason) */
+  authError: string | null = null;
+  /** 登录/注册操作等待 (auth_ok/auth_fail 到达时 resolve) */
+  private authOpResolvers: ((r: { ok: boolean; nickname?: string; reason?: string }) => void)[] = [];
+  /** 连接鉴权等待 (connect 阶段; auth_ok/fail 到达时 resolve) */
+  private authWaiters: (() => void)[] = [];
   /** 敌方昵称 (match_start 下发; VS 结算展示 — 缺省 '对手') */
   enemyName = '对手';
   /** 当前房间号 */
@@ -162,12 +175,50 @@ export class NetMatch {
     this.ws.send({ type: 'join', name });
   }
 
+  /** 注册账号 (成功回 auth_ok, 失败回 auth_fail) */
+  register(account: string, password: string, nickname?: string): Promise<{ ok: boolean; nickname?: string; reason?: string }> {
+    return this.authOp(() => this.ws.send({ type: 'register', account, password, nickname }));
+  }
+
+  /** 登录账号 (成功回 auth_ok, 失败回 auth_fail) */
+  login(account: string, password: string): Promise<{ ok: boolean; nickname?: string; reason?: string }> {
+    return this.authOp(() => this.ws.send({ type: 'login', account, password }));
+  }
+
+  /** 游客绑定账号 (protocol.bind: phone/account + password) */
+  bindAccount(account: string, password: string): Promise<{ ok: boolean; nickname?: string; reason?: string }> {
+    return this.authOp(() => this.ws.send({ type: 'bind', account, password }));
+  }
+
+  /** 修改昵称 (乐观更新本地, 服务器广播 players_update) */
+  updateNickname(name: string): void {
+    this.ws.send({ type: 'update_nickname', name });
+    this.accountNickname = name;
+    setSavedNickname(name);
+  }
+
+  /** 注册/登录/绑定统一: 发送动作并等待 auth_ok/auth_fail (10s 超时兜底) */
+  private authOp(send: () => void): Promise<{ ok: boolean; nickname?: string; reason?: string }> {
+    if (!this.ws.connected) return Promise.resolve({ ok: false, reason: '未连接服务器' });
+    return new Promise<{ ok: boolean; nickname?: string; reason?: string }>((res) => {
+      this.authOpResolvers.push(res);
+      send();
+      setTimeout(() => {
+        const i = this.authOpResolvers.indexOf(res);
+        if (i >= 0) {
+          this.authOpResolvers.splice(i, 1);
+          res({ ok: false, reason: '服务器响应超时，请重试' });
+        }
+      }, 10000);
+    });
+  }
+
   /** 绑定本机英雄渲染镜像 (由主流程在选人后构造) */
   setPlayer(player: Hero): void {
     this.player = player;
   }
 
-  /** 连接服务器并注册身份 */
+  /** 连接服务器并注册身份 (v1.0.0: auth → join, 游客向后兼容) */
   static async connect(
     name: string,
     cb: NetMatchCallbacks,
@@ -175,9 +226,25 @@ export class NetMatch {
     const m = new NetMatch(cb, name);
     m.playerName = name;
     await m.ws.connect();
-    m.ws.send({ type: 'join', name });
+    // 账号鉴权: 发 auth (token 或 guestId) → 等 auth_ok/auth_fail (3s 超时兜底, 不阻塞大厅)
+    m.ws.send({ type: 'auth', token: getToken(), guestId: ensureGuestId() });
+    await m.waitForAuth(3000);
+    // 加入大厅: 昵称优先用账号持久昵称 (auth_ok.nickname), 否则回落入参
+    m.ws.send({ type: 'join', name: m.accountNickname || name });
     await m.waitForWelcome(); // 等身份确认 (welcome 带服务器分配的 playerId)
     return m;
+  }
+
+  /** 等待鉴权结果 (auth_ok/auth_fail 或超时; 游客回退不阻塞) */
+  waitForAuth(timeoutMs: number): Promise<void> {
+    if (this.authed || this.authError !== null) return Promise.resolve();
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => resolve(), timeoutMs);
+      this.authWaiters.push(() => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
   }
 
   /** 等待服务器身份确认 (connect 后自动调用; 大厅连接完成标志) */
@@ -302,6 +369,25 @@ export class NetMatch {
   private handleMessage(msg: S2C): void {
     this.lastMsgAt = performance.now();
     switch (msg.type) {
+      case 'auth_ok':
+        // v1.0.0 账号: 免密凭证落地 + 持久昵称为全局昵称源
+        setToken(msg.token);
+        this.authed = true;
+        this.accountNickname = msg.nickname || getSavedNickname() || null;
+        if (msg.nickname) setSavedNickname(msg.nickname);
+        this.authError = null;
+        for (const r of this.authOpResolvers.splice(0)) r({ ok: true, nickname: msg.nickname });
+        for (const w of this.authWaiters.splice(0)) w();
+        this.cb.onAuth?.({ authed: true, nickname: this.accountNickname });
+        break;
+      case 'auth_fail':
+        // 游客向后兼容: 不阻塞, 继续 join
+        this.authed = false;
+        this.authError = msg.reason;
+        for (const r of this.authOpResolvers.splice(0)) r({ ok: false, reason: msg.reason });
+        for (const w of this.authWaiters.splice(0)) w();
+        this.cb.onAuth?.({ authed: false, nickname: null, reason: msg.reason });
+        break;
       case 'welcome':
         // v0.99.0 协议版本协商: 不匹配 → 提示刷新并断开 (防旧客户端/旧服务器静默错乱)
         if (msg.protocolVersion !== PROTOCOL_VERSION) {

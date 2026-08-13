@@ -10,7 +10,8 @@ import type { AIDifficulty } from '@core/AIState';
 import type { MapId } from '@core/MapDef';
 import { resumeLobbyBgm } from './bgm';
 import { playFinisher, showResult2v2, currentMatchCamera, currentTeamHeroes } from './result';
-import { buildThemePicker, refreshThemeSelection } from './settings';
+import { buildThemePicker, refreshThemeSelection, refreshAccountUi } from './settings';
+import { setSavedNickname } from '@ui/account';
 import { clearPendingTraining } from './training';
 import {
   toast, enterFullscreen, currentLoop, startMatch, startMatch2v2,
@@ -106,7 +107,8 @@ function backFromSettings(): void {
 
 /** 刷新大厅动态信息: 玩家在线 ID / 版本 / 当前地图 (v0.54.0) */
 function refreshLobby(): void {
-  const name = playerName || '新玩家';
+  // v1.0.0 账号: 昵称源优先 auth_ok.nickname (全局持久昵称), 回落本机玩家名
+  const name = currentNetMatch?.accountNickname || playerName || '新玩家';
   const idEl = document.getElementById('lobby-player-id');
   if (idEl) idEl.textContent = name;
   const nameEl = document.getElementById('lb-player-name');
@@ -239,9 +241,17 @@ function setupLobby(): void {
       toast('名称不能为空');
       return;
     }
-    playerName = name;
-    localStorage.setItem('yjh-player-name', name);
+    // v1.0.0 账号: 已登录 → 走账号昵称 (update_nickname), 未登录 → 本机改名 (join)
+    if (currentNetMatch?.authed) {
+      currentNetMatch.updateNickname(name);
+      setSavedNickname(name);
+    } else {
+      playerName = name;
+      localStorage.setItem('yjh-player-name', name);
+      currentNetMatch?.rename(name);
+    }
     refreshLobby();
+    refreshAccountUi();
     showOverlay('rename-dialog', false);
     toast('名称已保存');
   });
@@ -290,6 +300,12 @@ async function connectOnline(): Promise<void> {
   setOnlineStatus('连接中…');
   try {
     currentNetMatch = await NetMatch.connect(playerName || '新玩家', {
+      onAuth: (info) => {
+        // v1.0.0 账号: 鉴权结果 → 刷新顶栏账号角标 + 昵称源 (auth_ok.nickname 已由 NetMatch 落地)
+        refreshAccountUi();
+        refreshLobby();
+        if (!info.authed && info.reason) toast(info.reason);
+      },
       onRoom: (room) => {
         // 快速匹配: 服务器建房后回传槽位 (0=蓝 1=红; 2v2 交替分队) — 仅记录, 无房间等待界面
         if (!room) return;
