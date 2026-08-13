@@ -168,6 +168,8 @@ async function main() {
   setupOnlinePanel();
   setupSettings();
   initAccountSection(); // v1.0.0 账号区块: 设置页账号 + 登录/注册面板 + 顶栏角标 (工单 B)
+  // v1.1.0: 上线自动连接在线服务器 (免手动点「在线」/PLAY; 幂等, 断线后需手动重连)
+  void connectOnline().catch(() => { /* 自动连接失败: 状态栏显示未连接, 可手动重试 */ });
   initOldMatchPanelAnchor(); // v0.69.8: 旧版匹配面板跟随 PLAY 区尺寸自动重锚 (切版本/缩放/标题字号)
 
   // 4. 再来一局 / 返回大厅 (每一层界面都有退出路径)

@@ -69,7 +69,7 @@ export function showOverlay(id: string, visible: boolean): void {
   if (topbar) {
     if (id === 'lobby' || id === 'settings') {
       topbar.classList.toggle('hidden', !visible);
-    } else if (id === 'theme-picker' || id === 'rename-dialog') {
+    } else if (id === 'theme-picker' || id === 'rename-dialog' || id === 'account-dialog') {
       if (visible) topbar.classList.remove('hidden'); // 弹窗打开: 固定状态栏保留; 关闭: 不动 (底下仍是大厅/设置)
     } else if (visible) {
       topbar.classList.add('hidden'); // 选人/地图等界面有自己的顶部栏
