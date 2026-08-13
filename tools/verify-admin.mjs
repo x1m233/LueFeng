@@ -53,6 +53,25 @@ try {
   ok('注册后 auth_ok 带 8 位随机 uid', !!a2 && typeof a2.uid === 'string' && a2.uid.length === 8);
   ok('注册后 auth_ok account 有值(已登录)', !!a2 && a2.account === 'smoke1');
   const uid1 = a2?.uid;
+  // 头像上传 (POST /api/avatar) + 静态访问 + auth_ok 下发 — 须在 uid 登录(踢旧会话)之前
+  const tinyPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const up = await fetch('http://127.0.0.1:5558/api/avatar', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token: a2.token, data: tinyPng, ext: 'png' }),
+  });
+  const upj = await up.json().catch(() => ({}));
+  ok('头像上传', up.status === 200 && upj.ok === true && typeof upj.avatar === 'string');
+  const avGet = await fetch('http://127.0.0.1:5558/' + upj.avatar);
+  ok('头像静态访问', avGet.status === 200);
+  const r6 = await wsOp([{ type: 'auth', guestId: 'smoke-guest-1' }]);
+  const a6 = r6.filter((m) => m.type === 'auth_ok').at(-1);
+  ok('auth_ok 带 avatar', !!a6 && a6.avatar === upj.avatar);
+  // 未登录上传被拒
+  const upBad = await fetch('http://127.0.0.1:5558/api/avatar', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token: 'bad-token', data: tinyPng, ext: 'png' }),
+  });
+  ok('未登录上传被拒 401', upBad.status === 401);
   const r3 = await wsOp([{ type: 'auth', guestId: 'smoke-guest-2' }, { type: 'login', account: uid1, password: 'pass1234' }]);
   const a3 = r3.filter((m) => m.type === 'auth_ok').at(-1); // login 成功后的 auth_ok
   ok('uid 登录成功', !!a3 && a3.uid === uid1);

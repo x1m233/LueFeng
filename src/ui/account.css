@@ -58,3 +58,15 @@
 
 /* 顶栏账号角标 (游客灰 / 已登录主题色) */
 #btn-account-badge.acct-logged { border-color: var(--primary); color: var(--primary); }
+
+/* v1.1.0 头像: 大厅左侧 + 设置页账号区块 */
+.lb-avatar, .acct-avatar {
+  width: 44px; height: 44px; border-radius: 8px;
+  object-fit: cover; border: 2px solid var(--primary); flex: none;
+}
+.lb-avatar { width: 40px; height: 40px; }
+.lb-h-name-row { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.acct-line { display: flex; align-items: center; gap: 10px; }
+.acct-avatar-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.acct-avatar-row .set-hint { font-size: 11px; color: var(--text-muted); }
+#acct-avatar-file { display: none; }

@@ -273,7 +273,6 @@
       <button class="lb-nav-item nav-tab" data-tab="settings" id="nav-settings">设置</button>
     </div>
     <div class="lb-user" id="topbar-user">
-      <span class="lb-id" id="lobby-player-id">新玩家</span>
       <button class="lb-id-btn" id="btn-account-badge" title="账号状态">游客</button>
       <button class="lb-id-btn" id="btn-lobby-theme">主题</button>
       <button class="lb-id-btn" id="btn-lobby-rename">更改名称</button>
@@ -295,7 +294,10 @@
     <canvas id="bg-particles"></canvas>
     <div class="lb-hero">
       <div class="lb-title">掠<em>锋</em></div>
-      <div class="lb-h-name" id="lb-player-name">新玩家</div>
+      <div class="lb-h-name-row">
+        <img id="lb-avatar" class="lb-avatar hidden" alt="">
+        <div class="lb-h-name" id="lb-player-name">新玩家</div>
+      </div>
       <div class="lb-h-sub" id="lb-mode-sub">单人对决 · 先击杀 3 次获胜</div>
       <div class="lb-h-line"></div>
       <div class="lb-stats">
@@ -492,7 +494,15 @@
         <div class="set-page hidden" data-page="account">
           <div class="set-label">账号</div>
           <div class="acct-status" id="acct-status">
-            <div class="acct-line" id="acct-line">游客模式 · 昵称 <b id="acct-display-name">新玩家</b></div>
+            <div class="acct-line" id="acct-line">
+            <img id="acct-avatar" class="acct-avatar hidden" alt="">
+            <span id="acct-line-text">游客模式 · 昵称 <b id="acct-display-name">新玩家</b></span>
+          </div>
+          <div class="acct-avatar-row">
+            <button class="set-btn" id="btn-account-avatar">上传头像</button>
+            <input type="file" id="acct-avatar-file" accept="image/png,image/jpeg,image/webp" class="hidden">
+            <span class="set-hint">支持 png/jpg/webp，≤2MB</span>
+          </div>
             <div class="acct-actions" id="acct-actions-guest">
               <button class="set-btn" id="btn-account-register">注册账号</button>
               <button class="set-btn" id="btn-account-login">绑定账号</button>

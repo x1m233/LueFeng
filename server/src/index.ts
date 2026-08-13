@@ -3,8 +3,7 @@
 // v0.73.0 转正: TS 服务器 5555 正式服, 静态响应 no-store + gzip (v0.76.0 起 gzip 缓存)
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { readFile, readFileSync } from 'node:fs';
-import { existsSync, statSync } from 'node:fs';
+import { readFile, readFileSync, mkdirSync, existsSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join, extname, normalize, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
@@ -86,6 +85,19 @@ const makeHandler = (DIST_DIR: string) => (req: IncomingMessage, res: ServerResp
   }
   if (urlPath === '/') urlPath = '/index.html';
 
+  // v1.1.0 头像静态访问: /avatars/{file} → server/data/avatars/ (仅白名单文件)
+  if (urlPath.startsWith('/avatars/')) {
+    const fname = urlPath.slice('/avatars/'.length);
+    if (!/^[A-Za-z0-9-]+\.(?:png|jpe?g|webp)$/.test(fname)) { res.writeHead(404); res.end('Not Found'); return; }
+    const file = join(AVATAR_DIR, fname);
+    if (!existsSync(file)) { res.writeHead(404); res.end('Not Found'); return; }
+    const data = readFileSync(file);
+    const ct = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' }[extname(file)] ?? 'application/octet-stream';
+    res.writeHead(200, { 'Content-Type': ct, 'Cache-Control': 'public, max-age=86400' });
+    res.end(data);
+    return;
+  }
+
   const filePath = normalize(join(DIST_DIR, urlPath));
   // 防目录穿越
   if (!filePath.startsWith(resolve(DIST_DIR))) {
@@ -150,9 +162,58 @@ const makeHandler = (DIST_DIR: string) => (req: IncomingMessage, res: ServerResp
   });
 };
 
+/** 头像上传 (v1.1.0): POST /api/avatar, JSON {token, data(base64 或 dataURL), ext} → 校验 → 存 data/avatars/{userId}.{ext} */
+const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
+const AVATAR_EXTS = ['png', 'jpg', 'jpeg', 'webp'] as const;
+async function handleAvatarUpload(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  try {
+    let raw = '';
+    req.on('data', (c: Buffer) => { raw += c; if (raw.length > 3 * 1024 * 1024) req.destroy(); });
+    await new Promise((resolve) => req.on('end', resolve));
+    const body = JSON.parse(raw || '{}') as { token?: string; data?: string; ext?: string };
+    const token = typeof body.token === 'string' ? body.token.slice(0, 128) : '';
+    const data = typeof body.data === 'string' ? body.data : '';
+    const ext = typeof body.ext === 'string' ? body.ext.toLowerCase().slice(0, 8) : '';
+    if (!token || !data || !(AVATAR_EXTS as readonly string[]).includes(ext)) {
+      res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: 'bad_request' }));
+      return;
+    }
+    const sess = authDb.findSession(token);
+    if (!sess) {
+      res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: '未登录' }));
+      return;
+    }
+    const b64 = data.startsWith('data:') ? data.slice(data.indexOf(',') + 1) : data;
+    const buf = Buffer.from(b64, 'base64');
+    if (buf.length === 0 || buf.length > MAX_AVATAR_BYTES) {
+      res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: '图片过大(≤2MB)' }));
+      return;
+    }
+    // 清旧头像文件
+    const old = authDb.getUser(sess.userId)?.avatar;
+    if (old?.startsWith('avatars/')) {
+      try { const of = join(AVATAR_DIR, old.slice('avatars/'.length)); if (existsSync(of)) unlinkSync(of); } catch { /* ignore */ }
+    }
+    mkdirSync(AVATAR_DIR, { recursive: true });
+    const fname = `${sess.userId}.${ext}`;
+    writeFileSync(join(AVATAR_DIR, fname), buf);
+    const path = `avatars/${fname}`;
+    authDb.setAvatar(sess.userId, path);
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({ ok: true, avatar: path }));
+  } catch {
+    res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({ error: 'internal_error' }));
+  }
+}
+
 // 每个端口独立 server + (可选)WebSocket 网关，共享同一匹配池
 // v1.0.0 账号系统: 鉴权服务 + sqlite 落盘 (AUTH_DB_PATH 可覆盖, 默认 server/data/users.db; 两服各自 server/ 天然隔离)
 const authDbPath = process.env.AUTH_DB_PATH || resolve(SRC_DIR, '..', 'data', 'users.db');
+const AVATAR_DIR = resolve(SRC_DIR, '..', 'data', 'avatars'); // v1.1.0 头像存储
 const authDb = new AuthDb(authDbPath);
 const auth = new AuthService(authDb);
 const matchmaking = new Matchmaking(auth);
@@ -173,7 +234,14 @@ const matchmaking = new Matchmaking(auth);
 }
 for (const cfg of PORTS) {
   const distDir = findDist(PROJECT_ROOT, cfg.distName);
-  const srv = createServer(makeHandler(distDir));
+  const srv = createServer((req, res) => {
+    // v1.1.0 头像上传 (POST /api/avatar) — 独立于静态服务
+    if (req.method === 'POST' && (req.url ?? '').startsWith('/api/avatar')) {
+      void handleAvatarUpload(req, res);
+      return;
+    }
+    makeHandler(distDir)(req, res);
+  });
   if (cfg.ws) {
     // v0.94.5-fix: 开 WS 压缩 (permessage-deflate) — 快照 JSON 高度可压缩, 带宽降 70%+ (小带宽服务器多人对局不拥塞)
     // v0.99.0: maxPayload 16KB (最大合法消息仅 ~1KB 的 input; 此前缺省 ws 默认 100MB, 恶意大包可直通 JSON.parse 吃满内存)

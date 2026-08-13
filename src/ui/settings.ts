@@ -15,7 +15,7 @@ import {
   BGM_LOBBY_KEY, LOBBY_BGM_KEY, LOBBY_STREAM_KEY,
 } from './bgm';
 import { anchorOldMatchPanel, showOverlay, currentNetMatch } from './lobby';
-import { isLoggedIn, displayName, signOutLocal } from '@ui/account';
+import { isLoggedIn, displayName, signOutLocal, getAvatar, setAvatar, getToken } from '@ui/account';
 import {
   createLayoutEditor, gameApp, toast, input,
   applyFontSelection, applyGlassSelection, FONT_KEY, GLASS_KEY,
@@ -422,17 +422,29 @@ function setupSettings(): void {
 
 /* ==================== 账号区块 (工单 B: 账号系统客户端) ==================== */
 
-/** 刷新账号状态 (设置页账号区块 + 顶栏账号角标) */
+/** 刷新账号状态 (设置页账号区块 + 顶栏账号角标 + 头像) */
 export function refreshAccountUi(): void {
   const logged = isLoggedIn();
   const name = displayName();
-  const line = document.getElementById('acct-line');
+  const line = document.getElementById('acct-line-text');
   if (line) {
     line.textContent = '';
     line.append(document.createTextNode(logged ? '已登录 · 昵称 ' : '游客模式 · 昵称 '));
     const b = document.createElement('b');
     b.textContent = name;
     line.append(b);
+  }
+  // v1.1.0 头像: auth_ok.avatar 相对路径 → 大厅/设置页显示 (未设置隐藏)
+  const avatar = getAvatar();
+  for (const id of ['lb-avatar', 'acct-avatar']) {
+    const img = document.getElementById(id) as HTMLImageElement | null;
+    if (!img) continue;
+    if (avatar) {
+      img.src = avatar; // 相对路径, 按当前页面 origin 解析 (线上即服务器)
+      img.classList.remove('hidden');
+    } else {
+      img.classList.add('hidden');
+    }
   }
   const g = document.getElementById('acct-actions-guest');
   const l = document.getElementById('acct-actions-logged');
@@ -444,6 +456,27 @@ export function refreshAccountUi(): void {
   if (badge) {
     badge.textContent = logged ? name : '游客';
     badge.classList.toggle('acct-logged', logged);
+  }
+}
+
+/** 头像上传 (v1.1.0): 读当前 token → POST /api/avatar → 成功本地缓存 avatar 路径 */
+export async function uploadAvatar(data: string, ext: string): Promise<{ ok: boolean; error?: string }> {
+  const token = getToken();
+  if (!token) return { ok: false, error: '未登录' };
+  try {
+    const res = await fetch('/api/avatar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token, data, ext }),
+    });
+    const j = (await res.json().catch(() => ({}))) as { ok?: boolean; avatar?: string; error?: string };
+    if (res.ok && j.ok && j.avatar) {
+      setAvatar(j.avatar);
+      return { ok: true };
+    }
+    return { ok: false, error: j.error ?? '上传失败' };
+  } catch {
+    return { ok: false, error: '网络错误' };
   }
 }
 
@@ -516,6 +549,26 @@ export function initAccountSection(): void {
     const input = document.getElementById('rename-input') as HTMLInputElement | null;
     if (input) input.value = displayName();
     showOverlay('rename-dialog', true);
+  });
+  // v1.1.0 头像上传: 选择文件 → 校验格式/大小 → base64 上传 → 刷新显示
+  const fileInput = document.getElementById('acct-avatar-file') as HTMLInputElement | null;
+  document.getElementById('btn-account-avatar')?.addEventListener('click', () => fileInput?.click());
+  fileInput?.addEventListener('change', () => {
+    const f = fileInput.files?.[0];
+    fileInput.value = '';
+    if (!f) return;
+    if (f.size > 2 * 1024 * 1024) { toast('头像图片过大（≤2MB）'); return; }
+    const ext = (f.name.split('.').pop() ?? '').toLowerCase();
+    if (!['png', 'jpg', 'jpeg', 'webp'].includes(ext)) { toast('仅支持 png/jpg/webp 格式'); return; }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const data = String(reader.result ?? '');
+      void uploadAvatar(data, ext).then((r) => {
+        toast(r.ok ? '头像已更新' : (r.error ?? '上传失败'));
+        if (r.ok) refreshAccountUi();
+      });
+    };
+    reader.readAsDataURL(f);
   });
   // 顶栏账号角标: 点击进设置账号页
   document.getElementById('btn-account-badge')?.addEventListener('click', () => {

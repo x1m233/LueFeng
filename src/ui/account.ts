@@ -6,6 +6,7 @@ const K_TOKEN = 'luefeng.account.token';
 const K_GUEST = 'luefeng.account.guestId';
 const K_NICK = 'luefeng.account.nickname';
 const K_ACCOUNT = 'luefeng.account.account';
+const K_AVATAR = 'luefeng.account.avatar';
 
 function readStr(key: string): string | null {
   try {
@@ -94,15 +95,32 @@ export function clearAccount(): void {
   }
 }
 
+/** 头像相对路径 (auth_ok.avatar, 如 avatars/1.png; null=未设置) */
+export function getAvatar(): string | null {
+  return readStr(K_AVATAR);
+}
+export function setAvatar(avatar: string | null): void {
+  if (avatar) writeStr(K_AVATAR, avatar);
+  else clearAvatar();
+}
+export function clearAvatar(): void {
+  try {
+    localStorage.removeItem(K_AVATAR);
+  } catch {
+    /* ignore */
+  }
+}
+
 /** 是否已登录账号 (绑定过账号; 游客 token 不算登录) */
 export function isLoggedIn(): boolean {
   return getAccount() !== null;
 }
 
-/** 退出登录: 清 token/账号/持久昵称, 保留 guestId (可继续游客) */
+/** 退出登录: 清 token/账号/头像/持久昵称, 保留 guestId (可继续游客) */
 export function signOutLocal(): void {
   clearToken();
   clearAccount();
+  clearAvatar();
   clearSavedNickname();
 }
 

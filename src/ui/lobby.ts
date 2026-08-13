@@ -109,8 +109,6 @@ function backFromSettings(): void {
 function refreshLobby(): void {
   // v1.0.0 账号: 昵称源优先 auth_ok.nickname (全局持久昵称), 回落本机玩家名
   const name = currentNetMatch?.accountNickname || playerName || '新玩家';
-  const idEl = document.getElementById('lobby-player-id');
-  if (idEl) idEl.textContent = name;
   const nameEl = document.getElementById('lb-player-name');
   if (nameEl) nameEl.textContent = name;
   const verEl = document.getElementById('lb-ver');
@@ -294,6 +292,20 @@ export function showMatchingPanel(heroName: string): void {
   anchorOldMatchPanel(); // v0.69.8: 旧版面板出现在取消匹配按钮正下方
 }
 
+/** 自动重连 (v1.1.0): 非主动断开后退避重连 2s→4s→…→30s 封顶; 成功重置 */
+let reconnectTimer: number | null = null;
+let reconnectDelay = 2000;
+function scheduleReconnect(): void {
+  if (reconnectTimer !== null) return;
+  reconnectTimer = window.setTimeout(() => {
+    reconnectTimer = null;
+    void connectOnline()
+      .then(() => { reconnectDelay = 2000; })
+      .catch(() => scheduleReconnect()); // 失败继续退避
+  }, reconnectDelay);
+  reconnectDelay = Math.min(reconnectDelay * 2, 30000);
+}
+
 /** 连接服务器 (PLAY「真人在线」时自动调用; 失败可重试) */
 async function connectOnline(): Promise<void> {
   if (currentNetMatch) return;
@@ -332,13 +344,14 @@ async function connectOnline(): Promise<void> {
         toast('匹配超时，请重新匹配');
       },
       onDisconnect: () => {
-        toast('与服务器断开连接');
-        setOnlineStatus('已断开');
+        toast('与服务器断开连接，自动重连中…');
+        setOnlineStatus('已断开 · 重连中');
         currentNetMatch = null;
         onlineMatching = false;
         onlineAction = null; // v0.99.0: 断线清在线动作状态 (防选人遮罩残留)
         hideOnlinePanels();
         updatePlayBtn();
+        scheduleReconnect(); // v1.1.0: 非主动断开 → 自动重连 (退避)
       },
       onError: (msg) => toast(msg),
       onEnd2v2: (data) => {

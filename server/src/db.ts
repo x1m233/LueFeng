@@ -12,6 +12,7 @@ export interface UserRow {
   account: string | null;
   uid: string | null;
   banned: number;
+  avatar: string | null;
   passwordSalt: string | null;
   passwordHash: string | null;
   nickname: string;
@@ -55,6 +56,8 @@ const MIGRATIONS: string[] = [
     note       TEXT NOT NULL DEFAULT '',
     created_at INTEGER NOT NULL
   )`,
+  '-- v3: 头像系统 (相对路径 avatars/{userId}.{ext})',
+  `ALTER TABLE users ADD COLUMN avatar TEXT`,
 ];
 
 export class AuthDb {
@@ -85,10 +88,10 @@ export class AuthDb {
 
   getUser(id: number): UserRow | null {
     const r = this.db.prepare('SELECT * FROM users WHERE id = ?').get(id) as
-      | { id: number; guest_id: string | null; account: string | null; uid: string | null; banned: number; password_salt: string | null; password_hash: string | null; nickname: string; created_at: number; last_login_at: number | null }
+      | { id: number; guest_id: string | null; account: string | null; uid: string | null; banned: number; avatar: string | null; password_salt: string | null; password_hash: string | null; nickname: string; created_at: number; last_login_at: number | null }
       | undefined;
     if (!r) return null;
-    return { id: r.id, guestId: r.guest_id, account: r.account, uid: r.uid, banned: r.banned, passwordSalt: r.password_salt, passwordHash: r.password_hash, nickname: r.nickname, createdAt: r.created_at, lastLoginAt: r.last_login_at };
+    return { id: r.id, guestId: r.guest_id, account: r.account, uid: r.uid, banned: r.banned, avatar: r.avatar, passwordSalt: r.password_salt, passwordHash: r.password_hash, nickname: r.nickname, createdAt: r.created_at, lastLoginAt: r.last_login_at };
   }
 
   findByGuestId(guestId: string): UserRow | null {
@@ -182,6 +185,11 @@ export class AuthDb {
 
   setNickname(userId: number, nickname: string): void {
     this.db.prepare('UPDATE users SET nickname = ? WHERE id = ?').run(nickname, userId);
+  }
+
+  /** 头像 (相对路径 avatars/{userId}.{ext}; null=未设置) */
+  setAvatar(userId: number, avatar: string | null): void {
+    this.db.prepare('UPDATE users SET avatar = ? WHERE id = ?').run(avatar, userId);
   }
 
   touchLogin(userId: number): void {
