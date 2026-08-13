@@ -127,7 +127,8 @@ export function matchTick1v1(env: MatchEnv1v1, dt: number): void {
       playFinisher({
         won,
         killerPos: { x: won ? env.playerHero.pos.x : env.enemyHero.pos.x, y: won ? env.playerHero.pos.y : env.enemyHero.pos.y },
-        killerKey: won ? env.playerHeroId : (env.sim as unknown as { enemyHeroId: HeroId }).enemyHeroId,
+        // v0.99.1: 直接用 SimDriver.enemyHeroId (此前强转读 NetMatch 不存在的字段 → 终结演出立绘 undefined → 'avatar' 崩溃)
+        killerKey: won ? env.playerHeroId : env.sim.enemyHeroId,
         baseZoom: env.camera.zoom, zoomMul: 1.25,
         onDone: () => showResult1v1(env.sim, env.playerHeroId),
       });
@@ -349,7 +350,13 @@ export function matchTick2v2(env: MatchEnv2v2, dt: number): void {
       const myTeam2: 'blue' | 'red' = env.net.meIndex < 2 ? 'blue' : 'red';
       const winTeam: 'blue' | 'red' = env.net.teamWinner === 'red' ? 'red' : 'blue';
       const winHeroIdx = winTeam === 'blue' ? 0 : 2;
-      const winHero = (winTeam === 'blue' ? env.teamHeroes[0] : env.teamHeroes[2])!;
+      const winHero = winTeam === 'blue' ? env.teamHeroes[0] : env.teamHeroes[2];
+      // v0.99.1: 镜像未就绪时直接结算 (此前非空断言, 空数组时 winHero.pos 崩溃)
+      if (!winHero || env.teamHeroes.length < 4) {
+        env.showResult2v2FromNet();
+        currentLoop?.stop();
+        return;
+      }
       playFinisher({
         won: env.net.teamWinner === myTeam2,
         killerPos: { x: winHero.pos.x, y: winHero.pos.y },
@@ -367,8 +374,10 @@ export function matchTick2v2(env: MatchEnv2v2, dt: number): void {
 /** 2v2 render: 4 英雄插值/召唤物/特效/血包/状态栏/摄像机 */
 export function matchRender2v2(env: MatchEnv2v2, _alpha: number): void {
   // 4 英雄渲染 (v0.94.5-fix: 走 NetMatch.renderInterp 快照缓冲插值, 消除走路 PPT)
+  let myIp: { x: number; y: number } | null = null;
   env.teamHeroes.forEach((h, i) => {
     const ip = env.net.renderInterp(h);
+    if (i === env.net.meIndex) myIp = ip;
     env.renderers[i].update({ x: ip.x, y: ip.y });
   });
   // 召唤物渲染 (刘泽中幻术 v0.95.0): 对齐快照 (镜像位置/血量/状态 + renderer; 假身半透明)
@@ -402,7 +411,8 @@ export function matchRender2v2(env: MatchEnv2v2, _alpha: number): void {
   env.hud2.statuses.forEach((st) => st.update());
   env.hudButtons.update();
   if (isFinisherActive()) finisherCamera(env.camera);
-  else env.camera.follow(env.myHero.pos);
+  // v0.99.1: 摄像机跟随插值位置 (此前跟硬切镜像 env.myHero.pos → 整屏每 31ms 跳一次 = 两人走路瞬移)
+  else env.camera.follow(myIp ?? env.myHero.pos);
   env.camera.update(gameApp.screen);
   env.camera.applyToWorld(gameApp.world);
   // 击杀 toast + 飘字 + 操作提示 (v0.80.0 共享系统 update)

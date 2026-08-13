@@ -88,6 +88,8 @@ export class NetMatch {
 
   /** 服务器身份 */
   playerId: number | null = null;
+  /** 1v1 敌方英雄 id (match_start 下发; 结算/终结演出立绘用 — v0.99.1 修复 'avatar' 崩溃) */
+  enemyHeroId: HeroId = 'huyufan';
   /** 当前房间号 */
   roomId: string | null = null;
   /** 在线玩家列表 (服务器全量广播; 大厅 UI 渲染) */
@@ -112,8 +114,9 @@ export class NetMatch {
   private snap2Buf: { snap: NetSnap2v2; t: number }[] = [];
   /** 快照到达缓冲 (渲染延迟插值用: 始终在两帧已知快照之间匀速补间, 消除顿挫) */
   private snapBuf: { snap: NetGameSnap; t: number }[] = [];
-  /** 渲染延迟 (ms): 略滞后于最新快照, 保证插值窗口始终存在 (v0.61.0-beta20: 40→60 抵消网络快照抖动) */
-  private static readonly INTERP_LAG = 60;
+  /** 渲染延迟 (ms): 略滞后于最新快照, 保证插值窗口始终存在
+   *  v0.99.1: 60→100 — 60ms 窗口扛不住移动网络抖动 (>60ms 间隙即冻结+恢复快进=走位瞬移) */
+  private static readonly INTERP_LAG = 100;
   private lastSeq = 0;
   private eventQueue: NetEvent[] = [];
   /** 最近一次 RTT (ms, 性能侦测显示; -1=未测量/未连接) */
@@ -341,6 +344,8 @@ export class NetMatch {
         break;
       case 'match_start': {
         this.mode = msg.mode === '2v2' ? '2v2' : '1v1';
+        // v0.99.1: 记录敌方英雄 id (此前 NetMatch 无此字段, 结算时强转读 undefined → HEROES[undefined].avatar 崩溃)
+        if (msg.enemyHeroId) this.enemyHeroId = msg.enemyHeroId as HeroId;
         // v0.99.0: 新对局重置序号与缓冲 (服务器每房间 seq 从 1 重计; 此前不重置, 同连接连打会丢弃全部快照)
         this.lastSeq = 0;
         this.lastSnap = null;
@@ -370,12 +375,12 @@ export class NetMatch {
             // 2v2: 全量快照路径 (插值缓冲只在快照到达时入列, v0.99.0 修复同值填充)
             this.lastSnap2v2 = msg.snap2v2;
             this.snap2Buf.push({ snap: msg.snap2v2, t: performance.now() });
-            if (this.snap2Buf.length > 8) this.snap2Buf.shift(); // 保留 ~130ms 缓冲
+            if (this.snap2Buf.length > 12) this.snap2Buf.shift(); // 保留 ~375ms 缓冲 (v0.99.1: 8→12 扛长抖动)
             this.eventQueue.push(...msg.events);
           } else {
             // 1v1: snapshot 路径
             this.snapBuf.push({ snap: msg.snapshot, t: performance.now() });
-            if (this.snapBuf.length > 8) this.snapBuf.shift(); // 保留 ~130ms 缓冲
+            if (this.snapBuf.length > 12) this.snapBuf.shift(); // 保留 ~375ms 缓冲 (v0.99.1: 8→12 扛长抖动)
             this.lastSnap = msg.snapshot;
             this.eventQueue.push(...msg.events);
           }

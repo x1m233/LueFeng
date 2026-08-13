@@ -106,12 +106,12 @@ function animateNum(el: HTMLElement, target: number, dur = 480): void {
   requestAnimationFrame(frame);
 }
 
-/** 1v1 对阵渲染 */
+/** 1v1 对阵渲染 (v0.99.1: HEROES 查表兜底 — 非法 id 不再读 undefined.avatar 崩溃) */
 export function render1v1Vs(pKey: HeroId, eKey: HeroId, pKills: number, eKills: number, state: 'win' | 'lose' | 'draw'): void {
   const vs = document.getElementById('mrVs');
   if (!vs) return;
-  const pd = HEROES[pKey];
-  const ed = HEROES[eKey];
+  const pd = HEROES[pKey] ?? HEROES.wuxiaojun;
+  const ed = HEROES[eKey] ?? HEROES.wuxiaojun;
   vs.innerHTML =
     `<div class="mr-fighter ${state === 'win' ? 'win-side' : ''}">` +
     `<div class="f-ava"><img src="${pd.avatar}" alt=""></div>` +
@@ -121,11 +121,11 @@ export function render1v1Vs(pKey: HeroId, eKey: HeroId, pKills: number, eKills: 
     `<div class="f-ava"><img src="${ed.avatar}" alt=""></div>` +
     `<div class="f-meta"><span class="f-name">${ed.name}</span><span class="f-kills">击杀 ${eKills}</span></div></div>`;
 }
-/** 1v1 大立绘 + 铭牌 */
+/** 1v1 大立绘 + 铭牌 (v0.99.1: HEROES 查表兜底) */
 export function render1v1Hero(key: HeroId): void {
   const wrap = document.getElementById('mrHeroes');
   if (!wrap) return;
-  const def = HEROES[key];
+  const def = HEROES[key] ?? HEROES.wuxiaojun;
   wrap.className = 'mr-heroes';
   wrap.innerHTML =
     `<div class="mr-hero-big"><img src="${def.portrait}" alt="">` +
@@ -499,7 +499,8 @@ export function showResult1v1(sim: SimDriver, playerHeroId: HeroId): void {
       : '被先击杀 3 次';
   }
   // 对阵 + 立绘 (胜者大立绘, 平局=玩家)
-  const enemyHeroId = (sim as unknown as { enemyHeroId: HeroId }).enemyHeroId;
+  // v0.99.1: 直接用 SimDriver.enemyHeroId (此前强转读 NetMatch 不存在的字段 → undefined → 'avatar' 崩溃)
+  const enemyHeroId = sim.enemyHeroId;
   render1v1Vs(playerHeroId, enemyHeroId, sim.playerKills, sim.enemyKills, isDraw ? 'draw' : won ? 'win' : 'lose');
   render1v1Hero(isDraw ? playerHeroId : won ? playerHeroId : enemyHeroId);
   playResultAnim();

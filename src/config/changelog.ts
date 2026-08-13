@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.99.0';
+export const CURRENT_VERSION = '0.99.1';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,14 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.99.1',
+    title: '在线对局崩溃与走位修复',
+    items: [
+      '修复：在线 1v1 终结演出/结算崩溃（敌方立绘缺失导致画面卡死，胜/负/平均必现）',
+      '修复：在线 2v2 双人走位瞬移/卡顿（摄像机跟随与插值缓冲优化，网络抖动不再跳步）',
+    ],
+  },
   {
     version: '0.99.0',
     title: '在线模式全链路加固',
