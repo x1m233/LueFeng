@@ -1,0 +1,66 @@
+/* 掠锋 管理后台 — 深色原创风 */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+:root {
+  --bg: #0b0e14; --panel: #12161f; --panel2: #171c28; --line: #232a3a;
+  --text: #e2e8f0; --muted: #7c8698; --primary: #ff4d5e; --ok: #3ddc84;
+}
+body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', 'Microsoft YaHei', system-ui, sans-serif; min-height: 100vh; }
+.hidden { display: none !important; }
+.muted { color: var(--muted); font-size: 13px; }
+.hint { margin-top: 12px; }
+.err { color: var(--primary); margin-top: 10px; font-size: 13px; }
+
+/* 登录 */
+.login-wrap { display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+.login-card { background: var(--panel); border: 1px solid var(--line); padding: 36px 40px; width: 340px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+.lc-title { font-size: 22px; letter-spacing: .06em; }
+.lc-title b { color: var(--primary); }
+.lc-sub { color: var(--muted); font-size: 12px; margin: 4px 0 22px; letter-spacing: .2em; }
+.login-card input { width: 100%; padding: 12px 14px; background: var(--panel2); border: 1px solid var(--line); color: var(--text); font-size: 15px; margin-bottom: 14px; outline: none; }
+.login-card input:focus { border-color: var(--primary); }
+
+/* 按钮 */
+.btn-primary { width: 100%; padding: 12px; background: var(--primary); color: #fff; border: none; font-size: 15px; letter-spacing: .2em; cursor: pointer; }
+.btn-primary:hover { filter: brightness(1.12); }
+.btn-secondary, .btn-ghost { padding: 8px 16px; background: var(--panel2); border: 1px solid var(--line); color: var(--text); cursor: pointer; font-size: 13px; }
+.btn-ghost:hover, .btn-secondary:hover { border-color: var(--primary); }
+.btn-danger { padding: 10px 18px; background: transparent; border: 1px solid var(--primary); color: var(--primary); cursor: pointer; font-size: 14px; }
+.btn-danger:hover { background: var(--primary); color: #fff; }
+.btn-mini { padding: 4px 10px; background: var(--panel2); border: 1px solid var(--line); color: var(--text); cursor: pointer; font-size: 12px; }
+.btn-mini.danger { color: var(--primary); border-color: var(--primary); }
+.btn-mini.ok { color: var(--ok); border-color: var(--ok); }
+
+/* 主面板 */
+.main-wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px 60px; }
+.topbar { display: flex; align-items: center; gap: 24px; padding: 18px 0; border-bottom: 1px solid var(--line); }
+.tb-brand { font-size: 18px; letter-spacing: .05em; }
+.tb-brand b { color: var(--primary); }
+.tb-tabs { display: flex; gap: 6px; flex: 1; }
+.tab { padding: 8px 18px; background: transparent; border: 1px solid transparent; color: var(--muted); cursor: pointer; font-size: 14px; }
+.tab.active { color: var(--text); border-color: var(--line); background: var(--panel); }
+.tab-panel { padding-top: 22px; }
+.toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
+.inp { padding: 9px 12px; background: var(--panel2); border: 1px solid var(--line); color: var(--text); font-size: 14px; width: 260px; outline: none; }
+.inp:focus { border-color: var(--primary); }
+.inp-mini { padding: 4px 8px; background: var(--panel2); border: 1px solid var(--line); color: var(--text); font-size: 13px; width: 110px; }
+.inp-mini:focus { outline: none; border-color: var(--primary); }
+
+/* 表格 */
+.tbl { width: 100%; border-collapse: collapse; background: var(--panel); }
+.tbl th { text-align: left; padding: 10px 12px; color: var(--muted); font-size: 12px; letter-spacing: .08em; border-bottom: 1px solid var(--line); }
+.tbl td { padding: 10px 12px; border-bottom: 1px solid var(--line); font-size: 13px; vertical-align: middle; }
+.tbl tr:hover { background: var(--panel2); }
+.row-banned td { opacity: .55; }
+.ops { white-space: nowrap; }
+.ops button { margin-right: 6px; }
+.pager { margin-top: 14px; display: flex; gap: 10px; }
+.tag-used { color: var(--muted); font-size: 12px; }
+.tag-free { color: var(--ok); font-size: 12px; }
+
+/* 运维 */
+.status-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; margin-bottom: 22px; }
+.stat { background: var(--panel); border: 1px solid var(--line); padding: 16px; }
+.s-k { display: block; color: var(--muted); font-size: 12px; letter-spacing: .1em; margin-bottom: 6px; }
+.s-v { font-size: 20px; font-weight: 600; }
+.ops-row { display: flex; gap: 12px; align-items: center; }
+#ops-msg { margin-top: 12px; }

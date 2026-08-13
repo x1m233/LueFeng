@@ -1,0 +1,86 @@
+// uid 系统 + 管理后台冒烟 (v1.1.0, 集成者): 自拉起临时服 5558/5567, 全流程回归 (本地起服 5558 + 临时 DB + 管理端口 5567)
+import { spawn } from 'node:child_process';
+import { mkdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+
+const SERVER = 'E:/掠锋/game-主线/server';
+const TMP = process.env.TEMP + '\\g60-admin-smoke-' + Date.now();
+mkdirSync(TMP, { recursive: true });
+process.env.AUTH_DB_PATH = join(TMP, 'users.db');
+process.env.ADMIN_PASSWORD = 'SmokePass2026';
+process.env.ADMIN_PORT = '5567';
+process.env.PORT = '5558';
+process.env.TAG = '冒烟服';
+
+const node = spawn(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'src/index.ts'], { cwd: SERVER, env: process.env, stdio: 'ignore' });
+const results = [];
+const ok = (name, cond) => { results.push({ name, pass: !!cond }); console.log((cond ? 'PASS ' : 'FAIL ') + name); };
+
+async function http(method, path, body, cookie) {
+  const hasBody = method === 'POST' || method === 'PATCH' || method === 'DELETE';
+  const res = await fetch('http://127.0.0.1:5567' + path, {
+    method, headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) },
+    body: hasBody && body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  return { status: res.status, data, setCookie: res.headers.get('set-cookie') ?? '' };
+}
+const WebSocket = globalThis.WebSocket; // Node 24 内置
+function wsOp(msgs, timeout = 6000) {
+  return new Promise((resolve) => {
+    const ws = new WebSocket('ws://127.0.0.1:5558/ws');
+    const recv = [];
+    const t = setTimeout(() => { try { ws.close(); } catch {} resolve(recv); }, timeout);
+    ws.addEventListener('open', () => msgs.forEach((m) => ws.send(JSON.stringify(m))));
+    ws.addEventListener('message', (ev) => {
+      const m = JSON.parse(String(ev.data));
+      recv.push(m);
+      if (recv.some((x) => x.type === 'auth_ok') && recv.some((x) => x.type === 'welcome')) { clearTimeout(t); try { ws.close(); } catch {} resolve(recv); }
+    });
+    ws.addEventListener('error', () => { clearTimeout(t); resolve(recv); });
+  });
+}
+
+try {
+  await sleep(3500);
+  const r1 = await wsOp([{ type: 'auth', guestId: 'smoke-guest-1' }]);
+  const a1 = r1.find((m) => m.type === 'auth_ok');
+  ok('游客 auth_ok 无 uid', !!a1 && a1.uid === null);
+  const r2 = await wsOp([{ type: 'auth', guestId: 'smoke-guest-1' }, { type: 'register', account: 'smoke1', password: 'pass1234', nickname: '冒烟甲' }]);
+  const a2 = r2.filter((m) => m.type === 'auth_ok').at(-1); // 注册成功后的 auth_ok
+  ok('注册后 auth_ok 带 8 位 uid', !!a2 && typeof a2.uid === 'string' && a2.uid.length === 8);
+  const uid1 = a2?.uid;
+  const r3 = await wsOp([{ type: 'auth', guestId: 'smoke-guest-2' }, { type: 'login', account: uid1, password: 'pass1234' }]);
+  const a3 = r3.filter((m) => m.type === 'auth_ok').at(-1); // login 成功后的 auth_ok
+  ok('uid 登录成功', !!a3 && a3.uid === uid1);
+  const bad = await http('POST', '/api/login', { password: 'wrong' });
+  ok('后台错误密码 401', bad.status === 401);
+  const lg = await http('POST', '/api/login', { password: 'SmokePass2026' });
+  ok('后台正确密码登录', lg.status === 200 && !!lg.setCookie);
+  const ck = 'admin_session=' + /admin_session=([^;]+)/.exec(lg.setCookie)?.[1];
+  const pu = await http('POST', '/api/privileged', { uid: 'T3ST2345', note: '冒烟特权' }, ck);
+  ok('添加特权 uid', pu.status === 200);
+  const r4 = await wsOp([{ type: 'auth', guestId: 'smoke-guest-3' }, { type: 'register', account: 'smoke2', password: 'pass1234', nickname: '冒烟乙' }]);
+  const a4 = r4.filter((m) => m.type === 'auth_ok').at(-1);
+  ok('特权名单 FIFO 优先分配', !!a4 && a4.uid === 'T3ST2345');
+  const ul = await http('GET', '/api/users?search=smoke', undefined, ck);
+  ok('用户列表搜索(无密码字段)', ul.status === 200 && Array.isArray(ul.data.rows) && ul.data.rows.length >= 2 && ul.data.rows.every((x) => !('passwordSalt' in x)));
+  const pl = await http('GET', '/api/privileged', undefined, ck);
+  ok('特权列表 used 标记', pl.status === 200 && pl.data.rows.some((x) => x.uid === 'T3ST2345' && x.used === true));
+  const st = await http('GET', '/api/status', undefined, ck);
+  ok('运维状态(版本/用户数)', st.status === 200 && st.data.dbUsers >= 3 && typeof st.data.version === 'string');
+  const target = ul.data.rows.find((x) => x.account === 'smoke1');
+  const ban = await http('PATCH', '/api/users/' + target.id, { banned: true }, ck);
+  ok('封禁用户', ban.status === 200);
+  const r5 = await wsOp([{ type: 'auth', guestId: 'smoke-guest-4' }, { type: 'login', account: 'smoke1', password: 'pass1234' }]);
+  ok('封禁后登录被拒 banned', r5.some((m) => m.type === 'auth_fail' && m.reason === 'banned'));
+} finally {
+  try { node.kill(); } catch {}
+  await sleep(600);
+  try { rmSync(TMP, { recursive: true, force: true }); } catch {}
+}
+
+const fails = results.filter((r) => !r.pass);
+console.log('===== uid+管理后台冒烟: ' + (results.length - fails.length) + '/' + results.length + ' 通过 =====');
+process.exit(fails.length ? 1 : 0);

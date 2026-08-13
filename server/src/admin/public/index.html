@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>掠锋 · 管理后台</title>
+<link rel="stylesheet" href="/admin.css">
+</head>
+<body>
+  <!-- 登录视图 -->
+  <div id="view-login" class="login-wrap hidden">
+    <div class="login-card">
+      <div class="lc-title">掠锋 <b>管理后台</b></div>
+      <div class="lc-sub">// 仅限管理员</div>
+      <input id="login-pw" type="password" placeholder="管理员密码" autocomplete="current-password">
+      <button id="login-btn" class="btn-primary">登 录</button>
+      <div id="login-err" class="err hidden"></div>
+    </div>
+  </div>
+
+  <!-- 主面板 -->
+  <div id="view-main" class="main-wrap hidden">
+    <header class="topbar">
+      <div class="tb-brand">掠锋 <b>管理后台</b></div>
+      <div class="tb-tabs">
+        <button class="tab active" data-tab="users">用户管理</button>
+        <button class="tab" data-tab="priv">特权 uid</button>
+        <button class="tab" data-tab="ops">运维</button>
+      </div>
+      <button id="logout-btn" class="btn-ghost">退出</button>
+    </header>
+
+    <!-- 用户管理 -->
+    <section id="tab-users" class="tab-panel">
+      <div class="toolbar">
+        <input id="u-search" placeholder="搜索 昵称/账号/uid" class="inp">
+        <button id="u-search-btn" class="btn-secondary">搜索</button>
+        <span id="u-total" class="muted"></span>
+      </div>
+      <table class="tbl">
+        <thead><tr><th>ID</th><th>昵称</th><th>uid</th><th>账号</th><th>注册时间</th><th>最后登录</th><th>封禁</th><th>操作</th></tr></thead>
+        <tbody id="u-body"></tbody>
+      </table>
+      <div class="pager">
+        <button id="u-prev" class="btn-ghost">上一页</button>
+        <button id="u-next" class="btn-ghost">下一页</button>
+      </div>
+    </section>
+
+    <!-- 特权 uid -->
+    <section id="tab-priv" class="tab-panel hidden">
+      <div class="toolbar">
+        <input id="p-uid" placeholder="8 位 uid（如 K7F2M9QX，无 I/L/O/0/1）" class="inp" maxlength="8">
+        <input id="p-note" placeholder="备注（发给谁/用途）" class="inp" maxlength="64">
+        <button id="p-add" class="btn-primary">添加特权 uid</button>
+      </div>
+      <div id="p-err" class="err hidden"></div>
+      <table class="tbl">
+        <thead><tr><th>uid</th><th>备注</th><th>添加时间</th><th>状态</th><th>操作</th></tr></thead>
+        <tbody id="p-body"></tbody>
+      </table>
+      <p class="muted hint">绑定账号时按添加顺序优先分配名单中的 uid（先进先出），用尽后新账号随机生成。</p>
+    </section>
+
+    <!-- 运维 -->
+    <section id="tab-ops" class="tab-panel hidden">
+      <div class="status-grid">
+        <div class="stat"><span class="s-k">版本</span><span class="s-v" id="s-version">-</span></div>
+        <div class="stat"><span class="s-k">游戏端口</span><span class="s-v" id="s-port">-</span></div>
+        <div class="stat"><span class="s-k">在线连接</span><span class="s-v" id="s-online">-</span></div>
+        <div class="stat"><span class="s-k">注册用户</span><span class="s-v" id="s-users">-</span></div>
+        <div class="stat"><span class="s-k">DB 大小</span><span class="s-v" id="s-db">-</span></div>
+        <div class="stat"><span class="s-k">运行时长</span><span class="s-v" id="s-uptime">-</span></div>
+      </div>
+      <div class="ops-row">
+        <button id="refresh-status" class="btn-secondary">刷新状态</button>
+        <button id="restart-btn" class="btn-danger">重启游戏服务器</button>
+      </div>
+      <div id="ops-msg" class="muted"></div>
+    </section>
+  </div>
+
+<script src="/admin.js"></script>
+</body>
+</html>

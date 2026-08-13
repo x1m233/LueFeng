@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '1.0.0';
+export const CURRENT_VERSION = '1.1.0';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,14 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '1.1.0',
+    title: '玩家专属 ID 上线',
+    items: [
+      '绑定账号后自动获得 8 位专属玩家 ID，可凭 ID 登录游戏',
+      '为好友系统、天梯段位铺路（账号体系继续完善）',
+    ],
+  },
   {
     version: '1.0.0',
     title: '账号系统上线（正式版）',

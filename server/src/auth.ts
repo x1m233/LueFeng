@@ -31,6 +31,7 @@ export interface AuthState {
   userId: number;
   token: string;
   nickname: string;
+  uid: string | null;
 }
 
 type SendTo = (ws: WebSocket, msg: S2C) => void;
@@ -70,8 +71,9 @@ export class AuthService {
   }
 
   private ok(ws: WebSocket, userId: number, token: string, nickname: string, sendTo: SendTo): void {
-    this.states.set(ws, { userId, token, nickname });
-    sendTo(ws, { type: 'auth_ok', userId, token, nickname });
+    const uid = this.db.getUser(userId)?.uid ?? null;
+    this.states.set(ws, { userId, token, nickname, uid });
+    sendTo(ws, { type: 'auth_ok', userId, token, nickname, uid });
   }
 
   private fail(ws: WebSocket, reason: string, sendTo: SendTo): void {
@@ -112,6 +114,7 @@ export class AuthService {
         if (!sess) return this.fail(ws, 'bad_token', sendTo);
         const user = this.db.getUser(sess.userId);
         if (!user) return this.fail(ws, 'bad_token', sendTo);
+        if (this.db.isBanned(user.id)) return this.fail(ws, 'banned', sendTo);
         this.db.touchLogin(user.id);
         this.ok(ws, user.id, msg.token, user.nickname, sendTo);
         this.onNameChange?.(ws, user.nickname);
@@ -121,6 +124,7 @@ export class AuthService {
       if (msg.guestId) {
         const exist = this.db.findByGuestId(msg.guestId);
         if (exist) {
+          if (this.db.isBanned(exist.id)) return this.fail(ws, 'banned', sendTo);
           const token = this.issueSession(exist.id);
           this.db.touchLogin(exist.id);
           this.ok(ws, exist.id, token, exist.nickname, sendTo);
@@ -151,6 +155,7 @@ export class AuthService {
       const salt = randomBytes(16);
       const hash = await hashPassword(msg.password, salt);
       this.db.setAccount(user.id, msg.account, salt.toString('hex'), hash, msg.nickname);
+      this.db.assignUid(user.id); // 绑定账号 → 分配展示 uid (特权名单优先)
       const token = this.issueSession(user.id);
       const fresh = this.db.getUser(user.id)!;
       this.ok(ws, user.id, token, fresh.nickname, sendTo);
@@ -165,8 +170,10 @@ export class AuthService {
   async handleLogin(ws: WebSocket, msg: LoginMsg, sendTo: SendTo): Promise<void> {
     if (!this.rateOk(ws)) return this.fail(ws, 'rate_limited', sendTo);
     try {
-      const user = this.db.findByAccount(msg.account);
+      // account 支持: 用户名/手机号 或 展示 uid (大写归一)
+      const user = this.db.findByAccount(msg.account) ?? this.db.findByUid(msg.account.toUpperCase());
       if (!user || !user.passwordSalt || !user.passwordHash) return this.fail(ws, 'bad_credentials', sendTo);
+      if (this.db.isBanned(user.id)) return this.fail(ws, 'banned', sendTo);
       const okPw = await verifyPassword(msg.password, user.passwordSalt, user.passwordHash);
       if (!okPw) return this.fail(ws, 'bad_credentials', sendTo);
       const token = this.issueSession(user.id); // 踢旧会话: 同账号旧 token 立即失效
@@ -195,6 +202,7 @@ export class AuthService {
       const salt = randomBytes(16);
       const hash = await hashPassword(msg.password, salt);
       this.db.setAccount(user.id, account, salt.toString('hex'), hash);
+      this.db.assignUid(user.id); // 绑定账号 → 分配展示 uid (特权名单优先)
       const token = this.issueSession(user.id);
       const fresh = this.db.getUser(user.id)!;
       this.ok(ws, user.id, token, fresh.nickname, sendTo);

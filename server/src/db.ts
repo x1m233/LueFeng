@@ -10,6 +10,8 @@ export interface UserRow {
   id: number;
   guestId: string | null;
   account: string | null;
+  uid: string | null;
+  banned: number;
   passwordSalt: string | null;
   passwordHash: string | null;
   nickname: string;
@@ -44,6 +46,15 @@ const MIGRATIONS: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id)`,
   `CREATE INDEX IF NOT EXISTS idx_users_account ON users(account)`,
   `CREATE INDEX IF NOT EXISTS idx_users_guest ON users(guest_id)`,
+  '-- v2: uid 系统 (绑定后分配 8 位展示 ID) + 特权 uid 名单 + 封禁',
+  `ALTER TABLE users ADD COLUMN uid TEXT`,
+  `ALTER TABLE users ADD COLUMN banned INTEGER NOT NULL DEFAULT 0`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_users_uid ON users(uid)`,
+  `CREATE TABLE IF NOT EXISTS privileged_uids (
+    uid        TEXT PRIMARY KEY,
+    note       TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL
+  )`,
 ];
 
 export class AuthDb {
@@ -74,10 +85,10 @@ export class AuthDb {
 
   getUser(id: number): UserRow | null {
     const r = this.db.prepare('SELECT * FROM users WHERE id = ?').get(id) as
-      | { id: number; guest_id: string | null; account: string | null; password_salt: string | null; password_hash: string | null; nickname: string; created_at: number; last_login_at: number | null }
+      | { id: number; guest_id: string | null; account: string | null; uid: string | null; banned: number; password_salt: string | null; password_hash: string | null; nickname: string; created_at: number; last_login_at: number | null }
       | undefined;
     if (!r) return null;
-    return { id: r.id, guestId: r.guest_id, account: r.account, passwordSalt: r.password_salt, passwordHash: r.password_hash, nickname: r.nickname, createdAt: r.created_at, lastLoginAt: r.last_login_at };
+    return { id: r.id, guestId: r.guest_id, account: r.account, uid: r.uid, banned: r.banned, passwordSalt: r.password_salt, passwordHash: r.password_hash, nickname: r.nickname, createdAt: r.created_at, lastLoginAt: r.last_login_at };
   }
 
   findByGuestId(guestId: string): UserRow | null {
@@ -88,6 +99,80 @@ export class AuthDb {
   findByAccount(account: string): UserRow | null {
     const r = this.db.prepare('SELECT id FROM users WHERE account = ?').get(account) as { id: number } | undefined;
     return r ? this.getUser(r.id) : null;
+  }
+
+  /** uid 登录支持: 按展示 uid 精确查用户 */
+  findByUid(uid: string): UserRow | null {
+    const r = this.db.prepare('SELECT id FROM users WHERE uid = ?').get(uid) as { id: number } | undefined;
+    return r ? this.getUser(r.id) : null;
+  }
+
+  /** uid 字符集: 去易混淆 (I/L/O/0/1) — 8 位 ≈ 32^8 ≈ 1.1 万亿组合 */
+  private static readonly UID_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  private randomUid(): string {
+    for (let i = 0; i < 20; i++) {
+      let s = '';
+      for (let j = 0; j < 8; j++) s += AuthDb.UID_CHARS[Math.floor(Math.random() * AuthDb.UID_CHARS.length)];
+      if (!this.db.prepare('SELECT 1 FROM users WHERE uid = ?').get(s)) return s;
+    }
+    throw new Error('uid 生成碰撞过多');
+  }
+
+  /** 分配 uid (绑定账号时): 特权名单未分配项 FIFO 优先, 否则随机; 已有 uid 幂等返回 */
+  assignUid(userId: number): string {
+    const row = this.db.prepare('SELECT uid FROM users WHERE id = ?').get(userId) as { uid: string | null } | undefined;
+    if (row?.uid) return row.uid;
+    const reserved = this.db
+      .prepare('SELECT p.uid FROM privileged_uids p LEFT JOIN users u ON u.uid = p.uid WHERE u.uid IS NULL ORDER BY p.created_at LIMIT 1')
+      .get() as { uid: string } | undefined;
+    const uid = reserved?.uid ?? this.randomUid();
+    this.db.prepare('UPDATE users SET uid = ? WHERE id = ?').run(uid, userId);
+    return uid;
+  }
+
+  // ===== 封禁 =====
+  isBanned(userId: number): boolean {
+    const r = this.db.prepare('SELECT banned FROM users WHERE id = ?').get(userId) as { banned: number } | undefined;
+    return r?.banned === 1;
+  }
+  setBanned(userId: number, banned: boolean): void {
+    this.db.prepare('UPDATE users SET banned = ? WHERE id = ?').run(banned ? 1 : 0, userId);
+  }
+
+  // ===== 特权 uid 名单 (管理后台) =====
+  listPrivilegedUids(): { uid: string; note: string; createdAt: number; used: boolean }[] {
+    const rows = this.db
+      .prepare('SELECT p.uid, p.note, p.created_at, (u.uid IS NOT NULL) AS used FROM privileged_uids p LEFT JOIN users u ON u.uid = p.uid ORDER BY p.created_at')
+      .all() as { uid: string; note: string; created_at: number; used: number }[];
+    return rows.map((r) => ({ uid: r.uid, note: r.note, createdAt: r.created_at, used: r.used === 1 }));
+  }
+  addPrivilegedUid(uid: string, note: string): boolean {
+    try {
+      this.db.prepare('INSERT INTO privileged_uids (uid, note, created_at) VALUES (?, ?, ?)').run(uid.toUpperCase(), note, Date.now());
+      return true;
+    } catch {
+      return false; // 已存在
+    }
+  }
+  removePrivilegedUid(uid: string): void {
+    this.db.prepare('DELETE FROM privileged_uids WHERE uid = ?').run(uid.toUpperCase());
+  }
+
+  // ===== 用户列表 (管理后台; 不含密码字段) =====
+  /** 用户总数 (管理后台状态用) */
+  countUsers(): number {
+    return (this.db.prepare('SELECT COUNT(*) c FROM users').get() as { c: number }).c;
+  }
+
+  listUsers(opts: { search?: string; limit: number; offset: number }): { rows: UserRow[]; total: number } {
+    const q = opts.search ? '%' + opts.search + '%' : null;
+    const cond = q ? 'WHERE nickname LIKE ? OR account LIKE ? OR uid LIKE ?' : '';
+    const params: unknown[] = q ? [q, q, q] : [];
+    const total = (this.db.prepare(`SELECT COUNT(*) c FROM users ${cond}`).get(...params) as { c: number }).c;
+    const rows = this.db
+      .prepare(`SELECT * FROM users ${cond} ORDER BY id DESC LIMIT ? OFFSET ?`)
+      .all(...params, opts.limit, opts.offset) as (UserRow & { password_salt: string | null; password_hash: string | null })[];
+    return { rows, total };
   }
 
   /** 游客升级/绑定账号: 写 account + salt/hash (幂等检查在 auth 层) */

@@ -3,7 +3,7 @@
 // v0.73.0 转正: TS 服务器 5555 正式服, 静态响应 no-store + gzip (v0.76.0 起 gzip 缓存)
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { readFile } from 'node:fs';
+import { readFile, readFileSync } from 'node:fs';
 import { existsSync, statSync } from 'node:fs';
 import { join, extname, normalize, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { setupGateway } from './gateway';
 import { Matchmaking } from './matchmaking';
+import { startAdminServer } from './admin/admin-server';
 import { AuthDb } from './db';
 import { AuthService } from './auth';
 
@@ -152,8 +153,24 @@ const makeHandler = (DIST_DIR: string) => (req: IncomingMessage, res: ServerResp
 // 每个端口独立 server + (可选)WebSocket 网关，共享同一匹配池
 // v1.0.0 账号系统: 鉴权服务 + sqlite 落盘 (AUTH_DB_PATH 可覆盖, 默认 server/data/users.db; 两服各自 server/ 天然隔离)
 const authDbPath = process.env.AUTH_DB_PATH || resolve(SRC_DIR, '..', 'data', 'users.db');
-const auth = new AuthService(new AuthDb(authDbPath));
+const authDb = new AuthDb(authDbPath);
+const auth = new AuthService(authDb);
 const matchmaking = new Matchmaking(auth);
+// v1.1.0 管理后台: 独立端口 + 管理员密码 (env ADMIN_PASSWORD 或 data/admin.pass 文件; 均无则跳过)
+{
+  let adminPassword = process.env.ADMIN_PASSWORD ?? '';
+  if (!adminPassword) {
+    try {
+      const passFile = resolve(SRC_DIR, '..', 'data', 'admin.pass');
+      if (existsSync(passFile)) adminPassword = readFileSync(passFile, 'utf8').trim();
+    } catch { /* ignore */ }
+  }
+  if (adminPassword) {
+    startAdminServer({ db: authDb, adminPassword, gamePort: PORT });
+  } else {
+    console.warn('[admin] 未配置管理员密码 (ADMIN_PASSWORD env 或 data/admin.pass), 管理后台未启动');
+  }
+}
 for (const cfg of PORTS) {
   const distDir = findDist(PROJECT_ROOT, cfg.distName);
   const srv = createServer(makeHandler(distDir));
