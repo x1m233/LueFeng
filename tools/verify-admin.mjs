@@ -96,6 +96,19 @@ try {
   ok('封禁用户', ban.status === 200);
   const r5 = await wsOp([{ type: 'auth', guestId: 'smoke-guest-4' }, { type: 'login', account: 'smoke1', password: 'pass1234' }]);
   ok('封禁后登录被拒 banned', r5.some((m) => m.type === 'auth_fail' && m.reason === 'banned'));
+  // 自定义 uid (管理后台): 修改 / 冲突 / 超长
+  const t2 = ul.data.rows.find((x) => x.account === 'smoke2');
+  const uidSet = await http('PATCH', '/api/users/' + t2.id, { uid: 'MYUID88' }, ck);
+  ok('自定义 uid', uidSet.status === 200);
+  const uidClash = await http('PATCH', '/api/users/' + target.id, { uid: 'MYUID88' }, ck);
+  ok('uid 冲突 409', uidClash.status === 409);
+  const uidBad = await http('PATCH', '/api/users/' + target.id, { uid: 'TOOLONGUID1234567' }, ck);
+  ok('uid 超长拒绝 400', uidBad.status === 400);
+  // 删除用户档案: 删除后 token 失效
+  const del = await http('DELETE', '/api/users/' + t2.id, undefined, ck);
+  ok('删除用户', del.status === 200);
+  const r8 = await wsOp([{ type: 'auth', token: a4.token }]);
+  ok('删除后旧 token 失效', r8.some((m) => m.type === 'auth_fail' && m.reason === 'bad_token'));
 } finally {
   try { node.kill(); } catch {}
   await sleep(600);

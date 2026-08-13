@@ -58,7 +58,7 @@ async function loadUsers() {
       <tr class="${u.banned ? 'row-banned' : ''}">
         <td>${u.id}</td>
         <td><input class="inp-mini" id="nick-${u.id}" value="${esc(u.nickname)}" maxlength="24"></td>
-        <td>${esc(u.uid || '-')}</td>
+        <td><input class="inp-mini" id="uid-${u.id}" data-orig="${esc(u.uid || '')}" value="${esc(u.uid || '')}" maxlength="16" placeholder="5-16位"></td>
         <td>${esc(u.account || '游客')}</td>
         <td>${fmtTime(u.createdAt)}</td>
         <td>${fmtAgo(u.lastLoginAt)}</td>
@@ -66,6 +66,7 @@ async function loadUsers() {
         <td class="ops">
           <button class="btn-mini" onclick="saveUser(${u.id})">保存</button>
           <button class="btn-mini ${u.banned ? 'ok' : 'danger'}" onclick="toggleBan(${u.id}, ${u.banned ? 0 : 1})">${u.banned ? '解封' : '封禁'}</button>
+          <button class="btn-mini danger" onclick="delUser(${u.id})">删除</button>
         </td>
       </tr>`).join('');
   } catch (e) { console.error(e); }
@@ -74,9 +75,18 @@ function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 async function saveUser(id) {
   try {
     const nick = $(`#nick-${id}`).value.trim();
-    await api('/api/users/' + id, { method: 'PATCH', body: JSON.stringify({ nickname: nick }) });
+    const uid = $(`#uid-${id}`).value.trim();
+    const body = { nickname: nick };
+    if (uid && uid !== $(`#uid-${id}`).dataset.orig) body.uid = uid;
+    await api('/api/users/' + id, { method: 'PATCH', body: JSON.stringify(body) });
     loadUsers();
   } catch (e) { alert(e.message); }
+}
+async function delUser(id) {
+  if (!confirm('⚠️ 确定删除该用户档案？\n将删除账号、会话、头像（不可恢复）。该玩家将无法登录。')) return;
+  if (!confirm('再次确认：删除用户 ' + id + ' 的档案？')) return;
+  try { await api('/api/users/' + id, { method: 'DELETE' }); loadUsers(); }
+  catch (e) { alert(e.message); }
 }
 async function toggleBan(id, banned) {
   if (!confirm(banned ? '确定封禁该用户？（将无法登录/连接）' : '确定解封该用户？')) return;

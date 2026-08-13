@@ -192,6 +192,19 @@ export class AuthDb {
     this.db.prepare('UPDATE users SET avatar = ? WHERE id = ?').run(avatar, userId);
   }
 
+  /** 修改展示 uid (管理后台自定义; 唯一性校验在 admin 层) */
+  setUid(userId: number, uid: string): void {
+    this.db.prepare('UPDATE users SET uid = ? WHERE id = ?').run(uid, userId);
+  }
+
+  /** 删除用户档案: 用户 + 全部会话; 返回原头像相对路径 (供 admin 清理头像文件) */
+  deleteUser(userId: number): string | null {
+    const u = this.getUser(userId);
+    this.db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId);
+    this.db.prepare('DELETE FROM users WHERE id = ?').run(userId);
+    return u?.avatar ?? null;
+  }
+
   touchLogin(userId: number): void {
     this.db.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').run(Date.now(), userId);
   }

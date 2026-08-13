@@ -5,7 +5,7 @@
 // 铁律: 密码/用户数据不入日志; API 响应剥除密码字段
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { readFileSync, statSync, existsSync } from 'node:fs';
+import { readFileSync, statSync, existsSync, unlinkSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
@@ -112,13 +112,33 @@ export function startAdminServer(opts: AdminServerOpts): void {
           const safe = rows.map((r) => ({ id: r.id, guestId: r.guestId, account: r.account, uid: r.uid, banned: r.banned, nickname: r.nickname, createdAt: r.createdAt, lastLoginAt: r.lastLoginAt }));
           return json(res, 200, { rows: safe, total });
         }
-        // 改昵称/封禁
+        // 改昵称/封禁/自定义 uid
         const userMatch = /^\/api\/users\/(\d+)$/.exec(path);
         if (userMatch && req.method === 'PATCH') {
           const id = Number(userMatch[1]);
           const body = await readBody(req);
           if (typeof body.nickname === 'string') db.setNickname(id, body.nickname.slice(0, 24));
           if (typeof body.banned === 'boolean') db.setBanned(id, body.banned);
+          if (typeof body.uid === 'string') {
+            const uid = body.uid.toUpperCase().trim();
+            if (!/^[A-Z2-9]{5,16}$/.test(uid)) return json(res, 400, { error: 'uid 须为 5-16 位字母数字（无 I/L/O/0/1）' });
+            const clash = db.findByUid(uid);
+            if (clash && clash.id !== id) return json(res, 409, { error: '该 uid 已被其他玩家使用' });
+            db.setUid(id, uid);
+          }
+          return json(res, 200, { ok: true });
+        }
+        // 删除用户档案 (含会话与头像文件)
+        if (userMatch && req.method === 'DELETE') {
+          const id = Number(userMatch[1]);
+          const avatar = db.deleteUser(id);
+          if (avatar?.startsWith('avatars/')) {
+            try {
+              const AVATAR_DIR = join(process.cwd(), 'data', 'avatars');
+              const f = join(AVATAR_DIR, avatar.slice('avatars/'.length));
+              if (existsSync(f)) unlinkSync(f);
+            } catch { /* 头像文件清理失败不阻塞 */ }
+          }
           return json(res, 200, { ok: true });
         }
         // 特权 uid 名单
