@@ -1,0 +1,70 @@
+/* 掠锋 — 通用 overlay / 弹层 / 加载屏 / toast / 掉线遮罩 (AI-01 工单 20260813)
+/* 纯搬移自 index.html <style>, 行为零变化 — 禁止顺手改样式值 */
+
+/* ===== 通用遮罩层 (选人/结算等) ===== */
+    /* 通用遮罩层 (选人/结算) */
+    .overlay {
+      position: fixed; inset: 0; z-index: 150;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+      background: rgba(var(--hp-bg-rgb), 0.92);
+      color: var(--text-primary); font-family: var(--font-label);
+    }
+    .overlay.hidden { display: none; }
+
+/* ===== 界面切换动画 (overlay 容器通用) + 弹窗标题统一语言 ===== */
+    /* 界面切换灵动: 淡入 + 轻微上浮 (游戏对局画布除外, 避免影响 fixed 定位) */
+    #lobby, #settings, #hero-select, #map-select, #changelog,
+    #rename-dialog, #theme-picker {
+      animation: overlayIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes overlayIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: none; }
+    }
+    /* 标签内容区切换: 淡入 + 轻微右滑 */
+    @keyframes pageIn {
+      from { opacity: 0; transform: translateX(12px); }
+      to { opacity: 1; transform: none; }
+    }
+    /* 弹窗标题统一语言: 大字 + 主色下划线 (v0.57.2) */
+    .overlay .ov-title, .overlay .rd-title, .overlay .tp-title {
+      font-size: 1.6rem; font-weight: bold; letter-spacing: 4px; color: #ffffff; position: relative;
+      padding-bottom: 10px; font-family: var(--font-heading);
+    }
+    .overlay .ov-title::after, .overlay .rd-title::after, .overlay .tp-title::after {
+      content: ''; position: absolute; left: 50%; transform: translateX(-50%); bottom: 0;
+      width: 46px; height: 3px; background: var(--primary);
+    }
+    .overlay .ov-sub { font-size: 0.85rem; color: var(--text-secondary); margin-top: -10px; }
+
+/* ===== 对方掉线遮罩 ===== */
+    /* ===== 对方掉线遮罩: 提示等待重连 + 可主动返回大厅 (按钮逻辑由集成者接线) ===== */
+    #peer-drop { background: rgba(var(--hp-bg-rgb), 0.96); z-index: 300; }
+    #peer-drop .pd-card {
+      position: relative; width: min(400px, 86vw); display: flex; flex-direction: column; align-items: center;
+      gap: 10px; padding: 30px 34px 28px;
+      background: var(--bg-surface); border: 1px solid var(--border); overflow: hidden;
+      clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 0 100%);
+    }
+    #peer-drop .pd-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--score); }
+    #peer-drop .pd-title { font-size: 1.35rem; font-weight: 800; letter-spacing: 4px; color: #ffffff; font-family: var(--font-heading); }
+    #peer-drop .pd-sub { font-size: 0.8rem; color: var(--text-secondary); letter-spacing: 1px; }
+    #peer-drop .lb-play-btn { margin-top: 12px; width: 100%; }
+
+/* ===== 底部 toast 提示 ===== */
+    /* 底部 toast 提示 */
+    #toast {
+      position: fixed; left: 50%; bottom: 12vh; transform: translateX(-50%) translateY(12px);
+      z-index: 400; max-width: 78vw; padding: 10px 20px;
+      background: rgba(var(--hp-bg-rgb), 0.92); border: 1px solid var(--border); border-radius: 8px;
+      color: var(--text-primary); font-family: var(--font-label); font-size: 0.92rem;
+      text-align: center; opacity: 0; pointer-events: none; transition: opacity 0.25s, transform 0.25s;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ===== 对方掉线遮罩 矮屏分档 ===== */
+@media (max-height: 400px) {
+      #peer-drop .pd-card { padding: 22px 28px 20px; }
+      #peer-drop .pd-title { font-size: 1.1rem; }
+    }
+

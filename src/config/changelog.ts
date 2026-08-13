@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '0.98.0';
+export const CURRENT_VERSION = '0.98.1';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,14 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '0.98.1',
+    title: '代码结构重构（行为不变）',
+    items: [
+      '界面样式拆分为独立模块文件（页面加载不变，视觉不变）',
+      '对局流程代码结构优化（功能与手感不变）',
+    ],
+  },
   {
     version: '0.98.0',
     title: '战役模式代码彻底移除（瘦身）',

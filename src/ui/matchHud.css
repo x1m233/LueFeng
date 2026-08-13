@@ -1,0 +1,12 @@
+/* 掠锋 — 对局 HUD 相关 (按键编辑场景工具条) (AI-01 工单 20260813)
+/* 纯搬移自 index.html <style>, 行为零变化 — 禁止顺手改样式值 */
+
+    /* 按键编辑场景顶部工具条 */
+    #layout-toolbar {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 250;
+      display: none; align-items: center; justify-content: center; gap: 12px;
+      padding: 10px; background: rgba(0, 0, 0, 0.7); color: var(--text-primary); font-family: var(--font-label);
+      font-size: 0.9rem;
+    }
+    #layout-toolbar .ov-btn { margin-top: 0; padding: 8px 26px; font-size: 0.95rem; }
+

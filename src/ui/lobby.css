@@ -1,0 +1,412 @@
+/* 掠锋 — 游戏大厅 + 在线面板 (AI-01 工单: index.html 内联 CSS 拆分 20260813)
+/* 纯搬移自 index.html <style>, 行为零变化 — 禁止顺手改样式值 */
+
+/* ===== 工作台匹配状态 (在线面板) ===== */
+    /* 工作台匹配状态 (v0.57.3: 已内嵌到在线大厅右侧面板) */
+    .ol2-match .mm-status { font-size: 1.05rem; color: var(--score); letter-spacing: 3px; animation: mm-pulse 1.2s ease-in-out infinite; font-family: var(--font-data); }
+    .ol2-match .mm-hint { font-size: 0.8rem; color: var(--text-secondary); margin-top: -8px; letter-spacing: 2px; }
+    @keyframes mm-pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+
+/* ===== 游戏大厅 ===== */
+    /* 游戏大厅 — 原创硬边竞技风格 (v0.54.0): 顶部导航 + 玩家卡 + PLAY + 模式切换 */
+    /* 注意: 保持 .overlay 的 position:fixed; inset:0 — 不可覆盖, 否则绝对定位子元素会错乱堆叠 */
+    #lobby { align-items: stretch; justify-content: flex-start; padding: 0; gap: 0; overflow: hidden; background: transparent; }
+    /* 大厅背景: 照片/蓝黑 + 无畏红 + 背景灯明暗闪烁 (lobby-bg demo 实装, v0.67) — 只渲染不改判定 */
+    #bg-stage { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
+    .bg-layer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    #imgDark, #imgRedDark { z-index: 1; display: none; }
+    #imgDark.on, #imgRedDark.on { display: block; }
+    #imgBlue, #imgBright { z-index: 2; will-change: opacity; display: none; }
+    #imgBright.on, #imgBlue.on { display: block; }
+    /* 无畏红主题: 红图亮层整图呼吸 (与蓝灯一致, z-index 2) — 只渲染不改判定 */
+    #imgRed { z-index: 2; will-change: opacity; display: none; }
+    #imgRed.on { display: block; }
+    #red-glow {
+      position: absolute; inset: 0; z-index: 2; display: none; pointer-events: none;
+      background: radial-gradient(ellipse 72% 62% at 50% 45%, rgba(255, 70, 85, 0.34) 0%, rgba(255, 70, 85, 0.1) 45%, transparent 72%);
+      will-change: opacity;
+    }
+    #red-glow.on { display: block; }
+    /* 极淡粒子微尘 (蓝灯氛围, 位于背景之上、UI 之下) */
+    #bg-particles { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+    /* 顶部导航条 (主大厅与在线大厅共用) */
+    .lb-top {
+      position: absolute; top: 0; left: 0; right: 0; height: 58px; z-index: 2;
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1px solid var(--border); padding: 0 26px;
+    }
+    /* 顶部固定状态栏 (v0.68): 独立于 overlay, 大厅/设置切换不随页面切换; 其他界面(选人/地图等)显示时隐藏 */
+    #topbar {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 200;
+    }
+    .lb-nav { display: flex; gap: 30px; }
+    .lb-nav-item {
+      font-family: var(--font-label); font-weight: 600; font-size: 15px;
+      letter-spacing: 0.2em; color: var(--text-secondary); text-transform: uppercase; cursor: pointer;
+      background: none; border: none; padding: 20px 0; position: relative;
+      transition: color 0.25s;
+    }
+    .lb-nav-item:hover { color: var(--text-primary); }
+    .lb-nav-item.on { color: var(--text-primary); }
+    /* 灵动: 底部指示条从左向右伸展 / 回缩 */
+    .lb-nav-item::after {
+      content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px;
+      background: var(--primary); transform: scaleX(0); transform-origin: left center;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .lb-nav-item.on::after { transform: scaleX(1); }
+    .lb-id {
+      font-family: var(--font-data); font-weight: 700; font-size: 14px;
+      letter-spacing: 0.08em; color: var(--text-primary); border: 1px solid var(--border);
+      padding: 6px 12px; max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .lb-id::before { content: 'ID · '; color: var(--text-muted); }
+    .lb-user { display: flex; align-items: center; gap: 10px; }
+    .lb-id-btn {
+      font-family: var(--font-label); font-weight: 600; font-size: 13px; letter-spacing: 0.08em;
+      color: var(--text-secondary); background: transparent; border: 1px solid var(--border);
+      padding: 6px 12px; cursor: pointer; border-radius: 0; transition: color 0.12s, border-color 0.12s;
+    }
+    .lb-id-btn:hover { color: var(--text-primary); border-color: var(--primary); }
+    .lb-id-btn:active { transform: translateY(1px); }
+    /* 更改名称弹窗 */
+    #rename-dialog { gap: 16px; }
+    #rename-dialog .rd-title { font-size: 1.5rem; font-weight: bold; letter-spacing: 5px; color: #ffffff; }
+    #rename-dialog .rd-row { display: flex; gap: 12px; width: min(340px, 84vw); justify-content: center; }
+    #rename-dialog input {
+      flex: 1; background: var(--bg-surface); border: 1px solid var(--border); color: var(--text-primary);
+      font-family: var(--font-label); font-size: 16px; padding: 12px 14px; outline: none; border-radius: 0;
+    }
+    #rename-dialog input:focus { border-color: var(--primary); }
+    /* 左侧玩家卡: 掠锋标题在上 (Demo 定稿布局 v0.68) */
+    .lb-hero { position: absolute; left: 7%; top: 30%; width: 27%; max-width: 340px; z-index: 2; display: flex; flex-direction: column; }
+    .lb-hero .lb-title { margin-bottom: 14px; }
+    .lb-h-name {
+      font-family: var(--font-heading); font-weight: 700;
+      font-size: clamp(30px, 3.4vw, 52px); letter-spacing: 0.03em; color: var(--text-primary);
+      line-height: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .lb-h-sub { font-size: 13px; letter-spacing: 0.3em; color: var(--primary); margin: 8px 0 16px; }
+    .lb-h-line { height: 1px; background: var(--border); width: 84%; margin-bottom: 20px; position: relative; }
+    .lb-h-line::after { content: ''; position: absolute; left: 0; top: -1px; width: 26%; height: 2px; background: var(--primary); }
+    .lb-stats { display: flex; gap: 30px; }
+    .lb-st .v { font-family: var(--font-data); font-weight: 700; font-size: 22px; color: var(--text-primary); line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lb-st .k { font-size: 11px; letter-spacing: 0.22em; color: var(--text-muted); margin-top: 5px; }
+    /* 右下 PLAY 区 (拇指热区): 掠锋标题已移至左侧玩家卡上方 */
+    .lb-play { position: absolute; right: 6%; bottom: 7%; width: auto; text-align: right; z-index: 2; }
+    /* PLAY 标识: 模式区上方 (模式区内正常流) */
+    .play-tag {
+      text-align: right; margin-bottom: 8px;
+      font-size: 12px; letter-spacing: 0.38em; color: var(--text-muted);
+    }
+    .lb-title {
+      font-family: var(--font-heading); font-weight: 700;
+      font-size: clamp(42px, 5.4vw, 84px); letter-spacing: 0.02em; color: var(--text-primary); line-height: 0.95;
+    }
+    .lb-title em { font-style: normal; color: var(--primary); }
+    .lb-play-btn {
+      margin-top: 12px; width: 280px; padding: 22px 0; border: 0; cursor: pointer;
+      font-family: var(--font-label); font-weight: 700; font-size: 24px;
+      letter-spacing: 0.1em; text-indent: 0.1em; color: #ffffff;
+      background: var(--primary);
+    }
+    /* 右侧模式区: 开始对局上方右靠; flex column + gap 统一子块间距 (diff/online 同槽位对齐) */
+    .lb-modes { position: absolute; right: 6%; bottom: calc(7% + 92px); width: 340px; z-index: 2; display: flex; flex-direction: column; gap: 12px; }
+    .lb-m-title { font-size: 12px; letter-spacing: 0.3em; color: var(--text-muted); }
+    .lb-mode-row { display: flex; gap: 14px; }
+    .lb-mode {
+      flex: 1; background: var(--bg-surface); border: 1px solid var(--border); cursor: pointer;
+      padding: 16px 18px; position: relative; overflow: hidden;
+      clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+      transition: border-color 0.12s, background 0.12s;
+    }
+    .lb-mode .m-name { font-family: var(--font-label); font-weight: 700; font-size: 19px; letter-spacing: 0.06em; color: var(--text-primary); }
+    .lb-mode .m-desc { font-size: 12px; color: var(--text-secondary); margin-top: 4px; letter-spacing: 0.04em; }
+    .lb-mode .m-num { position: absolute; right: 14px; top: 10px; font-family: var(--font-data); font-weight: 700; font-size: 20px; color: var(--border-hi); }
+    .lb-mode.selected { border-color: var(--primary); background: rgba(var(--primary-rgb), 0.12); }
+    .lb-mode.selected .m-num { color: var(--primary); }
+    .lb-mode.selected .m-name { color: #ffffff; }
+    .lb-mode.selected::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--primary); }
+    /* AI 难度选择 (v0.60.0): 胶囊按钮, 选中态跟随主题 */
+    /* v0.68.4: AI 难度与在线面板同槽位等占位 — 切换模式时 mode-row 不上下跳动 */
+    .lb-diff, .lb-online { min-height: 30px; }
+    .lb-diff { display: flex; align-items: center; gap: 12px; }
+    .lb-d-title { font-size: 12px; letter-spacing: 0.3em; color: var(--text-muted); }
+    .lb-diff-row { display: flex; gap: 8px; }
+    .lb-diff-btn {
+      padding: 7px 15px; font-size: 12px; letter-spacing: 0.08em;
+      font-family: var(--font-label); font-weight: 700; color: var(--text-secondary);
+      background: var(--bg-surface); border: 1px solid var(--border); cursor: pointer;
+      clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%);
+      transition: border-color 0.12s, background 0.12s, color 0.12s;
+    }
+    .lb-diff-btn.selected { border-color: var(--primary); background: rgba(var(--primary-rgb), 0.12); color: #ffffff; }
+
+/* ===== 在线对战子面板 ===== */
+    /* ===== 在线对战子面板 (v0.68): 联机大厅并入首页, 内嵌 #lobby 模式区 — 人数切换 + 连接状态 + 匹配中 ===== */
+    .lb-online { display: flex; flex-direction: column; gap: 8px; }
+    .lb-online-row { display: flex; align-items: center; gap: 14px; }
+    .lb-online-conn { font-size: 0.72rem; color: var(--score); letter-spacing: 0.08em; font-family: var(--font-data); }
+    .lb-online .ol2-size { display: flex; align-items: center; gap: 8px; }
+    .lb-online .os-label { font-size: 0.72rem; color: var(--text-muted); letter-spacing: 0.2em; margin-right: 2px; }
+    .lb-online .os-tag {
+      padding: 5px 16px; border: 1px solid var(--border); background: transparent;
+      color: var(--text-secondary); font-size: 0.85rem; font-weight: 800; letter-spacing: 1px; cursor: pointer;
+      clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+      transition: border-color 0.12s, color 0.12s, background 0.12s;
+    }
+    .lb-online .os-tag.active { border-color: var(--primary); color: #ffffff; background: rgba(var(--primary-rgb), 0.14); }
+    .lb-nav-item { font-weight: 500; }
+    .lb-id-btn { font-weight: 400; }
+    .lb-diff-btn { font-weight: 500; }
+    .lb-online .os-tag { font-weight: 500; }
+    .lb-online .os-tag:active { transform: scale(0.95); }
+    /* v0.71.9: 大厅信息字重调细一档 (玩家ID/版本地图/玩家名/模式卡名) — MiSans 真字重 Demibold(600), 新版 UI 专属, 旧版保持原样 */
+    html:not(.ui-old) .lb-id { font-weight: 600; }
+    html:not(.ui-old) #lobby .lb-st .v { font-weight: 600; }
+    html:not(.ui-old) #lobby .lb-h-name { font-weight: 600; }
+    html:not(.ui-old) #lobby .lb-mode .m-name { font-weight: 600; }
+    /* v0.71.5/0.71.8: 大厅控件质感 (新版+旧版 UI 通用, v0.73.1 旧版适配) — 设置→主题→「界面质感」:
+       毛玻璃 html.glass(测试版, 较吃性能): 控件背景磨砂通透 (backdrop blur); 标准: 实色背景 (默认)
+       顶部状态栏始终全透明; 模式卡: 未选=实色/磨砂底, 已选=主色高亮 */
+    html.glass #topbar, html.glass .lb-top { background: transparent; }
+    html.glass .lb-id,
+    html.glass .lb-id-btn,
+    html.glass .lb-online .os-tag,
+    html.glass .lb-diff-btn {
+      background: rgba(var(--bg-surface-rgb), 0.42);
+      -webkit-backdrop-filter: blur(14px) saturate(150%);
+      backdrop-filter: blur(14px) saturate(150%);
+    }
+    html.glass .lb-mode {
+      background: rgba(var(--bg-surface-rgb), 0.5);
+      -webkit-backdrop-filter: blur(14px) saturate(150%);
+      backdrop-filter: blur(14px) saturate(150%);
+    }
+    html.glass .lb-mode.selected {
+      background: rgba(var(--primary-rgb), 0.38);
+      border-color: var(--primary);
+      box-shadow: inset 0 0 0 1px rgba(var(--primary-rgb), 0.6);
+    }
+    /* v0.70.3: AI 难度 / 在线人数 按钮行贴右 (新版 UI; 模式区右侧操作) */
+    html:not(.ui-old) #lobby .lb-diff,
+    html:not(.ui-old) #lobby .lb-online-row { justify-content: flex-end; }
+    /* 工作面板: 匹配中 (取消走 PLAY 大按钮, 面板只显示状态) */
+    .lb-online .ol2-panel {
+      width: 100%; display: flex; flex-direction: column; gap: 10px;
+      border: 1px solid var(--border); background: rgba(0, 0, 0, 0.25); padding: 14px 16px;
+      clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
+      animation: pageIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .lb-online .ol2-panel-head {
+      font-size: 0.76rem; font-weight: bold; letter-spacing: 0.26em; color: var(--text-secondary);
+      padding-bottom: 8px; border-bottom: 1px solid var(--border); position: relative;
+      font-family: var(--font-data);
+    }
+    .lb-online .ol2-panel-head::after { content: ''; position: absolute; left: 0; bottom: -1px; width: 30%; height: 2px; background: var(--primary); }
+    /* 匹配状态 */
+    .lb-online .ol2-match { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 6px 0; }
+
+/* ===== 竖屏兜底 (lobby 部分) ===== */
+    /* 竖屏兜底: 元素改静态纵向排列 */
+@media (orientation: portrait) and (pointer: coarse) {
+      #lobby { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 20px 6vw; overflow: auto; }
+      #topbar { display: none; }
+      /* v0.78.0: 设置界面打开时恢复 topbar — 返回对局/大厅唯一入口 (删面板内返回条后必需) */
+      #topbar:has(~ #settings:not(.hidden)) { display: flex; }
+      #lobby .lb-hero, #lobby .lb-play, #lobby .lb-modes { position: static; width: min(340px, 86vw); text-align: center; }
+      #lobby .lb-h-line { margin-left: auto; margin-right: auto; }
+      #lobby .lb-stats { justify-content: center; }
+      #lobby .lb-play { order: -1; }
+      #lobby .lb-modes { width: 100%; }
+      .lb-online { align-items: center; }
+      .lb-online .ol2-panel { width: min(340px, 86vw); align-items: center; }
+    }
+
+/* ===== 大厅按钮 .lobby-btn + 徽标 ===== */
+    .lobby-btn {
+      min-height: 58px; padding: 14px 20px; border: none; border-radius: 0;
+      background: var(--bg-surface); color: var(--text-primary); font-size: 1.12rem; font-weight: bold;
+      letter-spacing: 6px; cursor: pointer; text-align: center; position: relative;
+      clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 100%, 18px 100%);
+      transition: filter 0.12s, transform 0.12s;
+    }
+    .lobby-btn::before {
+      content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--primary);
+    }
+    .lobby-btn:active { transform: translateY(1px); filter: brightness(1.25); }
+    .lobby-btn.primary { background: var(--primary); color: #ffffff; }
+    .lobby-btn.primary::before { background: var(--score); }
+    .lobby-btn:disabled { background: var(--bg-base); color: var(--text-muted); cursor: not-allowed; }
+    .lobby-btn:disabled::before { background: var(--border-hi); }
+    .lb-badge {
+      position: absolute; top: 5px; right: 12px;
+      font-size: 0.6rem; letter-spacing: 1px; padding: 1px 6px;
+      background: var(--bg-elevated); color: var(--text-muted); border-radius: 2px;
+    }
+
+/* ===== 主 CTA 按钮色条 (lb-play-btn) ===== */
+    /* 主 CTA 按钮(实心主色)色条用高亮色区分 */
+    .lb-play-btn::before { background: var(--score); }
+    .lb-play-btn.ghost::before { background: var(--primary); }
+
+/* ===== 在线玩家列表 + 挑战弹窗 ===== */
+    /* 在线玩家列表 (工作台左侧常驻) */
+    .ol-list-title { font-size: 0.8rem; color: var(--text-secondary); display: flex; gap: 6px; align-items: center; letter-spacing: 0.2em; }
+    .ol-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+    .ol-item {
+      display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+      background: rgba(0, 0, 0, 0.24); border: 1px solid var(--border); border-radius: 0;
+      clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+    }
+    .ol-item .ol-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-primary); font-size: 0.95rem; }
+    .ol-item .ol-state { font-size: 0.72rem; padding: 1px 8px; border-radius: 8px; flex-shrink: 0; }
+    .ol-state.s-idle { color: var(--success); background: rgba(var(--success-rgb), 0.12); }
+    .ol-state.s-queue { color: var(--score); background: rgba(var(--score-rgb), 0.12); }
+    .ol-state.s-room { color: var(--ally); background: rgba(var(--ally-rgb), 0.12); }
+    .ol-state.s-game { color: var(--enemy); background: rgba(var(--enemy-rgb), 0.12); }
+    .ol-item .ol-challenge { margin: 0; padding: 4px 14px; font-size: 0.8rem; flex-shrink: 0; }
+    /* 玩家列表空态 */
+    .ol-empty {
+      padding: 10px 4px; text-align: center; font-size: 0.78rem;
+      color: var(--text-muted); letter-spacing: 0.1em;
+    }
+    /* 挑战弹窗 */
+    #challenge-dialog .cd-text { font-size: 1.05rem; color: var(--text-primary); max-width: 82vw; text-align: center; line-height: 1.6; }
+    #challenge-dialog .cd-row { display: flex; gap: 14px; }
+
+/* ===== 手机横屏全屏 (lobby/顶栏/在线面板 部分) ===== */
+@media (orientation: landscape) and (pointer: coarse) {
+      /* v0.68.1 修复: #topbar 是独立节点(不在 #lobby 内), 必须单独覆盖 — 否则按钮保持 20px padding 撑爆 40px 顶栏,
+         指示条/灰线挤压、右侧主题/改名按钮贴屏幕边缘 */
+      /* v0.68.3: 手机顶栏按钮/导航标签放大(16px/14px), 保持拇指可点且不溢出 40px 顶栏 */
+      #topbar .lb-nav-item { padding: 11px 0; font-size: 16px; }
+      #topbar .lb-id, #topbar .lb-id-btn { font-size: 14px; padding: 5px 10px; }
+      #topbar .lb-nav { gap: 16px; }
+      #topbar .lb-user { gap: 8px; }
+      /* ===== 在线对战子面板 (横屏): 压缩到一屏可见, 匹配面板不超出视口 ===== */
+      .lb-online { gap: 6px; }
+      .lb-online .os-tag { padding: 4px 12px; font-size: 0.78rem; }
+      .lb-online .ol2-panel { padding: 7px 10px; gap: 6px; }
+      .lb-online .ol2-panel-head { font-size: 0.58rem; padding-bottom: 5px; }
+      .lb-online .ol2-match .mm-status { font-size: 0.88rem; }
+      .lb-online .ol2-match .mm-hint { font-size: 0.7rem; margin-top: -6px; }
+      .ol-item { padding: 6px 9px; }
+      .ol-item .ol-name { font-size: 0.84rem; }
+      .ol-item .ol-challenge { padding: 3px 12px; font-size: 0.74rem; }
+    }
+
+/* ===== 游戏大厅矮屏分档 ===== */
+    /* 游戏大厅矮屏分档 (v0.57.5 模式推广; v0.68 升级含在线子面板): 绝对定位布局在小屏下压缩, 防止玩家卡/模式区/在线面板碰撞溢出 */
+    @media (max-height: 400px) {
+      #lobby .lb-hero { top: 17%; }
+      #lobby .lb-h-name { font-size: 24px; }
+      #lobby .lb-h-sub { font-size: 11px; letter-spacing: 0.18em; margin: 4px 0 8px; }
+      #lobby .lb-h-line { margin-bottom: 10px; }
+      #lobby .lb-stats { gap: 14px; }
+      #lobby .lb-st .v { font-size: 14px; }
+      #lobby .lb-st .k { font-size: 9px; margin-top: 3px; }
+      #lobby .lb-modes { bottom: calc(4% + 56px); gap: 8px; }
+      #lobby .lb-m-title { font-size: 10px; }
+      #lobby .lb-diff { gap: 8px; }
+      #lobby .lb-diff-btn { padding: 5px 11px; font-size: 11px; }
+      #lobby .lb-mode { padding: 10px 12px; }
+      #lobby .lb-mode .m-name { font-size: 15px; }
+      #lobby .lb-mode .m-desc { font-size: 10px; margin-top: 2px; }
+      #lobby .lb-mode .m-num { font-size: 16px; right: 9px; top: 7px; }
+      /* 在线子面板压缩 (multi 模式不挤出模式区) */
+      .lb-online { gap: 6px; }
+      .lb-online .os-tag { padding: 4px 12px; font-size: 0.78rem; }
+      .lb-online-conn { font-size: 0.64rem; }
+      .lb-online .ol2-panel { padding: 8px 12px; gap: 6px; }
+      .lb-online .ol2-panel-head { font-size: 0.62rem; padding-bottom: 5px; }
+      .lb-online .ol2-match { gap: 6px; }
+      .lb-online .ol2-match .mm-status { font-size: 0.88rem; }
+      .lb-online .ol2-match .mm-hint { font-size: 0.7rem; margin-top: -6px; }
+      #lobby .lb-play { top: auto; bottom: 4%; }
+      #lobby .lb-title { font-size: 34px; }
+      #lobby .lb-play-btn { margin-top: 12px; padding: 12px 0; font-size: 16px; }
+    }
+    @media (max-height: 340px) {
+      #lobby .lb-hero { top: 15%; }
+      #lobby .lb-h-line { display: none; }
+      #lobby .lb-stats { display: none; }
+      #lobby .lb-h-name { font-size: 19px; }
+      #lobby .lb-h-sub { font-size: 10px; margin: 3px 0 6px; }
+      #lobby .lb-m-title { font-size: 9px; }
+      #lobby .lb-modes { bottom: calc(3% + 44px); gap: 6px; }
+      #lobby .lb-mode { padding: 8px 10px; }
+      #lobby .lb-mode .m-name { font-size: 14px; }
+      #lobby .lb-mode .m-desc { display: none; }
+      .lb-online .ol2-panel { padding: 6px 10px; }
+      .lb-online .ol2-match .mm-hint { display: none; }
+      #lobby .lb-play { top: auto; bottom: 3%; }
+      #lobby .lb-title { font-size: 28px; }
+      #lobby .lb-play-btn { margin-top: 8px; padding: 9px 0; font-size: 13px; }
+    }
+
+/* ===== 旧版 UI (html.ui-old) ===== */
+    /* ===== 旧版 UI (html.ui-old): 服务器正式版经典布局 (v0.60.2 提取) — 标题右上 PLAY 区 + 左下模式区, 无真人在线入口 ===== */
+    .lb-p-tag { display: none; } /* SELECT MODE: 仅旧版 UI 显示 */
+    html.ui-old #lobby .lb-p-tag { display: block; }
+    html.ui-old #lobby .lb-hero { top: 26%; }
+    html.ui-old #lobby .lb-title { margin-bottom: 0; }
+    html.ui-old #lobby .lb-play { right: 8%; top: 30%; width: 30%; bottom: auto; text-align: right; }
+    html.ui-old #lobby .lb-play-btn { margin-top: 24px; width: 100%; padding: 17px 0; font-size: 21px; }
+    html.ui-old #lobby .lb-modes { left: 7%; bottom: 7%; width: 46%; right: auto; gap: 0; }
+    /* v0.89.2: 旧版 UI 训练营入口右下角 (新版右上角保持现状) */
+    html.ui-old #lobby .lb-train-btn { top: auto; right: 8%; bottom: 7%; }
+    html.ui-old #lobby .lb-m-title { margin-bottom: 12px; }
+    html.ui-old #lobby .lb-diff { margin-bottom: 12px; }
+    html.ui-old #lobby .lb-online { margin-bottom: 12px; } /* 与 AI 难度同间距 (含模式选择标题同步) */
+    /* v0.69.8: 旧版匹配面板锚定到「取消匹配」(PLAY 大按钮) 正下方右下角 — 不占模式区文档流, 不再挤占/遮挡真人在线按钮 */
+    @media (orientation: landscape) {
+      html.ui-old #lobby #ol2-panel {
+        position: fixed; right: 8%; left: auto; bottom: auto;
+        width: 30%; /* 与 PLAY 大按钮同宽右对齐 (按钮 = .lb-play 100% 宽) */
+        top: calc(30% + 150px); /* 兜底; JS anchorOldMatchPanel 实时校正到按钮正下方 */
+      }
+    }
+    html.ui-old #lobby .play-tag { display: none; }
+    /* 旧版保留联机匹配 (真人在线卡 + 在线子面板并入模式区), 仅去掉独立联机大厅弹层 */
+    /* 旧版矮屏分档: 服务器 v0.60.2 经典压缩值 */
+    @media (max-height: 400px) {
+      html.ui-old #lobby .lb-hero { top: 22%; }
+      html.ui-old #lobby .lb-h-name { font-size: clamp(22px, 2.6vh, 32px); }
+      html.ui-old #lobby .lb-h-sub { font-size: 12px; letter-spacing: 0.2em; margin: 6px 0 10px; }
+      html.ui-old #lobby .lb-h-line { margin-bottom: 12px; }
+      html.ui-old #lobby .lb-stats { gap: 18px; }
+      html.ui-old #lobby .lb-st .v { font-size: 18px; }
+      html.ui-old #lobby .lb-st .k { font-size: 10px; margin-top: 3px; }
+      html.ui-old #lobby .lb-play { top: 26%; }
+      html.ui-old #lobby .lb-title { font-size: clamp(30px, 4.2vh, 46px); }
+      html.ui-old #lobby .lb-play-btn { margin-top: 14px; padding: 13px 0; font-size: 17px; }
+      html.ui-old #lobby .lb-modes { bottom: 5%; }
+      html.ui-old #lobby .lb-mode { padding: 11px 14px; }
+      html.ui-old #lobby .lb-mode .m-name { font-size: 16px; }
+      html.ui-old #lobby .lb-mode .m-desc { font-size: 11px; margin-top: 2px; }
+      html.ui-old #lobby .lb-mode .m-num { font-size: 17px; right: 10px; top: 8px; }
+    }
+    @media (max-height: 340px) {
+      html.ui-old #lobby .lb-hero { top: 19%; }
+      html.ui-old #lobby .lb-h-line { display: none; }
+      html.ui-old #lobby .lb-stats { display: none; }
+      html.ui-old #lobby .lb-h-name { font-size: clamp(18px, 2.4vh, 26px); }
+      html.ui-old #lobby .lb-h-sub { font-size: 11px; letter-spacing: 0.16em; margin: 5px 0 8px; }
+      html.ui-old #lobby .lb-play { top: 23%; }
+      html.ui-old #lobby .lb-title { font-size: clamp(24px, 3.2vh, 34px); }
+      html.ui-old #lobby .lb-play-btn { margin-top: 10px; padding: 10px 0; font-size: 14px; }
+      html.ui-old #lobby .lb-modes { bottom: 4%; }
+      html.ui-old #lobby .lb-m-title { margin-bottom: 8px; }
+      html.ui-old #lobby .lb-diff { margin-bottom: 8px; }
+      html.ui-old #lobby .lb-online { margin-bottom: 8px; }
+      html.ui-old #lobby .lb-diff-btn { padding: 5px 10px; font-size: 11px; }
+      html.ui-old #lobby .lb-mode { padding: 8px 10px; }
+      html.ui-old #lobby .lb-mode .m-desc { display: none; }
+      html.ui-old #lobby .lb-mode .m-name { font-size: 14px; }
+      html.ui-old #lobby .lb-mode .m-num { font-size: 15px; right: 8px; top: 6px; }
+    }
+
