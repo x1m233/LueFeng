@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '1.1.0';
+export const CURRENT_VERSION = '1.2.0';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,16 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '1.2.0',
+    title: '个人主页 + 账号体系升级',
+    items: [
+      '全新个人主页：顶栏新增「个人主页」标签页，展示头像/昵称/专属 ID、最拿手角色、天梯与成就展示位（即将上线）、战绩概览',
+      '账号 ID 升级：注册时系统自动分配账号 ID（登录与加好友通用），无需手动起名',
+      '自定义头像：设置页上传自己喜欢的头像，大厅与主页同步显示',
+      '永久连接：断线自动重连，对战不掉线',
+    ],
+  },
   {
     version: '1.1.0',
     title: '玩家专属 ID 上线',
