@@ -10,7 +10,7 @@ import type { HeroId } from '@core/types';
 import { normalizeMapId, type MapId } from '@core/MapDef';
 import { WsClient } from './WsClient';
 import { serverUrl, PROTOCOL_VERSION, type NetEvent, type NetGameSnap, type NetHeroSnap, type NetRoomPlayer, type NetSnap2v2, type PlayerInfo, type S2C } from './protocol';
-import { ensureGuestId, getToken, setToken, setSavedNickname, getSavedNickname, setAccount, setAvatar, setUid } from '@ui/account';
+import { ensureGuestId, getToken, setToken, clearToken, setSavedNickname, getSavedNickname, setAccount, setAvatar, setUid } from '@ui/account';
 
 /** 对局开始信息 (服务器 MatchStart; 1v1 用 playerHeroId/enemyHeroId, 2v2 用 heroes/me) */
 export interface NetMatchStart {
@@ -388,6 +388,8 @@ export class NetMatch {
         // 游客向后兼容: 不阻塞, 继续 join
         this.authed = false;
         this.authError = msg.reason;
+        // v1.2.1: 坏 token 清本地凭证 — 否则重连永远拿旧 token 白等 3s 后以游客进入, 无法再登录
+        if (msg.reason === 'bad_token') clearToken();
         for (const r of this.authOpResolvers.splice(0)) r({ ok: false, reason: msg.reason });
         for (const w of this.authWaiters.splice(0)) w();
         this.cb.onAuth?.({ authed: false, nickname: null, reason: msg.reason });

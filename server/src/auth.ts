@@ -1,6 +1,6 @@
 // 账号系统鉴权服务 (v1.0.0, AI-05)
 // 职责: 游客自动建号 / 密码 scrypt 加盐哈希 / 登录注册 / token 签发校验 / 昵称读写
-// 防御: auth 类消息每连接 10s 最多 3 次 (防爆破) · timingSafeEqual 比对 · 新登录踢旧会话
+// 防御: auth 类消息限流 (连接 10s×3 + IP 60s×30) · timingSafeEqual 比对 · 新登录踢旧会话(含关闭旧连接)
 // 铁律: 异常全部兜底为 auth_fail (不打崩进程); 密码与用户数据不入日志
 import { randomBytes, scrypt as scryptCb, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
@@ -18,8 +18,11 @@ const SCRYPT_OPTS = { N: SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P };
 /** auth 类消息限流: 每连接每窗口最多尝试次数 (防爆破/防刷库) */
 const AUTH_WINDOW_MS = 10_000;
 const AUTH_MAX_ATTEMPTS = 3;
+/** IP 维度限流: 跨连接累计 (防断开重连绕过连接级限流), 窗口更长阈值更高 */
+const IP_AUTH_WINDOW_MS = 60_000;
+const IP_AUTH_MAX_ATTEMPTS = 30;
 /** 密码最短长度 */
-const MIN_PASSWORD = 4;
+const MIN_PASSWORD = 6;
 
 type AuthMsg = Extract<C2S, { type: 'auth' }>;
 type RegisterMsg = Extract<C2S, { type: 'register' }>;
@@ -57,6 +60,8 @@ export class AuthService {
   private states = new Map<WebSocket, AuthState>();
   /** auth 类消息限流窗口 (时间戳数组) */
   private attempts = new Map<WebSocket, number[]>();
+  /** IP 维度限流窗口 (跨连接累计, 防爆破) */
+  private ipAttempts = new Map<string, number[]>();
   /** 昵称变化回调 (matchmaking 同步大厅玩家名 + 广播) */
   onNameChange?: (ws: WebSocket, nickname: string) => void;
 
@@ -85,27 +90,61 @@ export class AuthService {
     sendTo(ws, { type: 'auth_fail', reason });
   }
 
-  /** 限流: 返回 false 时拒绝本次尝试 (调用方回 rate_limited) */
+  /** 限流: 返回 false 时拒绝本次尝试 (调用方回 rate_limited)
+   *  双层: 连接维度 (防单连接连发) + IP 维度 (防断开重连绕过连接级限流) */
   private rateOk(ws: WebSocket): boolean {
     const now = Date.now();
+    // 连接维度
     const arr = (this.attempts.get(ws) ?? []).filter((t) => now - t < AUTH_WINDOW_MS);
     if (arr.length >= AUTH_MAX_ATTEMPTS) {
       this.attempts.set(ws, arr);
       return false;
     }
+    // IP 维度: 跨连接累计, 堵住"断开重连刷爆破"的绕过路径
+    const ip = this.ipOf(ws);
+    const ipArr = (this.ipAttempts.get(ip) ?? []).filter((t) => now - t < IP_AUTH_WINDOW_MS);
+    if (ipArr.length >= IP_AUTH_MAX_ATTEMPTS) {
+      this.ipAttempts.set(ip, ipArr);
+      return false;
+    }
     arr.push(now);
+    ipArr.push(now);
     this.attempts.set(ws, arr);
+    this.ipAttempts.set(ip, ipArr);
+    // ipAttempts 容量保护: 条目过多时清理过期项, 防 map 无限增长
+    if (this.ipAttempts.size > 4096) this.pruneIpAttempts(now);
     return true;
+  }
+
+  /** 读取连接来源 IP (限流用; 取不到回 'unknown' 兜底) */
+  private ipOf(ws: WebSocket): string {
+    const s = (ws as WebSocket & { _socket?: { remoteAddress?: string } })._socket;
+    return s?.remoteAddress ?? 'unknown';
+  }
+
+  /** 清理 ipAttempts 中已过期的条目 (容量保护) */
+  private pruneIpAttempts(now: number): void {
+    for (const [k, list] of this.ipAttempts) {
+      const fresh = list.filter((t) => now - t < IP_AUTH_WINDOW_MS);
+      if (fresh.length === 0) this.ipAttempts.delete(k);
+      else this.ipAttempts.set(k, fresh);
+    }
   }
 
   private newToken(): string {
     return randomBytes(32).toString('hex');
   }
 
-  /** 签发新会话: 踢旧会话 + 新 token (同一 userId 单活会话) */
-  private issueSession(userId: number): string {
+  /** 签发新会话: 踢旧会话 + 新 token (同一 userId 单活会话)
+   *  踢旧含两层: ① DB 删旧 token; ② 关闭同 userId 的旧 ws 连接 (否则旧连接仍能匹配/对局) */
+  private issueSession(userId: number, exceptWs: WebSocket): string {
     const token = this.newToken();
     this.db.deleteUserSessions(userId);
+    for (const [ws, st] of this.states) {
+      if (ws !== exceptWs && st.userId === userId) {
+        try { ws.close(1001, '已在其他设备登录'); } catch { /* ignore */ }
+      }
+    }
     this.db.createSession(token, userId);
     return token;
   }
@@ -130,7 +169,7 @@ export class AuthService {
         const exist = this.db.findByGuestId(msg.guestId);
         if (exist) {
           if (this.db.isBanned(exist.id)) return this.fail(ws, 'banned', sendTo);
-          const token = this.issueSession(exist.id);
+          const token = this.issueSession(exist.id, ws);
           this.db.touchLogin(exist.id);
           this.ok(ws, exist.id, token, exist.nickname, sendTo);
           this.onNameChange?.(ws, exist.nickname);
@@ -138,7 +177,7 @@ export class AuthService {
         }
       }
       const user = this.db.createUser({ guestId: msg.guestId ?? randomBytes(16).toString('hex') });
-      const token = this.issueSession(user.id);
+      const token = this.issueSession(user.id, ws);
       this.ok(ws, user.id, token, user.nickname, sendTo);
     } catch (e) {
       console.error('[auth] handleAuth 异常', e);
@@ -167,7 +206,7 @@ export class AuthService {
       const hash = await hashPassword(msg.password, salt);
       this.db.setAccount(user.id, account, salt.toString('hex'), hash, msg.nickname);
       this.db.assignUid(user.id); // 自定义账号路径补分配 uid (幂等)
-      const token = this.issueSession(user.id);
+      const token = this.issueSession(user.id, ws);
       const fresh = this.db.getUser(user.id)!;
       this.ok(ws, user.id, token, fresh.nickname, sendTo);
       this.onNameChange?.(ws, fresh.nickname);
@@ -187,7 +226,7 @@ export class AuthService {
       if (this.db.isBanned(user.id)) return this.fail(ws, 'banned', sendTo);
       const okPw = await verifyPassword(msg.password, user.passwordSalt, user.passwordHash);
       if (!okPw) return this.fail(ws, 'bad_credentials', sendTo);
-      const token = this.issueSession(user.id); // 踢旧会话: 同账号旧 token 立即失效
+      const token = this.issueSession(user.id, ws); // 踢旧会话: 同账号旧 token 立即失效
       this.db.touchLogin(user.id);
       this.ok(ws, user.id, token, user.nickname, sendTo);
       this.onNameChange?.(ws, user.nickname);
@@ -217,7 +256,7 @@ export class AuthService {
       const hash = await hashPassword(msg.password, salt);
       this.db.setAccount(user.id, account, salt.toString('hex'), hash);
       this.db.assignUid(user.id); // 自定义账号路径补分配 uid (幂等)
-      const token = this.issueSession(user.id);
+      const token = this.issueSession(user.id, ws);
       const fresh = this.db.getUser(user.id)!;
       this.ok(ws, user.id, token, fresh.nickname, sendTo);
     } catch (e) {

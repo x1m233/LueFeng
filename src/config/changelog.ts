@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '1.2.0';
+export const CURRENT_VERSION = '1.2.1';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,16 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '1.2.1',
+    title: '账号安全加固',
+    items: [
+      '账号安全加固：新设备登录自动踢掉旧设备，账号不易被他人占用',
+      '登录防护升级：防暴力破解限流覆盖到 IP 维度，账号更难被穷举攻破',
+      '修复：凭证失效后可能无法重新登录的问题，现在会自动清理并重新引导',
+      '密码强度要求提升至 6 位以上，头像上传增加真实性校验',
+    ],
+  },
   {
     version: '1.2.0',
     title: '个人主页 + 账号体系升级',

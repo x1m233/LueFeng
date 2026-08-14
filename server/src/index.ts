@@ -166,6 +166,14 @@ const makeHandler = (DIST_DIR: string) => (req: IncomingMessage, res: ServerResp
 /** 头像上传 (v1.1.0): POST /api/avatar, JSON {token, data(base64 或 dataURL), ext} → 校验 → 存 data/avatars/{userId}.{ext} */
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 const AVATAR_EXTS = ['png', 'jpg', 'jpeg', 'webp'] as const;
+/** 头像魔数校验: 按扩展名核对文件头, 拒绝伪装成图片的任意内容 (仅放行白名单扩展名的真实图片) */
+function hasValidImageMagic(ext: string, buf: Buffer): boolean {
+  if (buf.length < 8) return false;
+  if (ext === 'png') return buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
+  if (ext === 'jpg' || ext === 'jpeg') return buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  if (ext === 'webp') return buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP';
+  return false;
+}
 async function handleAvatarUpload(req: IncomingMessage, res: ServerResponse): Promise<void> {
   try {
     let raw = '';
@@ -191,6 +199,12 @@ async function handleAvatarUpload(req: IncomingMessage, res: ServerResponse): Pr
     if (buf.length === 0 || buf.length > MAX_AVATAR_BYTES) {
       res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify({ error: '图片过大(≤2MB)' }));
+      return;
+    }
+    // v1.2.1: 魔数校验 — 只校验扩展名可被任意内容伪装绕过, 核对文件头确保是真实图片
+    if (!hasValidImageMagic(ext, buf)) {
+      res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: '图片格式无效' }));
       return;
     }
     // 清旧头像文件

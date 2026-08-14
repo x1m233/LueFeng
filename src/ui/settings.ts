@@ -524,6 +524,8 @@ async function submitAccount(): Promise<void> {
   // v1.1.0 账号=uid 合并: 注册模式账号可空(系统自动分配 ID)
   if (acctMode === 'login' && !account) { showAcctError('请输入账号'); return; }
   if (!password) { showAcctError('请输入密码'); return; }
+  // v1.2.1: 密码强度与服务器一致 (服务端 MIN_PASSWORD=6), 前端先行拦截给友好提示
+  if (password.length < 6) { showAcctError('密码至少 6 位'); return; }
   const net = currentNetMatch;
   if (!net) { showAcctError('未连接服务器，请先进入在线大厅'); return; }
   const res = acctMode === 'register'
@@ -542,6 +544,7 @@ async function submitAccount(): Promise<void> {
   } else {
     // v1.1.0: 常见失败给友好提示
     if (res.reason === 'already_bound') showAcctError('该身份已绑定账号，请点「登录」');
+    else if (res.reason === 'weak_password') showAcctError('密码至少 6 位');
     else showAcctError(res.reason ?? '操作失败，请重试');
   }
 }

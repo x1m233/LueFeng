@@ -70,11 +70,15 @@ export class AuthDb {
     this.db.pragma('foreign_keys = ON');
     this.db.exec(`CREATE TABLE IF NOT EXISTS schema_version (v INTEGER NOT NULL)`);
     const done = (this.db.prepare('SELECT v FROM schema_version').get() as { v: number } | undefined)?.v ?? 0;
-    for (let i = done; i < MIGRATIONS.length; i++) {
-      this.db.exec(MIGRATIONS[i]);
-      this.db.prepare('UPDATE schema_version SET v = ?').run(i + 1);
-    }
-    if (done === 0) this.db.prepare('INSERT INTO schema_version (v) VALUES (?)').run(MIGRATIONS.length);
+    // 迁移包进事务: 中途异常回滚, 不再留下半迁移状态 (此前逐条 exec, 失败会停在中间)
+    const migrate = this.db.transaction(() => {
+      for (let i = done; i < MIGRATIONS.length; i++) {
+        this.db.exec(MIGRATIONS[i]);
+        this.db.prepare('UPDATE schema_version SET v = ?').run(i + 1);
+      }
+      if (done === 0) this.db.prepare('INSERT INTO schema_version (v) VALUES (?)').run(MIGRATIONS.length);
+    });
+    migrate();
   }
 
   /** 创建游客用户 (guestId 可为空 → 服务器签发随机 id) */
