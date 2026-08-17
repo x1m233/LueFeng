@@ -214,6 +214,19 @@ export class AuthDb {
     this.db.prepare('UPDATE users SET password_salt = ?, password_hash = ? WHERE id = ?').run(salt, hash, userId);
   }
 
+  /** 清理游客孤儿数据 (v1.2.1): 未绑定账号 且 最后活跃超过 cutoff 的游客行 → 删行+会话; 返回头像路径供文件清理 */
+  cleanupOrphanGuests(olderThanMs: number): { removed: number; avatars: string[] } {
+    const cutoff = Date.now() - olderThanMs;
+    const rows = this.db
+      .prepare('SELECT id, avatar FROM users WHERE account IS NULL AND COALESCE(last_login_at, created_at) < ?')
+      .all(cutoff) as { id: number; avatar: string | null }[];
+    for (const r of rows) {
+      this.db.prepare('DELETE FROM sessions WHERE user_id = ?').run(r.id);
+      this.db.prepare('DELETE FROM users WHERE id = ?').run(r.id);
+    }
+    return { removed: rows.length, avatars: rows.filter((r) => r.avatar?.startsWith('avatars/')).map((r) => r.avatar!) };
+  }
+
   touchLogin(userId: number): void {
     this.db.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').run(Date.now(), userId);
   }

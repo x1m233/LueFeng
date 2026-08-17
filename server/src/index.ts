@@ -225,6 +225,22 @@ async function handleAvatarUpload(req: IncomingMessage, res: ServerResponse): Pr
   }
 }
 
+// v1.2.1 游客孤儿数据清理: 启动时 + 每 6 小时 (未绑定账号且 7 天未活跃的游客行 + 头像文件)
+const ORPHAN_GUEST_MS = 7 * 24 * 3600 * 1000;
+function cleanupOrphans(): void {
+  try {
+    const { removed, avatars } = authDb.cleanupOrphanGuests(ORPHAN_GUEST_MS);
+    for (const a of avatars) {
+      try { const f = join(AVATAR_DIR, a.slice('avatars/'.length)); if (existsSync(f)) unlinkSync(f); } catch { /* ignore */ }
+    }
+    if (removed > 0) console.log(`[清理] 游客孤儿数据: 删除 ${removed} 行`);
+  } catch (e) {
+    console.error('[清理] 游客孤儿数据失败', e);
+  }
+}
+cleanupOrphans();
+setInterval(cleanupOrphans, 6 * 3600 * 1000).unref();
+
 // 每个端口独立 server + (可选)WebSocket 网关，共享同一匹配池
 // v1.0.0 账号系统: 鉴权服务 + sqlite 落盘 (AUTH_DB_PATH 可覆盖, 默认 server/data/users.db; 两服各自 server/ 天然隔离)
 const authDbPath = process.env.AUTH_DB_PATH || resolve(SRC_DIR, '..', 'data', 'users.db');
