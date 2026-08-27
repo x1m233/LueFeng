@@ -22,6 +22,8 @@ export interface MatchRecord {
   heroId: HeroId;
   result: 'win' | 'lose' | 'draw';
   kills: number;
+  /** v1.2.7 K·D: 本局死亡数 */
+  deaths: number;
 }
 
 const TICK_MS = 1000 / 64; // 64Hz 权威模拟
@@ -237,6 +239,7 @@ export class Room {
           heroId: p.heroId,
           result: winnerTeam === 'draw' ? 'draw' : winnerTeam === team ? 'win' : 'lose',
           kills: sim.personalKills[i] ?? 0,
+          deaths: sim.heroes[i]?.deaths ?? 0,
         });
       }
     } else {
@@ -260,6 +263,7 @@ export class Room {
           heroId: p.heroId,
           result: winner === 'player' ? 'win' : winner === 'enemy' ? 'lose' : 'draw',
           kills: playerKills,
+          deaths: i === 0 ? sim.blue.deaths : sim.red.deaths,
         });
       }
     }
@@ -297,6 +301,7 @@ export class Room {
           heroId: p.heroId,
           result: winner === team ? 'win' : 'lose',
           kills: sim.personalKills[i] ?? 0,
+          deaths: sim.heroes[i]?.deaths ?? 0,
         });
       }
     } else {
@@ -318,6 +323,7 @@ export class Room {
           heroId: p.heroId,
           result: winner === 'player' ? 'win' : 'lose',
           kills: playerKills,
+          deaths: i === 0 ? sim.blue.deaths : sim.red.deaths,
         });
       }
     }

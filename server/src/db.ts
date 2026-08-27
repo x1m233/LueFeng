@@ -93,6 +93,8 @@ const MIGRATIONS: string[] = [
     updated_at INTEGER,
     PRIMARY KEY (user_id, friend_id)
   )`,
+  '-- v8: K·D 统计 (match_history 加 deaths 列, 默认 0)',
+  `ALTER TABLE match_history ADD COLUMN deaths INTEGER NOT NULL DEFAULT 0`,
 ];
 
 export class AuthDb {
@@ -313,10 +315,10 @@ export class AuthDb {
   // ===== 战绩系统 (v5) =====
 
   /** 写一局对局历史 (战绩系统; result: win|lose|draw) */
-  recordMatch(userId: number, opts: { mode: '1v1' | '2v2'; heroId: string | null; result: 'win' | 'lose' | 'draw'; kills: number }): void {
+  recordMatch(userId: number, opts: { mode: '1v1' | '2v2'; heroId: string | null; result: 'win' | 'lose' | 'draw'; kills: number; deaths: number }): void {
     this.db
-      .prepare('INSERT INTO match_history (user_id, mode, hero_id, result, kills, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(userId, opts.mode, opts.heroId ?? null, opts.result, Math.max(0, Math.floor(opts.kills)), Date.now());
+      .prepare('INSERT INTO match_history (user_id, mode, hero_id, result, kills, deaths, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(userId, opts.mode, opts.heroId ?? null, opts.result, Math.max(0, Math.floor(opts.kills)), Math.max(0, Math.floor(opts.deaths ?? 0)), Date.now());
   }
 
   /** 近 N 场对局历史 (倒序) */
@@ -328,24 +330,28 @@ export class AuthDb {
   }
 
   /** 战绩汇总 (核心数据圆环/数值用; 只统计已结束对局) */
-  getMatchSummary(userId: number): { matches: number; wins: number; losses: number; draws: number; kills: number; winRate: number; avgKills: number } {
+  getMatchSummary(userId: number): { matches: number; wins: number; losses: number; draws: number; kills: number; deaths: number; kd: number; winRate: number; avgKills: number } {
     const r = this.db
       .prepare(`SELECT COUNT(*) matches,
         SUM(CASE WHEN result = 'win' THEN 1 ELSE 0 END) wins,
         SUM(CASE WHEN result = 'lose' THEN 1 ELSE 0 END) losses,
         SUM(CASE WHEN result = 'draw' THEN 1 ELSE 0 END) draws,
-        SUM(kills) kills
+        SUM(kills) kills,
+        SUM(deaths) deaths
         FROM match_history WHERE user_id = ?`)
-      .get(userId) as { matches: number; wins: number | null; losses: number | null; draws: number | null; kills: number | null };
+      .get(userId) as { matches: number; wins: number | null; losses: number | null; draws: number | null; kills: number | null; deaths: number | null };
     const m = r.matches;
     const wins = r.wins ?? 0;
     const kills = r.kills ?? 0;
+    const deaths = r.deaths ?? 0;
     return {
       matches: m,
       wins,
       losses: r.losses ?? 0,
       draws: r.draws ?? 0,
       kills,
+      deaths,
+      kd: deaths > 0 ? kills / deaths : kills, // K·D: 无死亡则击沙特判
       winRate: m > 0 ? wins / m : 0,
       avgKills: m > 0 ? kills / m : 0,
     };

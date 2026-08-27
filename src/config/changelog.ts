@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '1.2.5';
+export const CURRENT_VERSION = '1.2.7';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,14 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '1.2.7',
+    title: '战绩补全：击杀比（K/D）上线',
+    items: [
+      '新增 K/D 数据：个人战绩里可以看击杀比，衡量自己的对局表现',
+      '击杀、死亡数逐局真实统计，掉线判负同样计入',
+    ],
+  },
   {
     version: '1.2.5',
     title: '好友系统上线',

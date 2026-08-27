@@ -31,6 +31,8 @@ export class Hero {
   hp: number;
   maxHp: number;
   state: HeroState = 'alive';
+  /** v1.2.7 K·D 统计: 本局被击杀次数 (每次死亡+1, 跨复活累计) */
+  deaths = 0;
 
   // 复活
   respawnTimer = 0;
@@ -306,6 +308,7 @@ export class Hero {
 
     if (this.hp <= 0) {
       this.hp = 0;
+      this.deaths++; // v1.2.7 K·D 统计: 记录死亡数 (takeDamage 已拦截 dead/invincible, 每次死亡仅计一次)
       this.die();
     }
   }

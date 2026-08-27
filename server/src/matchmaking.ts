@@ -413,7 +413,7 @@ export class Matchmaking {
     for (const rec of room.lastRecords) {
       if (rec.userId == null) continue;
       try {
-        this.db.recordMatch(rec.userId, { mode: rec.mode, heroId: rec.heroId, result: rec.result, kills: rec.kills });
+        this.db.recordMatch(rec.userId, { mode: rec.mode, heroId: rec.heroId, result: rec.result, kills: rec.kills, deaths: rec.deaths });
         this.db.evaluateAchievements(rec.userId);
       } catch (e) {
         console.error(`[战绩] 落库失败 user=${rec.userId}`, e);
