@@ -483,17 +483,28 @@
       <button class="ov-btn" id="btn-rename-cancel" style="background:var(--neutral)">取消</button>
     </div>
   </div>
-  <!-- 好友面板 (v1.2.5): 添加好友(输 uid) + 好友列表 + 收到的好友请求 -->
+  <!-- 好友 (v1.2.9 重设计): 顶部添加栏 + 好友卡片网格 + 右侧请求栏 — 横屏一屏, 避开顶部导航 -->
   <div id="friends" class="overlay hidden">
-    <div class="fr-layout">
-      <div class="fr-head"><span class="fr-head-label">好友</span></div>
-      <div class="fr-add">
-        <input id="fr-add-input" class="fr-input" maxlength="32" placeholder="输入好友 UID 添加" autocomplete="off">
-        <button class="ov-btn fr-add-btn" id="fr-add-btn">添加</button>
+    <div class="fr-frame">
+      <div class="fr-top">
+        <div class="fr-title">好友</div>
+        <div class="fr-add">
+          <input id="fr-add-input" class="fr-input" maxlength="32" placeholder="输入好友 UID 添加" autocomplete="off">
+          <button class="fr-add-btn" id="fr-add-btn">添加</button>
+        </div>
+        <div class="fr-count" id="fr-count">0 位好友</div>
       </div>
       <div class="fr-msg" id="fr-msg"></div>
-      <div class="fr-req" id="fr-req"></div>
-      <div class="fr-list" id="fr-list"></div>
+      <div class="fr-body">
+        <section class="fr-grid-wrap">
+          <div class="fr-sec-head"><span class="fr-sec-label">好友列表</span><span class="fr-sec-tag" id="fr-online-tag">0 在线</span></div>
+          <div class="fr-grid" id="fr-list"></div>
+        </section>
+        <section class="fr-req-panel">
+          <div class="fr-sec-head"><span class="fr-sec-label">好友请求</span></div>
+          <div class="fr-requests" id="fr-req"></div>
+        </section>
+      </div>
     </div>
   </div>
   <!-- 主题选择弹窗: 大厅顶部「主题」入口 — 全局界面 + 对局 HUD 实时切换 (v0.55.8) -->

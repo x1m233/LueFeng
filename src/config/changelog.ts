@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '1.2.8';
+export const CURRENT_VERSION = '1.2.9';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,15 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '1.2.9',
+    title: '好友系统焕新：卡片 + 在线状态',
+    items: [
+      '好友列表全新改版：卡片式展示（头像/昵称/UID/段位），一眼看清好友实力',
+      '新增在线状态：好友在线时头像亮起绿点，随时知道能不能开黑',
+      '好友请求区独立呈现，接受/忽略一键搞定',
+    ],
+  },
   {
     version: '1.2.8',
     title: '个人中心全新改版',

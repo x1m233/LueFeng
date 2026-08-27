@@ -307,7 +307,8 @@ async function handleFriends(req: IncomingMessage, res: ServerResponse): Promise
     };
 
     if (req.method === 'GET') {
-      const friends = authDb.listFriends(me).map((f) => ({ ...f, tier: authDb.tierOf(f.rating).tier }));
+      const online = matchmaking.onlineUserIds();
+      const friends = authDb.listFriends(me).map((f) => ({ ...f, tier: authDb.tierOf(f.rating).tier, online: online.has(f.userId) }));
       json(200, { friends, requests: authDb.listFriendRequests(me) });
       return;
     }

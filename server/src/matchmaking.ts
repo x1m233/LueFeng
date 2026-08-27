@@ -243,6 +243,16 @@ export class Matchmaking {
     this.broadcastPlayers(); // 配对可能建房开局, 状态二次广播
   }
 
+  /** v1.2.9 在线用户集合: 遍历 ws 连接, 收集已鉴权用户 id (好友在线状态用) */
+  onlineUserIds(): Set<number> {
+    const set = new Set<number>();
+    for (const p of this.players.values()) {
+      const u = this.auth.getState(p.ws)?.userId;
+      if (u != null) set.add(u);
+    }
+    return set;
+  }
+
   /** 取消快速匹配 */
   cancelQueue(ws: WebSocket): void {
     const p = this.players.get(ws);

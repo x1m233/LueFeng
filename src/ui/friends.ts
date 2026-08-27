@@ -1,5 +1,4 @@
-// 好友面板 (v1.2.5): 添加好友(输 uid) + 好友列表 + 收到的好友请求 + 接受/删除
-// 数据源: GET /api/friends?token → {friends, requests}; POST /api/friends /api/friends/accept /api/friends/remove
+// 好友 (v1.2.9 重设计): 顶部添加栏 + 好友卡片网格 + 右侧请求栏 — 数据源 /api/friends
 import { getToken } from '@ui/account';
 import { setNavTab, showOverlay } from './lobby';
 
@@ -10,6 +9,7 @@ interface FriendItem {
   avatar: string | null;
   rating: number;
   tier: string;
+  online: boolean;
 }
 interface FriendReq {
   userId: number;
@@ -17,7 +17,6 @@ interface FriendReq {
   nickname: string;
 }
 
-/** 统一 API 调用: GET 用 query token, POST 用 body token */
 async function api<T>(path: string, body?: Record<string, unknown>): Promise<T | null> {
   const token = getToken();
   if (!token) return null;
@@ -46,23 +45,20 @@ function renderRequests(requests: FriendReq[]): void {
   const box = document.getElementById('fr-req');
   if (!box) return;
   box.innerHTML = '';
-  if (requests.length === 0) return;
-  const head = el('div', 'fr-req-head', `好友请求 (${requests.length})`);
-  box.appendChild(head);
+  if (requests.length === 0) {
+    box.appendChild(el('div', 'fr-req-empty', '暂无好友请求'));
+    return;
+  }
   for (const r of requests) {
-    const row = el('div', 'fr-row');
-    row.appendChild(el('span', 'fr-name', r.nickname && r.nickname !== '' ? r.nickname : (r.uid ?? '玩家')));
-    row.appendChild(el('span', 'fr-sub', r.uid ?? ''));
-    const accept = el('button', 'ov-btn fr-mini', '接受');
-    accept.addEventListener('click', async () => {
-      await api('friends/accept', { friendId: r.userId });
-      void render();
-    });
-    const remove = el('button', 'ov-btn fr-mini fr-mini-ghost', '忽略');
-    remove.addEventListener('click', async () => {
-      await api('friends/remove', { friendId: r.userId });
-      void render();
-    });
+    const row = el('div', 'fr-req-row');
+    const info = el('div', 'fr-finfo');
+    info.appendChild(el('div', 'fr-fname', r.nickname && r.nickname !== '' ? r.nickname : (r.uid ?? '玩家')));
+    info.appendChild(el('div', 'fr-fsub', r.uid ?? ''));
+    row.appendChild(info);
+    const accept = el('button', 'fr-mini', '接受');
+    accept.addEventListener('click', async () => { await api('friends/accept', { friendId: r.userId }); void render(); });
+    const remove = el('button', 'fr-mini fr-mini-ghost', '忽略');
+    remove.addEventListener('click', async () => { await api('friends/remove', { friendId: r.userId }); void render(); });
     row.appendChild(accept);
     row.appendChild(remove);
     box.appendChild(row);
@@ -73,13 +69,17 @@ function renderList(friends: FriendItem[]): void {
   const box = document.getElementById('fr-list');
   if (!box) return;
   box.innerHTML = '';
+  const onlineCnt = friends.filter((f) => f.online).length;
+  const tag = document.getElementById('fr-online-tag');
+  if (tag) tag.textContent = `${onlineCnt} 在线`;
+  const cnt = document.getElementById('fr-count');
+  if (cnt) cnt.textContent = `${friends.length} 位好友`;
   if (friends.length === 0) {
     box.appendChild(el('div', 'fr-empty', '还没有好友，输入上方 UID 添加一个吧'));
     return;
   }
   for (const f of friends) {
-    const row = el('div', 'fr-row fr-row-friend');
-    // 头像
+    const card = el('div', 'fr-card');
     const avWrap = el('div', 'fr-avatar-wrap');
     if (f.avatar) {
       const img = document.createElement('img');
@@ -89,20 +89,21 @@ function renderList(friends: FriendItem[]): void {
     } else {
       avWrap.appendChild(el('div', 'fr-avatar fr-avatar-ph', (f.nickname || '友').slice(0, 1)));
     }
-    row.appendChild(avWrap);
-    // 昵称 / uid / 段位
-    const info = el('div', 'fr-info');
-    info.appendChild(el('div', 'fr-name', f.nickname || '玩家'));
-    info.appendChild(el('div', 'fr-sub', `${f.uid ?? ''} · 段位 ${f.tier}`));
-    row.appendChild(info);
-    // 删除
-    const del = el('button', 'ov-btn fr-mini fr-mini-ghost', '删除');
-    del.addEventListener('click', async () => {
-      await api('friends/remove', { friendId: f.userId });
-      void render();
-    });
-    row.appendChild(del);
-    box.appendChild(row);
+    const dot = el('span', 'fr-dot' + (f.online ? ' online' : ''));
+    avWrap.appendChild(dot);
+    card.appendChild(avWrap);
+    const info = el('div', 'fr-finfo');
+    info.appendChild(el('div', 'fr-fname', f.nickname || '玩家'));
+    const sub = el('div', 'fr-fsub');
+    sub.appendChild(document.createTextNode(`${f.uid ?? ''} `));
+    sub.appendChild(el('span', 'fr-tier-tag', f.tier));
+    info.appendChild(sub);
+    card.appendChild(info);
+    const del = el('button', 'fr-del', '×');
+    del.title = '删除好友';
+    del.addEventListener('click', async () => { await api('friends/remove', { friendId: f.userId }); void render(); });
+    card.appendChild(del);
+    box.appendChild(card);
   }
 }
 
@@ -138,17 +139,13 @@ function openFriends(): void {
   showOverlay('lobby', false);
   showOverlay('settings', false);
   showOverlay('profile', false);
-  showOverlay('data', false);
   showOverlay('friends', true);
   void render();
 }
 
-/** 好友面板初始化 (main.ts 调用): tab 绑定 + 首次加载 */
+/** 好友面板初始化 (main.ts 调用): tab 绑定 + 添加/请求操作 */
 export function setupFriends(): void {
   document.getElementById('nav-friends')?.addEventListener('click', openFriends);
   document.getElementById('fr-add-btn')?.addEventListener('click', () => void addFriend());
-  document.getElementById('fr-add-input')?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') void addFriend();
-  });
-  // 未登录先不渲染; 登录状态变化时由设置页 refreshAccountUi 触发 refresh 时再取
+  document.getElementById('fr-add-input')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') void addFriend(); });
 }
