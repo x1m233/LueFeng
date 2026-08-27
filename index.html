@@ -270,8 +270,7 @@
   <div id="topbar" class="lb-top hidden">
     <div class="lb-nav">
       <button class="lb-nav-item nav-tab on" data-tab="lobby" id="nav-lobby">游戏</button>
-      <button class="lb-nav-item nav-tab" data-tab="profile" id="nav-profile">个人主页</button>
-      <button class="lb-nav-item nav-tab" data-tab="data" id="nav-data">个人数据</button>
+      <button class="lb-nav-item nav-tab" data-tab="profile" id="nav-profile">个人中心</button>
       <button class="lb-nav-item nav-tab" data-tab="friends" id="nav-friends">好友</button>
       <button class="lb-nav-item nav-tab" data-tab="settings" id="nav-settings">设置</button>
     </div>
@@ -353,138 +352,123 @@
     </div>
   </div>
   <!-- 个人主页 (AI-01 实装 20260814): 复用共享大厅背景, 横屏一屏六要素 — 身份/最拿手/天梯/成就/战绩/账号操作 -->
+  <!-- 个人中心 (v1.2.8 重置): 左侧二级菜单(个人主页/个人数据/比赛记录) + 右侧仪表盘 -->
   <div id="profile" class="overlay hidden">
-    <div class="pf-layout">
-      <!-- 上行: ① 身份区 | ② 最拿手角色 | ⑤ 战绩概览 -->
-      <div class="pf-row-a">
-        <section class="pf-card pf-id">
-          <div class="pf-head"><span class="pf-head-label">玩家身份</span></div>
-          <div class="pf-id-row">
+    <div class="pc-frame">
+      <!-- 左侧二级菜单 -->
+      <nav class="pc-side">
+        <div class="pc-side-head">个人中心</div>
+        <button class="pc-side-item on" data-pc="overview"><span class="pc-sicon">◈</span>个人主页</button>
+        <button class="pc-side-item" data-pc="stats"><span class="pc-sicon">▤</span>个人数据</button>
+        <button class="pc-side-item" data-pc="matches"><span class="pc-sicon">▦</span>比赛记录</button>
+      </nav>
+      <!-- 右侧内容区 -->
+      <div class="pc-main">
+        <!-- ① 个人主页 -->
+        <section id="pc-overview" class="pc-page on">
+          <div class="pc-ident">
             <img id="pf-avatar" class="pf-avatar hidden" alt="">
-            <div class="pf-id-info">
+            <div class="pc-ident-info">
               <div class="pf-name" id="pf-name">新玩家</div>
               <div class="pf-uid">UID · <span id="pf-uid">--------</span></div>
-              <div class="pf-id-state"><span class="pf-tag" id="pf-state-tag">游客</span></div>
+              <div class="pf-id-state"><span class="pc-tag" id="pf-state-tag">游客</span></div>
+            </div>
+            <div class="pc-ident-right">
+              <div class="pc-tier-name" id="pc-tier">--</div>
+              <div class="pc-tier-sub" id="pc-tier-sub">--</div>
+            </div>
+            <div class="pc-hero-mini">
+              <img id="pf-hero-portrait" alt="最拿手" draggable="false">
+              <div class="pc-hero-meta">
+                <div class="pc-hero-name" id="pf-hero-name">--</div>
+                <div class="pc-hero-sub" id="pf-hero-sub">--</div>
+              </div>
             </div>
           </div>
-          <div class="pf-line" id="pf-state-line">游客模式 · 注册后昵称与战绩多设备同步</div>
-        </section>
-        <section class="pf-card pf-hero">
-          <div class="pf-head"><span class="pf-head-label">最拿手角色</span><span class="pf-tag">按战绩自动计算</span></div>
-          <div class="pf-hero-body">
-            <img id="pf-hero-portrait" alt="英雄立绘" draggable="false">
-            <div class="pf-hero-meta">
-              <div class="pf-hero-name" id="pf-hero-name">武小钧</div>
-              <div class="pf-hero-sub" id="pf-hero-sub">嗜血狂戈 · 使用 128 场 · 胜率 61%</div>
+          <div class="pc-cards">
+            <div class="pc-ring" id="pc-ring-win">
+              <svg viewBox="0 0 80 80" class="pc-ring-svg">
+                <circle class="pc-ring-bg" cx="40" cy="40" r="32"></circle>
+                <circle class="pc-ring-fg pc-ring-fg-win" id="pc-ring-win-fg" cx="40" cy="40" r="32"></circle>
+              </svg>
+              <div class="pc-ring-val" id="pc-ring-win-val">--</div>
+              <div class="pc-ring-k">胜率</div>
+            </div>
+            <div class="pc-ring" id="pc-ring-kills">
+              <svg viewBox="0 0 80 80" class="pc-ring-svg">
+                <circle class="pc-ring-bg" cx="40" cy="40" r="32"></circle>
+                <circle class="pc-ring-fg pc-ring-fg-kill" id="pc-ring-kills-fg" cx="40" cy="40" r="32"></circle>
+              </svg>
+              <div class="pc-ring-val" id="pc-ring-kills-val">--</div>
+              <div class="pc-ring-k">场均击杀</div>
+            </div>
+            <div class="pc-nums">
+              <div class="pc-num"><div class="pc-num-v" id="pc-n-matches">--</div><div class="pc-num-k">总场次</div></div>
+              <div class="pc-num"><div class="pc-num-v gold" id="pc-n-wins">--</div><div class="pc-num-k">胜场</div></div>
+              <div class="pc-num"><div class="pc-num-v red" id="pc-n-kills">--</div><div class="pc-num-k">总击杀</div></div>
+              <div class="pc-num"><div class="pc-num-v blue" id="pc-n-kd">--</div><div class="pc-num-k">K·D</div></div>
             </div>
           </div>
-        </section>
-        <section class="pf-card pf-stats">
-          <div class="pf-head"><span class="pf-head-label">战绩概览</span><span class="pf-tag">示例数据</span></div>
-          <div class="pf-stats-num">248 <em>场胜</em></div>
-          <div class="pf-stats-row">
-            <div class="pf-stat"><div class="pf-stat-v gold">61%</div><div class="pf-stat-k">胜率</div></div>
-            <div class="pf-stat"><div class="pf-stat-v red">1,204</div><div class="pf-stat-k">总击杀</div></div>
-            <div class="pf-stat"><div class="pf-stat-v blue">996</div><div class="pf-stat-k">总助攻</div></div>
+          <div class="pc-bottom">
+            <section class="pc-chart">
+              <div class="pc-sec-head"><span class="pc-sec-label">战绩走势</span><span class="pc-tag" id="pc-chart-tag">近 20 场</span></div>
+              <canvas id="pc-chart-canvas"></canvas>
+            </section>
+            <section class="pc-ach">
+              <div class="pc-sec-head"><span class="pc-sec-label">成就</span><span class="pc-tag" id="pc-ach-count">0/6</span></div>
+              <div class="pc-badges" id="pc-badges"></div>
+            </section>
           </div>
-        </section>
-      </div>
-      <!-- 下行: ③ 天梯 | ④ 成就 | ⑥ 账号操作 | 账号 (游客引导 ⇄ 已登录提示) -->
-      <div class="pf-row-b">
-        <section class="pf-card pf-tier">
-          <div class="pf-head"><span class="pf-head-label">天梯</span><span class="pf-tag">即将上线</span></div>
-          <div class="pf-tier-row">
-            <div class="pf-tier-icon" aria-hidden="true"></div>
-            <div class="pf-tier-info">
-              <div class="pf-tier-name">璀璨段位</div>
-              <div class="pf-tier-score"><b>1450</b> 评分</div>
-            </div>
-          </div>
-          <div class="pf-progress"><div class="pf-progress-fill"></div></div>
-        </section>
-        <section class="pf-card pf-ach">
-          <div class="pf-head"><span class="pf-head-label">成就</span><span class="pf-tag">即将上线</span></div>
-          <div class="pf-badges">
-            <div class="pf-badge on">首战</div>
-            <div class="pf-badge on">三连胜</div>
-            <div class="pf-badge on">终结者</div>
-            <div class="pf-badge"></div>
-            <div class="pf-badge"></div>
-            <div class="pf-badge"></div>
-          </div>
-        </section>
-        <section class="pf-card pf-actions">
-          <div class="pf-head"><span class="pf-head-label">账号操作</span></div>
-          <div class="pf-actions-row">
+          <div class="pc-actions">
             <button class="pf-btn" id="pf-btn-rename">修改昵称</button>
             <button class="pf-btn" id="pf-btn-avatar">上传头像</button>
             <input type="file" id="pf-avatar-file" accept="image/png,image/jpeg,image/webp" class="hidden">
             <button class="pf-btn pf-btn-danger hidden" id="pf-btn-logout">退出登录</button>
+            <button class="pf-btn pf-btn-solid hidden" id="pf-btn-register">注册账号</button>
+            <button class="pf-btn hidden" id="pf-btn-login">登录</button>
           </div>
         </section>
-        <section class="pf-card pf-acct">
-          <div class="pf-head"><span class="pf-head-label">账号</span><span class="pf-tag" id="pf-acct-tag">未绑定</span></div>
-          <div class="pf-guide" id="pf-guide">
-            <button class="pf-btn pf-btn-solid" id="pf-btn-register">注册账号</button>
-            <button class="pf-btn" id="pf-btn-login">登录</button>
+        <!-- ② 个人数据 -->
+        <section id="pc-stats" class="pc-page">
+          <div class="pc-subtabs">
+            <button class="pc-subtab on" data-st="all">全模式</button>
+            <button class="pc-subtab" data-st="1v1">1v1</button>
+            <button class="pc-subtab" data-st="2v2">2v2</button>
           </div>
-          <div class="pf-logged-line hidden" id="pf-logged-line">已登录 · 昵称与战绩多设备同步</div>
+          <div class="pc-cards">
+            <div class="pc-ring" id="pc2-ring-win">
+              <svg viewBox="0 0 80 80" class="pc-ring-svg">
+                <circle class="pc-ring-bg" cx="40" cy="40" r="32"></circle>
+                <circle class="pc-ring-fg pc-ring-fg-win" id="pc2-ring-win-fg" cx="40" cy="40" r="32"></circle>
+              </svg>
+              <div class="pc-ring-val" id="pc2-ring-win-val">--</div><div class="pc-ring-k">胜率</div>
+            </div>
+            <div class="pc-ring" id="pc2-ring-kills">
+              <svg viewBox="0 0 80 80" class="pc-ring-svg">
+                <circle class="pc-ring-bg" cx="40" cy="40" r="32"></circle>
+                <circle class="pc-ring-fg pc-ring-fg-kill" id="pc2-ring-kills-fg" cx="40" cy="40" r="32"></circle>
+              </svg>
+              <div class="pc-ring-val" id="pc2-ring-kills-val">--</div><div class="pc-ring-k">场均击杀</div>
+            </div>
+            <div class="pc-nums">
+              <div class="pc-num"><div class="pc-num-v" id="pc2-n-matches">--</div><div class="pc-num-k">场次</div></div>
+              <div class="pc-num"><div class="pc-num-v gold" id="pc2-n-wins">--</div><div class="pc-num-k">胜场</div></div>
+              <div class="pc-num"><div class="pc-num-v red" id="pc2-n-kills">--</div><div class="pc-num-k">总击杀</div></div>
+              <div class="pc-num"><div class="pc-num-v blue" id="pc2-n-kd">--</div><div class="pc-num-k">K·D</div></div>
+            </div>
+          </div>
+          <section class="pc-herostat">
+            <div class="pc-sec-head"><span class="pc-sec-label">英雄表现</span><span class="pc-tag">按使用场次</span></div>
+            <div class="pc-hero-bars" id="pc-hero-bars"></div>
+          </section>
         </section>
-      </div>
-    </div>
-  </div>
-  <!-- 个人数据页 (v5 战绩/成就; 顶部个人卡片 + 核心数据圆环/数值 + 战绩走势 + 成就墙) -->
-  <div id="data" class="overlay hidden">
-    <div class="dt-layout">
-      <!-- 顶部个人卡片 -->
-      <section class="dt-id">
-        <img id="dt-avatar" class="dt-avatar" alt="" draggable="false">
-        <div class="dt-id-info">
-          <div class="dt-name" id="dt-name">新玩家</div>
-          <div class="dt-uid">UID · <span id="dt-uid">--------</span></div>
-        </div>
-        <div class="dt-id-right">
-          <div class="dt-tag" id="dt-tier-label">--</div>
-          <div class="dt-tier-sub" id="dt-tier-sub">--</div>
-        </div>
-      </section>
-      <!-- 核心数据圆环 + 数值 (真实战绩) -->
-      <div class="dt-main">
-      <section class="dt-rings">
-        <div class="dt-ring" id="dt-ring-win">
-          <svg viewBox="0 0 80 80" class="dt-ring-svg">
-            <circle class="dt-ring-bg" cx="40" cy="40" r="32"></circle>
-            <circle class="dt-ring-fg dt-ring-fg-win" id="dt-ring-win-fg" cx="40" cy="40" r="32"></circle>
-          </svg>
-          <div class="dt-ring-val" id="dt-ring-win-val">--</div>
-          <div class="dt-ring-k">胜率</div>
-        </div>
-        <div class="dt-ring" id="dt-ring-kills">
-          <svg viewBox="0 0 80 80" class="dt-ring-svg">
-            <circle class="dt-ring-bg" cx="40" cy="40" r="32"></circle>
-            <circle class="dt-ring-fg dt-ring-fg-kill" id="dt-ring-kills-fg" cx="40" cy="40" r="32"></circle>
-          </svg>
-          <div class="dt-ring-val" id="dt-ring-kills-val">--</div>
-          <div class="dt-ring-k">场均击杀</div>
-        </div>
-        <div class="dt-nums">
-          <div class="dt-num"><div class="dt-num-v" id="dt-n-matches">--</div><div class="dt-num-k">总场次</div></div>
-          <div class="dt-num"><div class="dt-num-v gold" id="dt-n-wins">--</div><div class="dt-num-k">胜场</div></div>
-          <div class="dt-num"><div class="dt-num-v red" id="dt-n-kills">--</div><div class="dt-num-k">总击杀</div></div>
-        </div>
-      </section>
-      <!-- 战绩走势曲线 (近 20 场胜负) -->
-      <section class="dt-chart">
-        <div class="dt-head"><span class="dt-head-label">战绩走势</span><span class="dt-tag" id="dt-chart-tag">近 20 场</span></div>
-        <div class="dt-chart-body">
-          <canvas id="dt-chart-canvas"></canvas>
-        </div>
-      </section>
-      <!-- 成就/勋章墙 -->
-      <section class="dt-ach">
-        <div class="dt-head"><span class="dt-head-label">成就</span><span class="dt-tag" id="dt-ach-count">0/6</span></div>
-        <div class="dt-badges" id="dt-badges"></div>
-      </section>
+        <!-- ③ 比赛记录 -->
+        <section id="pc-matches" class="pc-page">
+          <div class="pc-sec-head"><span class="pc-sec-label">近 10 场评分变化</span><span class="pc-tag" id="pc-match-tag">--</span></div>
+          <canvas id="pc-match-canvas"></canvas>
+          <div class="pc-sec-head"><span class="pc-sec-label">对局记录</span><span class="pc-tag" id="pc-match-count">0 场</span></div>
+          <div class="pc-table" id="pc-table"></div>
+        </section>
       </div>
     </div>
   </div>

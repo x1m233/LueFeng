@@ -1,0 +1,105 @@
+/* 个人中心 (v1.2.8 重置): 左侧二级菜单 + 右侧仪表盘 — 横屏沉浸一屏, 跟随主题, 无滚动兜底 */
+#profile .pc-frame {
+  position: absolute; inset: 0; padding: 0;
+  display: flex; min-height: 0; overflow: hidden;
+}
+
+/* ---- 左侧二级菜单 ---- */
+#profile .pc-side {
+  flex: none; width: 21%; max-width: 210px; min-width: 150px;
+  padding: 3vh 12px; display: flex; flex-direction: column; gap: 6px;
+  background: rgba(var(--text-muted-rgb), 0.05); border-right: 1px solid var(--border);
+}
+#profile .pc-side-head {
+  font-family: var(--font-heading); font-weight: 800; font-size: 0.85rem; letter-spacing: 0.18em;
+  color: var(--text-primary); margin-bottom: 8px; padding-left: 10px; border-left: 4px solid var(--primary);
+}
+#profile .pc-side-item {
+  display: flex; align-items: center; gap: 8px; padding: 11px 12px;
+  font-family: var(--font-heading); font-weight: 700; font-size: 0.8rem; letter-spacing: 0.1em;
+  color: var(--text-muted); background: transparent; border: 1px solid transparent; cursor: pointer;
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%);
+}
+#profile .pc-side-item:hover { color: var(--text-primary); background: rgba(var(--text-muted-rgb), 0.08); }
+#profile .pc-side-item.on {
+  color: #fff; background: linear-gradient(90deg, rgba(var(--primary-rgb, 255,82,82), 0.9), rgba(var(--primary-rgb, 255,82,82), 0.55));
+  border-color: transparent;
+}
+#profile .pc-sicon { font-size: 0.9rem; line-height: 1; }
+
+/* ---- 右侧内容区 ---- */
+#profile .pc-main { flex: 1; min-width: 0; padding: 2vh 2.6vw 2vh; display: flex; min-height: 0; }
+#profile .pc-page { flex: 1; min-width: 0; display: none; flex-direction: column; gap: 10px; min-height: 0; }
+#profile .pc-page.on { display: flex; }
+
+/* 身份牌 */
+#profile .pc-ident {
+  display: flex; align-items: center; gap: 14px; padding: 10px 14px; flex: none;
+  background: rgba(var(--text-muted-rgb), 0.05); border: 1px solid var(--border);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+}
+#profile .pc-ident .pf-avatar { width: 54px; height: 54px; border-radius: 10px; object-fit: cover; border: 1px solid var(--border); }
+#profile .pc-ident-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+#profile .pc-ident-info .pf-name { font-family: var(--font-heading); font-weight: 800; font-size: 1.05rem; color: var(--text-primary); }
+#profile .pc-ident-info .pf-uid { font-family: var(--font-data); font-size: 0.66rem; color: var(--text-muted); letter-spacing: 0.08em; }
+#profile .pc-ident-right { flex: none; text-align: right; }
+#profile .pc-tier-name { font-family: var(--font-heading); font-weight: 800; font-size: 1.1rem; color: var(--primary); }
+#profile .pc-tier-sub { font-family: var(--font-data); font-size: 0.62rem; color: var(--text-muted); }
+#profile .pc-hero-mini { flex: none; display: flex; align-items: center; gap: 8px; }
+#profile .pc-hero-mini img { width: 46px; height: 46px; border-radius: 8px; object-fit: cover; }
+#profile .pc-hero-meta { display: flex; flex-direction: column; }
+#profile .pc-hero-name { font-family: var(--font-heading); font-weight: 700; font-size: 0.8rem; color: var(--text-primary); }
+#profile .pc-hero-sub { font-family: var(--font-data); font-size: 0.58rem; color: var(--text-muted); }
+#profile .pc-tag { font-family: var(--font-data); font-size: 0.58rem; letter-spacing: 0.08em; color: var(--text-muted); border: 1px solid var(--border); padding: 2px 7px; clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%); }
+
+/* 圆环 + 数值卡 */
+#profile .pc-cards { display: flex; align-items: center; gap: 14px; flex: none; }
+#profile .pc-ring { position: relative; width: 96px; height: 96px; flex: none; text-align: center; }
+#profile .pc-ring-svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+#profile .pc-ring-bg { fill: none; stroke: rgba(var(--text-muted-rgb), 0.22); stroke-width: 7; }
+#profile .pc-ring-fg { fill: none; stroke-width: 7; stroke-linecap: round; }
+#profile .pc-ring-fg-win { stroke: var(--score); }
+#profile .pc-ring-fg-kill { stroke: var(--primary); }
+#profile .pc-ring-val { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: var(--font-data); font-weight: 700; font-size: 1.15rem; color: var(--text-primary); }
+#profile .pc-ring-k { font-size: 0.62rem; color: var(--text-muted); margin-top: 4px; font-family: var(--font-data); }
+#profile .pc-nums { flex: 1; display: flex; flex-wrap: wrap; gap: 8px 14px; }
+#profile .pc-num { min-width: 56px; }
+#profile .pc-num-v { font-family: var(--font-data); font-weight: 700; font-size: 1.2rem; color: var(--text-primary); }
+#profile .pc-num-v.gold { color: #ffd15c; } #profile .pc-num-v.red { color: #ff6b6b; } #profile .pc-num-v.blue { color: #58c4ff; }
+#profile .pc-num-k { font-size: 0.6rem; color: var(--text-muted); font-family: var(--font-data); }
+
+/* 走势 + 成就 */
+#profile .pc-bottom { flex: 1; display: flex; gap: 12px; min-height: 0; }
+#profile .pc-chart, #profile .pc-ach { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; background: rgba(var(--text-muted-rgb), 0.04); border: 1px solid var(--border); padding: 10px; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%); }
+#profile .pc-sec-head { display: flex; align-items: center; justify-content: space-between; }
+#profile .pc-sec-label { font-family: var(--font-heading); font-weight: 800; font-size: 0.72rem; letter-spacing: 0.14em; color: var(--text-primary); }
+#profile .pc-chart canvas { flex: 1; min-height: 0; width: 100%; }
+#profile .pc-badges { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; align-content: start; }
+#profile .pc-badge { border: 1px solid var(--border); padding: 6px 4px; text-align: center; font-size: 0.62rem; color: var(--text-muted); font-family: var(--font-data); }
+#profile .pc-badge.on { color: var(--primary); border-color: var(--primary); background: rgba(255,82,82,0.08); }
+
+/* 个人数据页: 模式子tab + 英雄分布 */
+#profile .pc-subtabs { display: flex; gap: 8px; flex: none; }
+#profile .pc-subtab { padding: 6px 16px; font-family: var(--font-heading); font-weight: 700; font-size: 0.72rem; letter-spacing: 0.1em; color: var(--text-muted); background: transparent; border: 1px solid var(--border); cursor: pointer; clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%); }
+#profile .pc-subtab.on { color: #fff; background: var(--primary); border-color: transparent; }
+#profile .pc-herostat { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; background: rgba(var(--text-muted-rgb), 0.04); border: 1px solid var(--border); padding: 10px; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%); }
+#profile .pc-hero-bars { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+#profile .pc-hbar { display: grid; grid-template-columns: 30px 1fr 70px; gap: 10px; align-items: center; }
+#profile .pc-hbar-ic { width: 26px; height: 26px; border-radius: 6px; object-fit: cover; }
+#profile .pc-hbar-track { height: 13px; background: rgba(var(--text-muted-rgb), 0.14); border-radius: 3px; overflow: hidden; }
+#profile .pc-hbar-fill { height: 100%; background: linear-gradient(90deg, var(--primary), var(--score)); border-radius: 3px; }
+#profile .pc-hbar-num { font-family: var(--font-data); font-size: 0.66rem; color: var(--text-muted); text-align: right; }
+
+/* 比赛记录页: 折线 + 表格 */
+#profile .pc-match-canvas { flex: none; height: 90px; width: 100%; }
+#profile .pc-table { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 4px; }
+#profile .pc-trow { display: grid; grid-template-columns: 82px 46px 52px 1fr 1fr 60px; gap: 6px; padding: 6px 10px; align-items: center; font-family: var(--font-data); font-size: 0.66rem; color: var(--text-primary); background: rgba(var(--text-muted-rgb), 0.05); border: 1px solid var(--border); }
+#profile .pc-trow.pchead { color: var(--text-muted); font-size: 0.6rem; background: transparent; border: none; }
+#profile .pc-twin { color: var(--score); } #profile .pc-tlose { color: var(--primary); }
+#profile .pc-empty { text-align: center; color: var(--text-muted); font-family: var(--font-data); font-size: 0.72rem; padding: 16px 0; }
+
+/* 账号操作 (个人主页页脚) */
+#profile .pc-actions { display: flex; gap: 8px; flex: none; flex-wrap: wrap; }
+#profile .pf-btn { padding: 7px 14px; font-family: var(--font-heading); font-weight: 700; font-size: 0.72rem; letter-spacing: 0.08em; color: var(--text-primary); background: rgba(var(--text-muted-rgb), 0.1); border: 1px solid var(--border); cursor: pointer; clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%); }
+#profile .pf-btn-solid { background: var(--primary); color: #fff; border-color: transparent; }
+#profile .pf-btn-danger { color: #ff5c5c; border-color: rgba(255,92,92,0.5); }

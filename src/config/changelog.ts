@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '1.2.7';
+export const CURRENT_VERSION = '1.2.8';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,17 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '1.2.8',
+    title: '个人中心全新改版',
+    items: [
+      '全新个人中心：左侧菜单（个人主页/个人数据/比赛记录）一屏装下',
+      '个人主页：身份牌 + 胜率/场均击杀圆环 + 场次/胜场/击杀/K·D + 战绩走势 + 成就 + 最拿手英雄',
+      '个人数据：按 全模式/1v1/2v2 查看战绩，英雄表现一目了然',
+      '比赛记录：近 10 场净胜走势 + 对局明细表（日期/模式/胜负/击杀/K·D）',
+      '最拿手英雄按真实战绩自动统计',
+    ],
+  },
   {
     version: '1.2.7',
     title: '战绩补全：击杀比（K/D）上线',

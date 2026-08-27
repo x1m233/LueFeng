@@ -322,11 +322,11 @@ export class AuthDb {
   }
 
   /** 近 N 场对局历史 (倒序) */
-  getMatchHistory(userId: number, limit = 20): { mode: string; heroId: string | null; result: string; kills: number; createdAt: number }[] {
+  getMatchHistory(userId: number, limit = 20): { mode: string; heroId: string | null; result: string; kills: number; deaths: number; createdAt: number }[] {
     const rows = this.db
-      .prepare('SELECT mode, hero_id, result, kills, created_at FROM match_history WHERE user_id = ? ORDER BY id DESC LIMIT ?')
-      .all(userId, limit) as { mode: string; hero_id: string | null; result: string; kills: number; created_at: number }[];
-    return rows.map((r) => ({ mode: r.mode, heroId: r.hero_id, result: r.result, kills: r.kills, createdAt: r.created_at }));
+      .prepare('SELECT mode, hero_id, result, kills, deaths, created_at FROM match_history WHERE user_id = ? ORDER BY id DESC LIMIT ?')
+      .all(userId, limit) as { mode: string; hero_id: string | null; result: string; kills: number; deaths: number; created_at: number }[];
+    return rows.map((r) => ({ mode: r.mode, heroId: r.hero_id, result: r.result, kills: r.kills, deaths: r.deaths, createdAt: r.created_at }));
   }
 
   /** 战绩汇总 (核心数据圆环/数值用; 只统计已结束对局) */
