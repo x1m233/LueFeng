@@ -271,6 +271,7 @@
     <div class="lb-nav">
       <button class="lb-nav-item nav-tab on" data-tab="lobby" id="nav-lobby">游戏</button>
       <button class="lb-nav-item nav-tab" data-tab="profile" id="nav-profile">个人主页</button>
+      <button class="lb-nav-item nav-tab" data-tab="data" id="nav-data">个人数据</button>
       <button class="lb-nav-item nav-tab" data-tab="settings" id="nav-settings">设置</button>
     </div>
     <div class="lb-user" id="topbar-user">
@@ -428,6 +429,61 @@
           </div>
           <div class="pf-logged-line hidden" id="pf-logged-line">已登录 · 昵称与战绩多设备同步</div>
         </section>
+      </div>
+    </div>
+  </div>
+  <!-- 个人数据页 (v5 战绩/成就; 顶部个人卡片 + 核心数据圆环/数值 + 战绩走势 + 成就墙) -->
+  <div id="data" class="overlay hidden">
+    <div class="dt-layout">
+      <!-- 顶部个人卡片 -->
+      <section class="dt-id">
+        <img id="dt-avatar" class="dt-avatar" alt="" draggable="false">
+        <div class="dt-id-info">
+          <div class="dt-name" id="dt-name">新玩家</div>
+          <div class="dt-uid">UID · <span id="dt-uid">--------</span></div>
+        </div>
+        <div class="dt-id-right">
+          <div class="dt-tag" id="dt-tier-label">--</div>
+          <div class="dt-tag dt-tag-ghost">结算后战绩实时更新</div>
+        </div>
+      </section>
+      <!-- 核心数据圆环 + 数值 (真实战绩) -->
+      <div class="dt-main">
+      <section class="dt-rings">
+        <div class="dt-ring" id="dt-ring-win">
+          <svg viewBox="0 0 80 80" class="dt-ring-svg">
+            <circle class="dt-ring-bg" cx="40" cy="40" r="32"></circle>
+            <circle class="dt-ring-fg dt-ring-fg-win" id="dt-ring-win-fg" cx="40" cy="40" r="32"></circle>
+          </svg>
+          <div class="dt-ring-val" id="dt-ring-win-val">--</div>
+          <div class="dt-ring-k">胜率</div>
+        </div>
+        <div class="dt-ring" id="dt-ring-kills">
+          <svg viewBox="0 0 80 80" class="dt-ring-svg">
+            <circle class="dt-ring-bg" cx="40" cy="40" r="32"></circle>
+            <circle class="dt-ring-fg dt-ring-fg-kill" id="dt-ring-kills-fg" cx="40" cy="40" r="32"></circle>
+          </svg>
+          <div class="dt-ring-val" id="dt-ring-kills-val">--</div>
+          <div class="dt-ring-k">场均击杀</div>
+        </div>
+        <div class="dt-nums">
+          <div class="dt-num"><div class="dt-num-v" id="dt-n-matches">--</div><div class="dt-num-k">总场次</div></div>
+          <div class="dt-num"><div class="dt-num-v gold" id="dt-n-wins">--</div><div class="dt-num-k">胜场</div></div>
+          <div class="dt-num"><div class="dt-num-v red" id="dt-n-kills">--</div><div class="dt-num-k">总击杀</div></div>
+        </div>
+      </section>
+      <!-- 战绩走势曲线 (近 20 场胜负) -->
+      <section class="dt-chart">
+        <div class="dt-head"><span class="dt-head-label">战绩走势</span><span class="dt-tag" id="dt-chart-tag">近 20 场</span></div>
+        <div class="dt-chart-body">
+          <canvas id="dt-chart-canvas"></canvas>
+        </div>
+      </section>
+      <!-- 成就/勋章墙 -->
+      <section class="dt-ach">
+        <div class="dt-head"><span class="dt-head-label">成就</span><span class="dt-tag" id="dt-ach-count">0/6</span></div>
+        <div class="dt-badges" id="dt-badges"></div>
+      </section>
       </div>
     </div>
   </div>

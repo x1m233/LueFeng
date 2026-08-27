@@ -61,6 +61,23 @@ const MIGRATIONS: string[] = [
   `ALTER TABLE users ADD COLUMN avatar TEXT`,
   '-- v4: token 过期 (expires_at, 滑动续期)',
   `ALTER TABLE sessions ADD COLUMN expires_at INTEGER`,
+  '-- v5: 战绩系统 (对局历史 + 成就解锁)',
+  `CREATE TABLE IF NOT EXISTS match_history (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    INTEGER NOT NULL REFERENCES users(id),
+    mode       TEXT NOT NULL,
+    hero_id    TEXT,
+    result     TEXT NOT NULL,
+    kills      INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_match_history_user ON match_history(user_id, created_at)`,
+  `CREATE TABLE IF NOT EXISTS user_achievements (
+    user_id     INTEGER NOT NULL REFERENCES users(id),
+    ach_id      TEXT NOT NULL,
+    unlocked_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, ach_id)
+  )`,
 ];
 
 export class AuthDb {
@@ -204,10 +221,17 @@ export class AuthDb {
     this.db.prepare('UPDATE users SET uid = ? WHERE id = ?').run(uid, userId);
   }
 
-  /** 删除用户档案: 用户 + 全部会话; 返回原头像相对路径 (供 admin 清理头像文件) */
+  /** 删除用户全部子表数据 (sessions + v5 战绩/成就) — 须在删 users 前调用 (外键约束) */
+  private deleteUserChildren(userId: number): void {
+    this.db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId);
+    this.db.prepare('DELETE FROM match_history WHERE user_id = ?').run(userId);
+    this.db.prepare('DELETE FROM user_achievements WHERE user_id = ?').run(userId);
+  }
+
+  /** 删除用户档案: 用户 + 全部会话 + v5 战绩/成就; 返回原头像相对路径 (供 admin 清理头像文件) */
   deleteUser(userId: number): string | null {
     const u = this.getUser(userId);
-    this.db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId);
+    this.deleteUserChildren(userId);
     this.db.prepare('DELETE FROM users WHERE id = ?').run(userId);
     return u?.avatar ?? null;
   }
@@ -224,7 +248,7 @@ export class AuthDb {
       .prepare('SELECT id, avatar FROM users WHERE account IS NULL AND COALESCE(last_login_at, created_at) < ?')
       .all(cutoff) as { id: number; avatar: string | null }[];
     for (const r of rows) {
-      this.db.prepare('DELETE FROM sessions WHERE user_id = ?').run(r.id);
+      this.deleteUserChildren(r.id);
       this.db.prepare('DELETE FROM users WHERE id = ?').run(r.id);
     }
     return { removed: rows.length, avatars: rows.filter((r) => r.avatar?.startsWith('avatars/')).map((r) => r.avatar!) };
@@ -268,4 +292,115 @@ export class AuthDb {
   close(): void {
     this.db.close();
   }
+
+  // ===== 战绩系统 (v5) =====
+
+  /** 写一局对局历史 (战绩系统; result: win|lose|draw) */
+  recordMatch(userId: number, opts: { mode: '1v1' | '2v2'; heroId: string | null; result: 'win' | 'lose' | 'draw'; kills: number }): void {
+    this.db
+      .prepare('INSERT INTO match_history (user_id, mode, hero_id, result, kills, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(userId, opts.mode, opts.heroId ?? null, opts.result, Math.max(0, Math.floor(opts.kills)), Date.now());
+  }
+
+  /** 近 N 场对局历史 (倒序) */
+  getMatchHistory(userId: number, limit = 20): { mode: string; heroId: string | null; result: string; kills: number; createdAt: number }[] {
+    const rows = this.db
+      .prepare('SELECT mode, hero_id, result, kills, created_at FROM match_history WHERE user_id = ? ORDER BY id DESC LIMIT ?')
+      .all(userId, limit) as { mode: string; hero_id: string | null; result: string; kills: number; created_at: number }[];
+    return rows.map((r) => ({ mode: r.mode, heroId: r.hero_id, result: r.result, kills: r.kills, createdAt: r.created_at }));
+  }
+
+  /** 战绩汇总 (核心数据圆环/数值用; 只统计已结束对局) */
+  getMatchSummary(userId: number): { matches: number; wins: number; losses: number; draws: number; kills: number; winRate: number; avgKills: number } {
+    const r = this.db
+      .prepare(`SELECT COUNT(*) matches,
+        SUM(CASE WHEN result = 'win' THEN 1 ELSE 0 END) wins,
+        SUM(CASE WHEN result = 'lose' THEN 1 ELSE 0 END) losses,
+        SUM(CASE WHEN result = 'draw' THEN 1 ELSE 0 END) draws,
+        SUM(kills) kills
+        FROM match_history WHERE user_id = ?`)
+      .get(userId) as { matches: number; wins: number | null; losses: number | null; draws: number | null; kills: number | null };
+    const m = r.matches;
+    const wins = r.wins ?? 0;
+    const kills = r.kills ?? 0;
+    return {
+      matches: m,
+      wins,
+      losses: r.losses ?? 0,
+      draws: r.draws ?? 0,
+      kills,
+      winRate: m > 0 ? wins / m : 0,
+      avgKills: m > 0 ? kills / m : 0,
+    };
+  }
+
+  /** 计算 5 连胜 (用于成就; 从近到远扫描) */
+  private currentWinStreak(userId: number): number {
+    const rows = this.db.prepare('SELECT result FROM match_history WHERE user_id = ? ORDER BY id DESC LIMIT 50').all(userId) as { result: string }[];
+    let streak = 0;
+    for (const r of rows) {
+      if (r.result === 'win') streak++;
+      else if (r.result === 'lose') break;
+      // draw: 不断连胜亦不清零 (连续获胜夹平局仍算连续)
+    }
+    return streak;
+  }
+
+  /** 成就判定 (在 recordMatch 后调用): 写入新达成成就, 返回本次新增 + 全部已达成 */
+  evaluateAchievements(userId: number): { newly: AchievementDef[]; unlocked: AchievementDef[] } {
+    const s = this.getMatchSummary(userId);
+    const streak = this.currentWinStreak(userId);
+    const met = new Set<string>();
+    if (s.matches >= 1) met.add('first_match');
+    if (s.wins >= 1) met.add('first_win');
+    if (s.wins >= 10) met.add('wins_10');
+    if (s.wins >= 50) met.add('wins_50');
+    if (s.matches >= 100) met.add('matches_100');
+    if (streak >= 5) met.add('streak_5');
+
+    const already = new Set(
+      (this.db.prepare('SELECT ach_id FROM user_achievements WHERE user_id = ?').all(userId) as { ach_id: string }[]).map((r) => r.ach_id),
+    );
+    const now = Date.now();
+    const newly: AchievementDef[] = [];
+    for (const def of ACHIEVEMENTS) {
+      if (met.has(def.id) && !already.has(def.id)) {
+        this.db.prepare('INSERT INTO user_achievements (user_id, ach_id, unlocked_at) VALUES (?, ?, ?)').run(userId, def.id, now);
+        newly.push(def);
+      }
+    }
+    const unlocked = ACHIEVEMENTS.filter((a) => met.has(a.id)).map((a) => ({
+      ...a,
+      unlockedAt: already.has(a.id)
+        ? (this.db.prepare('SELECT unlocked_at FROM user_achievements WHERE user_id = ? AND ach_id = ?').get(userId, a.id) as { unlocked_at: number }).unlocked_at
+        : now,
+    }));
+    return { newly, unlocked };
+  }
+
+  /** 全部已达成成就 (个人数据 tab 展示) */
+  listAchievements(userId: number): (AchievementDef & { unlockedAt: number })[] {
+    const rows = this.db
+      .prepare('SELECT ach_id, unlocked_at FROM user_achievements WHERE user_id = ?')
+      .all(userId) as { ach_id: string; unlocked_at: number }[];
+    const byId = new Map(rows.map((r) => [r.ach_id, r.unlocked_at]));
+    return ACHIEVEMENTS.filter((a) => byId.has(a.id)).map((a) => ({ ...a, unlockedAt: byId.get(a.id)! }));
+  }
 }
+
+/** 成就定义表 (v5): 新增成就在此追加 (id 唯一) */
+export interface AchievementDef {
+  id: string;
+  title: string;
+  desc: string;
+  icon: string; // CSS 类 / emoji
+}
+
+export const ACHIEVEMENTS: AchievementDef[] = [
+  { id: 'first_match', title: '初上战场', desc: '完成第一场对局', icon: '🎮' },
+  { id: 'first_win', title: '首胜', desc: '赢得第一场对局', icon: '🏆' },
+  { id: 'wins_10', title: '十胜', desc: '累计赢得 10 场对局', icon: '🥇' },
+  { id: 'wins_50', title: '五十胜', desc: '累计赢得 50 场对局', icon: '👑' },
+  { id: 'matches_100', title: '百战老兵', desc: '累计完成 100 场对局', icon: '⚔️' },
+  { id: 'streak_5', title: '五连胜', desc: '连续赢得 5 场对局', icon: '🔥' },
+];

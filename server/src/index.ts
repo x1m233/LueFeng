@@ -225,6 +225,47 @@ async function handleAvatarUpload(req: IncomingMessage, res: ServerResponse): Pr
   }
 }
 
+// v5 战绩/成就查询: GET /api/profile?token=xxx → 汇总 + 近 20 场 + 成就 (token 鉴权, 未登录返回 401)
+async function handleProfileQuery(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  try {
+    const q = new URLSearchParams((req.url ?? '').split('?')[1] ?? '');
+    const token = (q.get('token') ?? '').slice(0, 128);
+    if (!token) {
+      res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: '未登录' }));
+      return;
+    }
+    const sess = authDb.findSession(token);
+    if (!sess || (sess.expiresAt !== null && sess.expiresAt < Date.now())) {
+      res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: '登录已过期' }));
+      return;
+    }
+    const user = authDb.getUser(sess.userId);
+    if (!user) {
+      res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: '用户不存在' }));
+      return;
+    }
+    const summary = authDb.getMatchSummary(sess.userId);
+    const history = authDb.getMatchHistory(sess.userId, 20);
+    const achievements = authDb.listAchievements(sess.userId);
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify({
+      nickname: user.nickname,
+      uid: user.uid,
+      avatar: user.avatar,
+      summary,
+      history,
+      achievements,
+    }));
+  } catch (e) {
+    console.error('[profile] 查询失败', e);
+    res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({ error: 'internal_error' }));
+  }
+}
+
 // v1.2.1 游客孤儿数据清理: 启动时 + 每 6 小时 (未绑定账号且 7 天未活跃的游客行 + 头像文件)
 const ORPHAN_GUEST_MS = 7 * 24 * 3600 * 1000;
 function cleanupOrphans(): void {
@@ -256,7 +297,7 @@ const authDbPath = process.env.AUTH_DB_PATH || resolve(SRC_DIR, '..', 'data', 'u
 const AVATAR_DIR = resolve(SRC_DIR, '..', 'data', 'avatars'); // v1.1.0 头像存储
 const authDb = new AuthDb(authDbPath);
 const auth = new AuthService(authDb);
-const matchmaking = new Matchmaking(auth);
+const matchmaking = new Matchmaking(auth, authDb);
 // v1.1.0 管理后台: 独立端口 + 管理员密码 (env ADMIN_PASSWORD 或 data/admin.pass 文件; 均无则跳过)
 {
   let adminPassword = process.env.ADMIN_PASSWORD ?? '';
@@ -278,6 +319,11 @@ for (const cfg of PORTS) {
     // v1.1.0 头像上传 (POST /api/avatar) — 独立于静态服务
     if (req.method === 'POST' && (req.url ?? '').startsWith('/api/avatar')) {
       void handleAvatarUpload(req, res);
+      return;
+    }
+    // v5 战绩/成就查询 (GET /api/profile)
+    if (req.method === 'GET' && (req.url ?? '').startsWith('/api/profile')) {
+      void handleProfileQuery(req, res);
       return;
     }
     makeHandler(distDir)(req, res);

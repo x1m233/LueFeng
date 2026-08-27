@@ -20,6 +20,7 @@ import type { MapId } from '../../src/core/MapDef';
 import { PROTOCOL_VERSION } from '../../src/net/protocol';
 import type { C2S, PlayerInfo, S2C } from '../../src/net/protocol';
 import type { AuthService } from './auth';
+import type { AuthDb } from './db';
 
 const PING_MS = 10_000;       // 服务器 ping 间隔
 const SCAN_MS = 1_000;        // 失联/宽限扫描粒度
@@ -90,9 +91,12 @@ export class Matchmaking {
   private pingSeq = 0;
   /** v1.0.0 账号系统: 鉴权服务引用 (昵称变化 → 大厅名单同步) */
   private auth: AuthService;
+  /** v5 战绩系统: 对局结束时落库 + 成就判定 */
+  private db: AuthDb;
 
-  constructor(auth: AuthService) {
+  constructor(auth: AuthService, db: AuthDb) {
     this.auth = auth;
+    this.db = db;
     // 鉴权/登录/改昵称后同步大厅玩家名 + 广播
     auth.onNameChange = (ws, nickname) => {
       const p = this.players.get(ws);
@@ -184,7 +188,7 @@ export class Matchmaking {
       this.send(ws, { type: 'room_not_found' });
       return;
     }
-    const rp: RoomPlayer = { id: p.id, ws, name: p.name, heroId: hero, slot: 0, lastSeen: Date.now() };
+    const rp: RoomPlayer = { id: p.id, ws, name: p.name, heroId: hero, slot: 0, lastSeen: Date.now(), userId: this.auth.getState(ws)?.userId ?? null };
     const slot = room.addPlayer(rp);
     if (slot === null) {
       this.send(ws, { type: 'room_full' });
@@ -341,7 +345,7 @@ export class Matchmaking {
       this.send(p.ws, { type: 'error', code: 'rooms_full', message: '房间已满，请稍后再试' });
       return;
     }
-    const host: RoomPlayer = { id: p.id, ws: p.ws, name: p.name, heroId, slot: 0, lastSeen: Date.now() };
+    const host: RoomPlayer = { id: p.id, ws: p.ws, name: p.name, heroId, slot: 0, lastSeen: Date.now(), userId: this.auth.getState(p.ws)?.userId ?? null };
     const room = new Room(roomId, mapId, host, mode);
     room.onEnd = (r) => this.onRoomEnd(r);
     this.rooms.set(roomId, room);
@@ -380,7 +384,7 @@ export class Matchmaking {
       for (const q of pool.slice(1)) {
         const pl = this.byId.get(q.playerId);
         if (!pl) continue;
-        const rp: RoomPlayer = { id: pl.id, ws: pl.ws, name: pl.name, heroId: q.heroId, slot: 0, lastSeen: Date.now() };
+        const rp: RoomPlayer = { id: pl.id, ws: pl.ws, name: pl.name, heroId: q.heroId, slot: 0, lastSeen: Date.now(), userId: this.auth.getState(pl.ws)?.userId ?? null };
         const slot = room.addPlayer(rp);
         if (slot === null) continue;
         this.session.set(pl.id, { roomId: room.id, slot });
@@ -404,6 +408,16 @@ export class Matchmaking {
       this.session.delete(pid);
       const p = this.byId.get(pid);
       if (p) p.room = undefined;
+    }
+    // v5 战绩: 落库每玩家对局记录 + 判定成就 (仅登录玩家; 未登录跳过)
+    for (const rec of room.lastRecords) {
+      if (rec.userId == null) continue;
+      try {
+        this.db.recordMatch(rec.userId, { mode: rec.mode, heroId: rec.heroId, result: rec.result, kills: rec.kills });
+        this.db.evaluateAchievements(rec.userId);
+      } catch (e) {
+        console.error(`[战绩] 落库失败 user=${rec.userId}`, e);
+      }
     }
     this.rooms.delete(room.id);
     this.broadcastPlayers();

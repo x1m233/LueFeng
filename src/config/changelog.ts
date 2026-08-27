@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '1.2.2';
+export const CURRENT_VERSION = '1.2.3';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,15 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '1.2.3',
+    title: '个人数据页：战绩与成就实装',
+    items: [
+      '顶栏新增「个人数据」标签页：胜率、场均击杀、近 20 场胜负走势一目了然',
+      '成就系统上线：首战、首胜、十胜、五十胜、百战、五连胜，达成自动解锁',
+      '战绩真实记录自服务器对局，掉线判负同样计入，绝不掺水',
+    ],
+  },
   {
     version: '1.2.2',
     title: '安全加固：登录凭证有效期',

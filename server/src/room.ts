@@ -15,6 +15,15 @@ import type { HeroId } from '../../src/core/types';
 import type { MapId } from '../../src/core/MapDef';
 import type { NetEvent, NetGameSnap, NetMatchHero, NetRoomPlayer, NetSnap2v2, S2C } from '../../src/net/protocol';
 
+/** v5 战绩: 单玩家一局的落库数据 (Room.finish 计算, matchmaking.onRoomEnd 写入) */
+export interface MatchRecord {
+  userId: number | null;
+  mode: '1v1' | '2v2';
+  heroId: HeroId;
+  result: 'win' | 'lose' | 'draw';
+  kills: number;
+}
+
 const TICK_MS = 1000 / 64; // 64Hz 权威模拟
 /** 快照广播: 每 N tick 一次 (64Hz → 32Hz) */
 const SNAPSHOT_EVERY_TICKS = 2;
@@ -39,6 +48,8 @@ export interface RoomPlayer {
   heroId: HeroId;
   slot: number;
   lastSeen: number;
+  /** v5 战绩: users.id (未登录玩家为 null, 不计战绩) */
+  userId: number | null;
 }
 /** 1v1 快照按红方视角翻转事件 (对齐 Rust flip_event: 名字互换 + team/side 翻转; pickup 不变) */
 function flipEvent(e: NetEvent): NetEvent {
@@ -78,6 +89,8 @@ export class Room {
   ended = false;
   /** 对局结束回调 (matchmaking 用于清理会话/广播玩家列表) */
   onEnd?: (room: Room) => void;
+  /** v5 战绩: finish 时算好的每玩家落库记录 (供 onEnd 读取, 非登录玩家为 null userId) */
+  lastRecords: MatchRecord[] = [];
 
   constructor(id: string, mapId: MapId, host: RoomPlayer, mode: '1v1' | '2v2') {
     this.id = id;
@@ -212,16 +225,26 @@ export class Room {
         totalDamage: sim.totalDamage,
         kills: sim.personalKills,
       };
+      this.lastRecords = [];
       for (let i = 0; i < 4; i++) {
         const p = this.players[i];
         if (!p) continue;
         this.sendTo(i, msg);
+        const team = i < 2 ? 'blue' : 'red';
+        this.lastRecords.push({
+          userId: p.userId,
+          mode: '2v2',
+          heroId: p.heroId,
+          result: winnerTeam === 'draw' ? 'draw' : winnerTeam === team ? 'win' : 'lose',
+          kills: sim.personalKills[i] ?? 0,
+        });
       }
     } else {
       // 1v1: 按玩家视角个性化 (槽0 蓝=player 视角; 槽1 红=player 视角, 胜者/比分翻转)
       const sim = this.sim as MatchSim;
       const pk = sim.match.playerKills;
       const ek = sim.match.enemyKills;
+      this.lastRecords = [];
       for (let i = 0; i < 4; i++) {
         const p = this.players[i];
         if (!p || i >= 2) continue;
@@ -231,6 +254,13 @@ export class Room {
         const playerKills = i === 0 ? pk : ek;
         const enemyKills = i === 0 ? ek : pk;
         this.sendTo(i, { type: 'match_end', mode: '1v1', winner, playerKills, enemyKills });
+        this.lastRecords.push({
+          userId: p.userId,
+          mode: '1v1',
+          heroId: p.heroId,
+          result: winner === 'player' ? 'win' : winner === 'enemy' ? 'lose' : 'draw',
+          kills: playerKills,
+        });
       }
     }
     this.onEnd?.(this);
@@ -255,16 +285,26 @@ export class Room {
         totalDamage: sim.totalDamage,
         kills: sim.personalKills,
       };
+      this.lastRecords = [];
       for (let i = 0; i < 4; i++) {
         const p = this.players[i];
         if (!p) continue;
         this.sendTo(i, msg);
+        const team = i < 2 ? 'blue' : 'red';
+        this.lastRecords.push({
+          userId: p.userId,
+          mode: '2v2',
+          heroId: p.heroId,
+          result: winner === team ? 'win' : 'lose',
+          kills: sim.personalKills[i] ?? 0,
+        });
       }
     } else {
       // 1v1: 掉线/退出者判负 (winner='enemy' 为退出方视角), 存活者胜 (winner='player')
       const sim = this.sim as MatchSim;
       const pk = sim.match.playerKills;
       const ek = sim.match.enemyKills;
+      this.lastRecords = [];
       for (let i = 0; i < 2; i++) {
         const p = this.players[i];
         if (!p) continue;
@@ -272,6 +312,13 @@ export class Room {
         const enemyKills = i === 0 ? ek : pk;
         const winner: 'player' | 'enemy' = i === slot ? 'enemy' : 'player';
         this.sendTo(i, { type: 'match_end', mode: '1v1', winner, playerKills, enemyKills });
+        this.lastRecords.push({
+          userId: p.userId,
+          mode: '1v1',
+          heroId: p.heroId,
+          result: winner === 'player' ? 'win' : 'lose',
+          kills: playerKills,
+        });
       }
     }
     this.onEnd?.(this);
