@@ -20,7 +20,12 @@ Write-Host '[2/6] Upload dist (frontend)...'
 
 Write-Host '[3/6] Upload server source...'
 & $SCP -r -q -o StrictHostKeyChecking=no "$G\server\src" "${RH}:${RDP}/server/"
+if ($LASTEXITCODE -ne 0) { Write-Host '[FAIL] server src 上传失败 (scp exit ' $LASTEXITCODE ') — 已中止, 服务器未重启'; exit 1 }
 & $SCP -q -o StrictHostKeyChecking=no "$G\server\start-server.bat" "$G\server\package.json" "$G\server\tsconfig.json" "${RH}:${RDP}/server/"
+# 上传完整性校验: 远端 src/index.ts + admin/admin-server.ts 必须存在 (防静默半部署搞挂服务器)
+$check = & $SSH -o StrictHostKeyChecking=no $RH "if exist C:\wwwroot\game60\server\src\index.ts (if exist C:\wwwroot\game60\server\src\admin\admin-server.ts (echo SRC-OK) else (echo SRC-MISSING)) else (echo SRC-MISSING)"
+Write-Host "[3/6 校验] $check"
+if ($check -notmatch 'SRC-OK') { Write-Host '[FAIL] server src 上传不完整 — 已中止, 服务器未重启 (请检查磁盘空间/网络后重试)'; exit 1 }
 
 Write-Host '[4/6] Upload shared core src...'
 & $SCP -r -q -o StrictHostKeyChecking=no "$G\src" "${RH}:${RDP}/"
