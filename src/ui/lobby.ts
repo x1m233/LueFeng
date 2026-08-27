@@ -65,9 +65,14 @@ function updateTopbar(active: 'lobby' | 'settings' | 'profile' | 'data' | 'frien
 /** 显示/隐藏 DOM 遮罩层 (大厅显示时刷新玩家 ID/版本/地图; 顶部状态栏仅大厅/设置/弹窗显示, 选人/地图等界面隐藏) */
 export function showOverlay(id: string, visible: boolean): void {
   document.getElementById(id)?.classList.toggle('hidden', !visible);
-  // 个人主页 20260814: 其他页面显示时自动收起主页 (弹窗除外) — 防页面残留叠加
-  if (visible && id !== 'profile' && id !== 'data' && id !== 'friends' && id !== 'rename-dialog' && id !== 'theme-picker' && id !== 'account-dialog') {
-    document.getElementById('profile')?.classList.add('hidden');
+  // 页面型互斥 (1.2.5-fix): profile/data/friends 等页面互相切换不留残留叠加
+  // 上一版只收 profile, 漏了 data/friends → 从好友切到个人数据等会叠在旧页面上
+  const PAGE_OVERLAYS = ['lobby', 'settings', 'profile', 'data', 'friends'];
+  if (visible && PAGE_OVERLAYS.includes(id)) {
+    for (const p of PAGE_OVERLAYS) if (p !== id) document.getElementById(p)?.classList.add('hidden');
+  } else if (visible && id !== 'rename-dialog' && id !== 'theme-picker' && id !== 'account-dialog') {
+    // 显示非页面型(选人/地图/结算等)且非弹窗 → 收掉全部页面, 防残留
+    for (const p of PAGE_OVERLAYS) document.getElementById(p)?.classList.add('hidden');
   }
   const topbar = document.getElementById('topbar');
   if (topbar) {
@@ -232,18 +237,14 @@ function setupLobby(): void {
     showOverlay('settings', true);
   });
 
-  // 大厅"游戏"标签: 设置界面 → backFromSettings; 个人主页 → 收起主页回大厅 (兜底)
+  // 大厅"游戏"标签: 设置界面 → backFromSettings; 其余页面型 → 通用互斥收掉回大厅 (1.2.5-fix: 修 data/friends 点游戏tab无反应)
   document.getElementById('nav-lobby')?.addEventListener('click', () => {
     const settingsEl = document.getElementById('settings');
     if (settingsEl && !settingsEl.classList.contains('hidden')) {
       backFromSettings();
       return;
     }
-    const profileEl = document.getElementById('profile');
-    if (profileEl && !profileEl.classList.contains('hidden')) {
-      showOverlay('profile', false);
-      showOverlay('lobby', true);
-    }
+    showOverlay('lobby', true); // 互斥会自动收起 profile/data/friends
   });
 
   // 更改名称 (v0.54.1): 大厅入口弹窗, 与在线模式共用同一玩家名称
