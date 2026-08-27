@@ -2,6 +2,7 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 const SERVER = 'E:/掠锋/game-主线/server';
@@ -133,6 +134,18 @@ try {
   ok('新密码登录成功', !!rpNewAuth && rpNewAuth.account === rpA.account);
   const rpTok = await wsOp([{ type: 'auth', token: rpA.token }]);
   ok('重置后旧 token 失效', rpTok.some((m) => m.type === 'auth_fail' && m.reason === 'bad_token'));
+  // token 过期 (v1.2.1): 签发后把 expires_at 改旧 → 重连 bad_token; 活跃 token 续期后仍有效
+  const exp1 = await wsOp([{ type: 'auth', guestId: 'smoke-exp-1' }, { type: 'register', password: 'pass1234' }]);
+  const expAuth = exp1.filter((m) => m.type === 'auth_ok').at(-1);
+  const Database = (await import(pathToFileURL(join(SERVER, 'node_modules/better-sqlite3/lib/index.js')).href)).default;
+  const dbb = new Database(process.env.AUTH_DB_PATH);
+  dbb.prepare('UPDATE sessions SET expires_at = ? WHERE token = ?').run(Date.now() - 1000, expAuth.token);
+  dbb.close();
+  const expOld = await wsOp([{ type: 'auth', token: expAuth.token }]);
+  ok('过期 token 被拒 bad_token', expOld.some((m) => m.type === 'auth_fail' && m.reason === 'bad_token'));
+  const exp2 = await wsOp([{ type: 'auth', guestId: 'smoke-exp-1' }]);
+  const expAuth2 = exp2.filter((m) => m.type === 'auth_ok').at(-1);
+  ok('过期 token 重登后新 token 有效', !!expAuth2 && expAuth2.token !== expAuth.token);
 } finally {
   try { node.kill(); } catch {}
   await sleep(600);

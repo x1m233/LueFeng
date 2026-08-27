@@ -24,6 +24,7 @@ export interface SessionRow {
   token: string;
   userId: number;
   createdAt: number;
+  expiresAt: number | null;
 }
 
 /** 建表语句 + 迁移钩子: 未来加表/加列在此追加 (按 schema_version 递增执行) */
@@ -58,6 +59,8 @@ const MIGRATIONS: string[] = [
   )`,
   '-- v3: 头像系统 (相对路径 avatars/{userId}.{ext})',
   `ALTER TABLE users ADD COLUMN avatar TEXT`,
+  '-- v4: token 过期 (expires_at, 滑动续期)',
+  `ALTER TABLE sessions ADD COLUMN expires_at INTEGER`,
 ];
 
 export class AuthDb {
@@ -231,15 +234,30 @@ export class AuthDb {
     this.db.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').run(Date.now(), userId);
   }
 
-  createSession(token: string, userId: number): void {
-    this.db.prepare('INSERT INTO sessions (token, user_id, created_at) VALUES (?, ?, ?)').run(token, userId, Date.now());
+  createSession(token: string, userId: number, expiresAt: number): void {
+    this.db.prepare('INSERT INTO sessions (token, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)').run(token, userId, Date.now(), expiresAt);
   }
 
   findSession(token: string): SessionRow | null {
     const r = this.db.prepare('SELECT * FROM sessions WHERE token = ?').get(token) as
-      | { token: string; user_id: number; created_at: number }
+      | { token: string; user_id: number; created_at: number; expires_at: number | null }
       | undefined;
-    return r ? { token: r.token, userId: r.user_id, createdAt: r.created_at } : null;
+    return r ? { token: r.token, userId: r.user_id, createdAt: r.created_at, expiresAt: r.expires_at } : null;
+  }
+
+  /** 滑动续期: 活跃使用时刷新过期时间 */
+  touchSessionExpiry(token: string, expiresAt: number): void {
+    this.db.prepare('UPDATE sessions SET expires_at = ? WHERE token = ?').run(expiresAt, token);
+  }
+
+  deleteSession(token: string): void {
+    this.db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
+  }
+
+  /** 清理过期 session (防 sessions 表无限增长; 调用方定时执行) */
+  deleteExpiredSessions(): number {
+    const r = this.db.prepare('DELETE FROM sessions WHERE expires_at IS NOT NULL AND expires_at < ?').run(Date.now());
+    return r.changes;
   }
 
   /** 踢旧会话: 同一用户新登录/注册时旧 token 全部失效 */

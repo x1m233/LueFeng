@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '1.2.1';
+export const CURRENT_VERSION = '1.2.2';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,13 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '1.2.2',
+    title: '安全加固：登录凭证有效期',
+    items: [
+      '登录凭证加入有效期（30 天自动过期），不活跃的旧登录自动失效，更安全',
+    ],
+  },
   {
     version: '1.2.1',
     title: '账号安全加固',

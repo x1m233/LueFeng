@@ -18,6 +18,8 @@ const SCRYPT_OPTS = { N: SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P };
 /** auth 类消息限流: 每连接每窗口最多尝试次数 (防爆破/防刷库) */
 const AUTH_WINDOW_MS = 10_000;
 const AUTH_MAX_ATTEMPTS = 3;
+/** token TTL: 30 天 (v1.2.1; 活跃使用滑动续期, 不活跃自动失效) */
+const TOKEN_TTL_MS = 30 * 24 * 3600 * 1000;
 /** IP 维度限流: 跨连接累计 (防断开重连绕过连接级限流), 窗口更长阈值更高 */
 const IP_AUTH_WINDOW_MS = 60_000;
 const IP_AUTH_MAX_ATTEMPTS = 30;
@@ -136,7 +138,8 @@ export class AuthService {
   }
 
   /** 签发新会话: 踢旧会话 + 新 token (同一 userId 单活会话)
-   *  踢旧含两层: ① DB 删旧 token; ② 关闭同 userId 的旧 ws 连接 (否则旧连接仍能匹配/对局) */
+   *  踢旧含两层: ① DB 删旧 token; ② 关闭同 userId 的旧 ws 连接 (否则旧连接仍能匹配/对局)
+   *  v1.2.1: token 30 天 TTL, 活跃使用滑动续期 */
   private issueSession(userId: number, exceptWs: WebSocket): string {
     const token = this.newToken();
     this.db.deleteUserSessions(userId);
@@ -145,7 +148,7 @@ export class AuthService {
         try { ws.close(1001, '已在其他设备登录'); } catch { /* ignore */ }
       }
     }
-    this.db.createSession(token, userId);
+    this.db.createSession(token, userId, Date.now() + TOKEN_TTL_MS);
     return token;
   }
 
@@ -156,10 +159,16 @@ export class AuthService {
       if (msg.token) {
         const sess = this.db.findSession(msg.token);
         if (!sess) return this.fail(ws, 'bad_token', sendTo);
+        // v1.2.1: token 过期校验 (30 天 TTL, 活跃使用滑动续期)
+        if (sess.expiresAt !== null && sess.expiresAt < Date.now()) {
+          this.db.deleteSession(msg.token);
+          return this.fail(ws, 'bad_token', sendTo);
+        }
         const user = this.db.getUser(sess.userId);
         if (!user) return this.fail(ws, 'bad_token', sendTo);
         if (this.db.isBanned(user.id)) return this.fail(ws, 'banned', sendTo);
         this.db.touchLogin(user.id);
+        if (sess.expiresAt !== null) this.db.touchSessionExpiry(msg.token, Date.now() + TOKEN_TTL_MS); // 滑动续期
         this.ok(ws, user.id, msg.token, user.nickname, sendTo);
         this.onNameChange?.(ws, user.nickname);
         return;

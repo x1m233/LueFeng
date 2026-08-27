@@ -240,6 +240,15 @@ function cleanupOrphans(): void {
 }
 cleanupOrphans();
 setInterval(cleanupOrphans, 6 * 3600 * 1000).unref();
+// v1.2.1: 清理过期 session (token 30 天 TTL 滑动续期; 每日清理防 sessions 表无限增长)
+setInterval(() => {
+  try {
+    const n = authDb.deleteExpiredSessions();
+    if (n > 0) console.log(`[清理] 过期 session: ${n} 条`);
+  } catch (e) {
+    console.error('[清理] 过期 session 失败', e);
+  }
+}, 24 * 3600 * 1000).unref();
 
 // 每个端口独立 server + (可选)WebSocket 网关，共享同一匹配池
 // v1.0.0 账号系统: 鉴权服务 + sqlite 落盘 (AUTH_DB_PATH 可覆盖, 默认 server/data/users.db; 两服各自 server/ 天然隔离)
