@@ -99,6 +99,12 @@ const MIGRATIONS: string[] = [
   `ALTER TABLE match_history ADD COLUMN opponent TEXT NOT NULL DEFAULT 'human'`,
   '-- v10: 管理员自定义成就 (user_achievements 加 custom 列存 JSON {title,icon,desc}; 预定义成就该列为 NULL)',
   `ALTER TABLE user_achievements ADD COLUMN custom TEXT`,
+  '-- v11: S 段加星机制 (user_stars 表存独立星数; rating≥2400 时赢+1输-1, 掉星可降段)',
+  `CREATE TABLE IF NOT EXISTS user_stars (
+    user_id    INTEGER PRIMARY KEY REFERENCES users(id),
+    stars      INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL
+  )`,
 ];
 
 export class AuthDb {
@@ -503,6 +509,25 @@ export class AuthDb {
     return r?.rating ?? 1000;
   }
 
+  /** 当前 S 段星数 (无记录返回 0; 可负, 掉星可降段) */
+  getStar(userId: number): number {
+    const r = this.db.prepare('SELECT stars FROM user_stars WHERE user_id = ?').get(userId) as { stars: number } | undefined;
+    return r?.stars ?? 0;
+  }
+
+  /** S 段加星结算 (v11): 仅当前 rating ≥2400 时累计 — 胜+1 负-1 平0; 星数为负表示已跌出 S 段 */
+  applyStar(userId: number, result: 'win' | 'lose' | 'draw'): number {
+    const cur = this.getRating(userId);
+    if (cur < 2400) return this.getStar(userId); // 未到 S 段不累计
+    const delta = result === 'win' ? 1 : result === 'lose' ? -1 : 0;
+    const next = this.getStar(userId) + delta;
+    const now = Date.now();
+    this.db
+      .prepare('INSERT INTO user_stars (user_id, stars, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET stars = excluded.stars, updated_at = excluded.updated_at')
+      .run(userId, next, now);
+    return next;
+  }
+
   /** 在线排行榜: 按 ELO 降序取前 limit 名 (仅含必段位用户) + 返回全榜名次映射 */
   getLeaderboard(limit: number): { rank: number; userId: number; nickname: string; uid: string | null; rating: number; tier: string; stars: number; elite: string | null }[] {
     const rows = this.db
@@ -513,7 +538,7 @@ export class AuthDb {
          LIMIT ?`
       )
       .all(limit) as { userId: number; nickname: string; uid: string | null; rating: number }[];
-    return rows.map((row, i) => ({ rank: i + 1, ...row, ...this.tierOf(row.rating) }));
+    return rows.map((row, i) => ({ rank: i + 1, ...row, ...this.tierOf(row.rating, this.getStar(row.userId)) }));
   }
 
   /** 指定用户的排行榜名次 (分数相同并列, 返回其名次; 无 rating 记录返回 null) */
@@ -537,6 +562,8 @@ export class AuthDb {
       const expected = 1 / (1 + Math.pow(10, (e.oppAvg - cur) / 400));
       const next = Math.max(100, Math.round(cur + K * (e.score - expected)));
       upsert.run(e.userId, next, now);
+      // S 段加星 (v11): 结算后 rating≥2400 时按胜负 ±1
+      this.applyStar(e.userId, e.score === 1 ? 'win' : e.score === 0 ? 'lose' : 'draw');
     }
   }
 
@@ -553,6 +580,8 @@ export class AuthDb {
     this.db
       .prepare('INSERT INTO user_ratings (user_id, rating, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET rating = excluded.rating, updated_at = excluded.updated_at')
       .run(userId, next, now);
+    // S 段加星 (v11): 结算后 rating≥2400 时按胜负 ±1
+    this.applyStar(userId, result);
     return next;
   }
 
@@ -582,8 +611,8 @@ export class AuthDb {
     return true;
   }
 
-  /** 段位解析: 分数 → 段位 / 星数 / 精英形态 (每 200 分一档; S≥2400 看星) */
-  tierOf(rating: number): { tier: string; stars: number; elite: string | null } {
+  /** 段位解析: 分数 → 段位 / 星数 / 精英形态 (每 200 分一档; S≥2400 后星数由持久化 star 决定, 可负=已跌出 S) */
+  tierOf(rating: number, stars = 0): { tier: string; stars: number; elite: string | null } {
     const TIERS: { name: string; min: number }[] = [
       { name: 'D+', min: 1000 },
       { name: 'C', min: 1200 },
@@ -596,8 +625,9 @@ export class AuthDb {
     ];
     let tier = 'D';
     for (const t of TIERS) if (rating >= t.min) tier = t.name;
-    const stars = rating >= 2400 ? Math.floor((rating - 2400) / 50) : 0;
-    const elite = stars >= 40 ? '魔王S' : stars >= 25 ? '钻石S' : stars >= 10 ? '黄金S' : null;
+    // S 段: 星数决定精英称号; 星数<0 表示已跌出 S (段位回退至 A+)
+    if (tier === 'S' && stars < 0) tier = 'A+';
+    const elite = tier === 'S' && stars >= 40 ? '魔王S' : tier === 'S' && stars >= 25 ? '钻石S' : tier === 'S' && stars >= 10 ? '黄金S' : null;
     return { tier, stars, elite };
   }
 }

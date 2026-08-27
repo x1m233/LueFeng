@@ -152,7 +152,9 @@ function drawScoreLine(canvasId: string, history: PHistory[]): void {
 /** 段位显示文本 */
 function tierText(r: PRating): { name: string; sub: string } {
   const name = r.elite ?? r.tier;
-  const sub = r.stars > 0 ? `${r.points} 分 · ${r.stars} 星` : `${r.points} 分`;
+  // S 段(v11 加星): 星数可正可负(掉星降段), 始终展示; 非 S 段只显示分
+  const isS = r.tier === 'S';
+  const sub = isS ? `${r.points} 分 · ${r.stars} 星` : `${r.points} 分`;
   return { name, sub };
 }
 

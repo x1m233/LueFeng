@@ -251,7 +251,7 @@ async function handleProfileQuery(req: IncomingMessage, res: ServerResponse): Pr
     const history = authDb.getMatchHistory(sess.userId, 20);
     const achievements = authDb.listAchievements(sess.userId);
     const rating = authDb.getRating(sess.userId);
-    const tier = authDb.tierOf(rating);
+    const tier = authDb.tierOf(rating, authDb.getStar(sess.userId));
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify({
       nickname: user.nickname,
@@ -287,7 +287,7 @@ async function handleLeaderboard(req: IncomingMessage, res: ServerResponse): Pro
     }
     const list = authDb.getLeaderboard(limit);
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-    res.end(JSON.stringify({ list, me: me == null ? null : { userId: me, rank: myRank, rating: myRating, tier: authDb.tierOf(myRating ?? 0) } }));
+    res.end(JSON.stringify({ list, me: me == null ? null : { userId: me, rank: myRank, rating: myRating, tier: authDb.tierOf(myRating ?? 0, authDb.getStar(me)) } }));
   } catch (e) {
     console.error('[leaderboard] 查询失败', e);
     res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -384,7 +384,7 @@ async function handleFriends(req: IncomingMessage, res: ServerResponse): Promise
 
     if (req.method === 'GET') {
       const online = matchmaking.onlineUserIds();
-      const friends = authDb.listFriends(me).map((f) => ({ ...f, tier: authDb.tierOf(f.rating).tier, online: online.has(f.userId) }));
+      const friends = authDb.listFriends(me).map((f) => ({ ...f, tier: authDb.tierOf(f.rating, authDb.getStar(f.userId)).tier, online: online.has(f.userId) }));
       json(200, { friends, requests: authDb.listFriendRequests(me) });
       return;
     }

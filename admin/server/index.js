@@ -91,7 +91,7 @@ app.get('/api/users/:id', requireAuth, (req, res) => {
   const history = db.getMatchHistory(id, 20);
   const achievements = db.listAchievements(id);
   const rating = db.getRating(id);
-  const tier = db.tierOf(rating);
+  const tier = db.tierOf(rating, db.getStar(id));
   const friends = db.listFriends(id);
   res.json({ user, summary, history, achievements, rating, tier, friends });
 });
@@ -115,7 +115,7 @@ app.patch('/api/users/:id/rating', requireAuth, (req, res) => {
   const rating = Number(req.body?.rating);
   if (!Number.isInteger(rating) || rating < 0 || rating > 99999) return res.status(400).json({ error: '天梯分须为 0-99999 的整数' });
   const next = db.setRating(id, rating);
-  const tier = db.tierOf(next);
+  const tier = db.tierOf(next, db.getStar(id));
   adminAudit('set_rating', { id, account: db.getUser(id)?.account, rating: next });
   res.json({ ok: true, rating: next, tier });
 });

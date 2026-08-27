@@ -193,7 +193,7 @@ function UserDetail({ id, onBack }) {
       </div>
       <div className="sec">
         <h3>天梯</h3>
-        <div className="kv-grid"><div><b>评分</b> {rating}</div><div><b>段位</b> {tier.elite || tier.tier}{tier.stars ? ` · ${tier.stars}星` : ''}</div></div>
+        <div className="kv-grid"><div><b>评分</b> {rating}</div><div><b>段位</b> {tier.elite || tier.tier}{tier.tier === 'S' ? ` · ${tier.stars}星` : ''}</div></div>
         <div className="row" style={{ marginTop: 8 }}>
           <input className="inp" style={{ width: 120 }} placeholder="设定天梯分" value={ratingIn} onChange={(e) => setRatingIn(e.target.value)} />
           <button className="btn" onClick={setRatingNow}>直接设定</button>

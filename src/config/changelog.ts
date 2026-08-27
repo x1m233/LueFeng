@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '1.2.20';
+export const CURRENT_VERSION = '1.2.21';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,15 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '1.2.21',
+    title: 'S 段加星机制',
+    items: [
+      '达到 S 段(2400分)后赢一把+1星、输一把-1星，靠连胜冲击更高星级',
+      '星数为负表示已跌出 S 段（段位回退）；黄金S/钻石S/魔王S 称号按累计星数解锁',
+      '个人中心与排行榜展示新增星数'
+    ],
+  },
   {
     version: '1.2.20',
     title: '个人中心最拿手占位修复',
