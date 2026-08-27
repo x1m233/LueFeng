@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '1.2.18';
+export const CURRENT_VERSION = '1.2.19';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,14 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '1.2.19',
+    title: '个人中心圆环样式优化',
+    items: [
+      '个人中心胜率/场均击杀圆环与文字不再重叠：指标标签独立在圆环上方，数值居中',
+      '圆环改为浅灰大圆底 + 细进度弧线，视觉更干净',
+    ],
+  },
   {
     version: '1.2.18',
     title: '个人中心与好友质感统一',

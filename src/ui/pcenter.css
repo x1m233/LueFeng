@@ -53,15 +53,21 @@
 #profile .pc-tag { font-family: var(--font-data); font-size: 0.58rem; letter-spacing: 0.08em; color: var(--text-secondary); border: 1px solid var(--border); padding: 2px 7px; clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%); }
 
 /* 圆环 + 数值卡 */
-#profile .pc-cards { display: flex; align-items: center; gap: 14px; flex: none; }
-#profile .pc-ring { position: relative; width: 78px; height: 78px; flex: none; text-align: center; }
+#profile .pc-cards { display: flex; align-items: center; gap: 18px; flex: none; }
+#profile .pc-ring { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; flex: none; }
+/* 指标标签 (圆环上方, 独立一行, 不与圆环重叠) */
+#profile .pc-ring-k {
+  font-size: 0.66rem; color: var(--text-secondary); letter-spacing: 0.06em;
+  font-family: var(--font-data); white-space: nowrap;
+}
+/* 圆环盘: 浅灰大圆底 + 细弧线 + 数字居中 */
+#profile .pc-ring-dial { position: relative; width: 78px; height: 78px; }
 #profile .pc-ring-svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
-#profile .pc-ring-bg { fill: none; stroke: rgba(var(--text-muted-rgb), 0.22); stroke-width: 7; }
-#profile .pc-ring-fg { fill: none; stroke-width: 7; stroke-linecap: round; }
+#profile .pc-ring-bg { fill: none; stroke: rgba(var(--text-muted-rgb), 0.22); stroke-width: 6; }
+#profile .pc-ring-fg { fill: none; stroke-width: 6; stroke-linecap: round; }
 #profile .pc-ring-fg-win { stroke: var(--score); }
 #profile .pc-ring-fg-kill { stroke: var(--primary); }
-#profile .pc-ring-val { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: var(--font-data); font-weight: 700; font-size: 1.15rem; color: var(--text-primary); }
-#profile .pc-ring-k { font-size: 0.62rem; color: var(--text-secondary); margin-top: 4px; font-family: var(--font-data); }
+#profile .pc-ring-val { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: var(--font-data); font-weight: 700; font-size: 1.18rem; color: var(--text-primary); }
 #profile .pc-nums { flex: 1; display: flex; flex-wrap: wrap; gap: 8px 14px; }
 #profile .pc-num { min-width: 56px; }
 #profile .pc-num-v { font-family: var(--font-data); font-weight: 700; font-size: 1.2rem; color: var(--text-primary); }
