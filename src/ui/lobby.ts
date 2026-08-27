@@ -171,7 +171,7 @@ export function setLobbyMode(m: 'solo' | 'multi'): void {
   const kindEl = document.getElementById('lb-kind');
   const onlinePanel = document.getElementById('lb-online');
   updatePlayBtn();
-  if (subEl) subEl.textContent = m === 'solo' ? '单人对决 · 先击杀 3 次获胜' : '在线对战 · 快速匹配';
+  if (subEl) subEl.textContent = m === 'solo' ? '单人对决 · 先击杀 3 次获胜' : '在线对战 · 默认排位（真人局全计入战绩与段位）';
   // v1.3 对局类型(匹配/排位)仅 AI 对决显示; 排位时隐藏 AI 难度(随段位自动)
   kindEl?.classList.toggle('hidden', m !== 'solo');
   const ranked = lobbyKind === 'ranked';
