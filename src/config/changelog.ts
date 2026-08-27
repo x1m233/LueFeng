@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '1.2.12';
+export const CURRENT_VERSION = '1.2.13';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,14 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '1.2.13',
+    title: '修复：进对局残留大厅背景',
+    items: [
+      '修复进入对局后大厅背景没有及时隐藏的问题',
+      '对局画面不再被残留的大厅背景遮住',
+    ],
+  },
   {
     version: '1.2.12',
     title: '地图视觉全面升级',

@@ -55,7 +55,7 @@ const AI_DIFF_KEY = 'yjh-ai-difficulty';
 let oldPanelObserver: ResizeObserver | null = null;
 
 /** 顶部固定状态栏 (v0.68; 个人主页 20260814): 右侧内容随 大厅/主页/设置 切换 (ID/主题/改名 ⇄ 更新日志) */
-function updateTopbar(active: 'lobby' | 'settings' | 'profile' | 'data' | 'friends'): void {
+function updateTopbar(active: 'lobby' | 'settings' | 'profile' | 'friends'): void {
   const user = document.getElementById('topbar-user');
   const changelog = document.getElementById('btn-changelog');
   if (user) user.style.display = active === 'settings' ? 'none' : '';
@@ -67,7 +67,7 @@ export function showOverlay(id: string, visible: boolean): void {
   document.getElementById(id)?.classList.toggle('hidden', !visible);
   // 页面型互斥 (1.2.5-fix): profile/data/friends 等页面互相切换不留残留叠加
   // 上一版只收 profile, 漏了 data/friends → 从好友切到个人数据等会叠在旧页面上
-  const PAGE_OVERLAYS = ['lobby', 'settings', 'profile', 'data', 'friends'];
+  const PAGE_OVERLAYS = ['lobby', 'settings', 'profile', 'friends'];
   if (visible && PAGE_OVERLAYS.includes(id)) {
     for (const p of PAGE_OVERLAYS) if (p !== id) document.getElementById(p)?.classList.add('hidden');
   } else if (visible && id !== 'rename-dialog' && id !== 'theme-picker' && id !== 'account-dialog') {
@@ -76,7 +76,7 @@ export function showOverlay(id: string, visible: boolean): void {
   }
   const topbar = document.getElementById('topbar');
   if (topbar) {
-    if (id === 'lobby' || id === 'settings' || id === 'profile' || id === 'data' || id === 'friends') {
+    if (id === 'lobby' || id === 'settings' || id === 'profile' || id === 'friends') {
       topbar.classList.toggle('hidden', !visible);
     } else if (id === 'theme-picker' || id === 'rename-dialog' || id === 'account-dialog') {
       if (visible) topbar.classList.remove('hidden'); // 弹窗打开: 固定状态栏保留; 关闭: 不动 (底下仍是大厅/设置)
@@ -84,14 +84,13 @@ export function showOverlay(id: string, visible: boolean): void {
       topbar.classList.add('hidden'); // 选人/地图等界面有自己的顶部栏
     }
   }
-  // 共享大厅背景 20260814: 移出 #lobby 后由 showOverlay 联动 — 大厅/个人主页/个人数据 任一可见即显示
+  // 共享大厅背景 20260814: 移出 #lobby 后由 showOverlay 联动 — 大厅/个人主页/好友 任一可见即显示
   const bg = document.getElementById('bg-shared');
   if (bg) {
     const lobbyOn = !document.getElementById('lobby')?.classList.contains('hidden');
     const profileOn = !document.getElementById('profile')?.classList.contains('hidden');
-    const dataOn = !document.getElementById('data')?.classList.contains('hidden');
     const friendsOn = !document.getElementById('friends')?.classList.contains('hidden');
-    bg.classList.toggle('hidden', !lobbyOn && !profileOn && !dataOn && !friendsOn);
+    bg.classList.toggle('hidden', !lobbyOn && !profileOn && !friendsOn);
   }
   if (id === 'lobby' && visible) {
     refreshLobby();
@@ -101,7 +100,7 @@ export function showOverlay(id: string, visible: boolean): void {
 }
 
 /** 顶部导航标签激活态: 游戏/个人主页/个人数据/设置 四标签联动 (v0.54.3; 个人主页 20260814; 个人数据 v5) */
-export function setNavTab(active: 'lobby' | 'settings' | 'profile' | 'data' | 'friends'): void {
+export function setNavTab(active: 'lobby' | 'settings' | 'profile' | 'friends'): void {
   document.querySelectorAll<HTMLElement>('.nav-tab').forEach((el) => {
     el.classList.toggle('on', el.dataset.tab === active);
   });
