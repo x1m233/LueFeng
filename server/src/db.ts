@@ -78,6 +78,12 @@ const MIGRATIONS: string[] = [
     unlocked_at INTEGER NOT NULL,
     PRIMARY KEY (user_id, ach_id)
   )`,
+  '-- v6: 天梯 ELO (user_ratings 表, 默认 1000, K=32)',
+  `CREATE TABLE IF NOT EXISTS user_ratings (
+    user_id    INTEGER PRIMARY KEY REFERENCES users(id),
+    rating     INTEGER NOT NULL DEFAULT 1000,
+    updated_at INTEGER NOT NULL
+  )`,
 ];
 
 export class AuthDb {
@@ -226,6 +232,7 @@ export class AuthDb {
     this.db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId);
     this.db.prepare('DELETE FROM match_history WHERE user_id = ?').run(userId);
     this.db.prepare('DELETE FROM user_achievements WHERE user_id = ?').run(userId);
+    this.db.prepare('DELETE FROM user_ratings WHERE user_id = ?').run(userId);
   }
 
   /** 删除用户档案: 用户 + 全部会话 + v5 战绩/成就; 返回原头像相对路径 (供 admin 清理头像文件) */
@@ -385,6 +392,47 @@ export class AuthDb {
       .all(userId) as { ach_id: string; unlocked_at: number }[];
     const byId = new Map(rows.map((r) => [r.ach_id, r.unlocked_at]));
     return ACHIEVEMENTS.filter((a) => byId.has(a.id)).map((a) => ({ ...a, unlockedAt: byId.get(a.id)! }));
+  }
+
+  // ===== 天梯 ELO (v6) =====
+
+  /** 当前评分 (无记录返回初始 1000) */
+  getRating(userId: number): number {
+    const r = this.db.prepare('SELECT rating FROM user_ratings WHERE user_id = ?').get(userId) as { rating: number } | undefined;
+    return r?.rating ?? 1000;
+  }
+
+  /** 按 ELO 批量更新评分 (K=32); entries.score: 1 胜 / 0.5 平 / 0 负 */
+  applyRatings(entries: { userId: number; oppAvg: number; score: number }[]): void {
+    const now = Date.now();
+    const upsert = this.db.prepare(
+      'INSERT INTO user_ratings (user_id, rating, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET rating = excluded.rating, updated_at = excluded.updated_at'
+    );
+    for (const e of entries) {
+      const cur = this.getRating(e.userId);
+      const expected = 1 / (1 + Math.pow(10, (e.oppAvg - cur) / 400));
+      const next = Math.max(100, Math.round(cur + 32 * (e.score - expected)));
+      upsert.run(e.userId, next, now);
+    }
+  }
+
+  /** 段位解析: 分数 → 段位 / 星数 / 精英形态 (每 200 分一档; S≥2400 看星) */
+  tierOf(rating: number): { tier: string; stars: number; elite: string | null } {
+    const TIERS: { name: string; min: number }[] = [
+      { name: 'D+', min: 1000 },
+      { name: 'C', min: 1200 },
+      { name: 'C+', min: 1400 },
+      { name: 'B', min: 1600 },
+      { name: 'B+', min: 1800 },
+      { name: 'A', min: 2000 },
+      { name: 'A+', min: 2200 },
+      { name: 'S', min: 2400 },
+    ];
+    let tier = 'D';
+    for (const t of TIERS) if (rating >= t.min) tier = t.name;
+    const stars = rating >= 2400 ? Math.floor((rating - 2400) / 50) : 0;
+    const elite = stars >= 40 ? '魔王S' : stars >= 25 ? '钻石S' : stars >= 10 ? '黄金S' : null;
+    return { tier, stars, elite };
   }
 }
 

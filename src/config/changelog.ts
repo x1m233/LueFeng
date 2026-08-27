@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '1.2.3';
+export const CURRENT_VERSION = '1.2.4';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,16 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '1.2.4',
+    title: '天梯段位上线',
+    items: [
+      '全新天梯系统：完成对局自动获得评分（ELO 算法），胜者涨分、败者降分',
+      '段位体系：D / D+ / C / C+ / B / B+ / A / A+ / S，每 200 分升一段',
+      'S 以上看星：每 50 分一颗星，10 星变黄金 S、25 星变钻石 S、40 星变魔王 S',
+      '个人数据页新增段位与评分展示，结算后实时更新',
+    ],
+  },
   {
     version: '1.2.3',
     title: '个人数据页：战绩与成就实装',

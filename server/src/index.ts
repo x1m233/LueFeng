@@ -250,6 +250,8 @@ async function handleProfileQuery(req: IncomingMessage, res: ServerResponse): Pr
     const summary = authDb.getMatchSummary(sess.userId);
     const history = authDb.getMatchHistory(sess.userId, 20);
     const achievements = authDb.listAchievements(sess.userId);
+    const rating = authDb.getRating(sess.userId);
+    const tier = authDb.tierOf(rating);
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify({
       nickname: user.nickname,
@@ -258,6 +260,7 @@ async function handleProfileQuery(req: IncomingMessage, res: ServerResponse): Pr
       summary,
       history,
       achievements,
+      rating: { points: rating, tier: tier.tier, stars: tier.stars, elite: tier.elite },
     }));
   } catch (e) {
     console.error('[profile] 查询失败', e);

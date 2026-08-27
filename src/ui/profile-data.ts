@@ -34,6 +34,7 @@ interface ProfileData {
   summary: ProfileSummary;
   history: ProfileHistory[];
   achievements: ProfileAchievement[];
+  rating: { points: number; tier: string; stars: number; elite: string | null };
 }
 
 /** 拉取战绩数据 (token 鉴权; 未登录返回 null) */
@@ -146,6 +147,8 @@ async function renderData(): Promise<void> {
   const uid = document.getElementById('dt-uid');
   const av = document.getElementById('dt-avatar') as HTMLImageElement | null;
   const achCount = document.getElementById('dt-ach-count');
+  const tierLabel = document.getElementById('dt-tier-label');
+  const tierSub = document.getElementById('dt-tier-sub');
 
   // 身份区
   if (name) name.textContent = displayName();
@@ -172,6 +175,8 @@ async function renderData(): Promise<void> {
     set('dt-n-kills', '--');
     drawChart([]);
     if (achCount) achCount.textContent = '0/6';
+    if (tierLabel) { tierLabel.textContent = '--'; tierLabel.classList.remove('dt-tier-elite'); }
+    if (tierSub) tierSub.textContent = '--';
     return;
   }
 
@@ -184,6 +189,19 @@ async function renderData(): Promise<void> {
   set('dt-n-kills', String(s.kills));
 
   drawChart(data.history);
+
+  // 天梯段位 (v1.2.4): 段位/精英形态 + 评分/星数
+  if (data.rating) {
+    const r = data.rating;
+    const label = r.elite ?? r.tier;
+    if (tierLabel) {
+      tierLabel.textContent = label;
+      tierLabel.classList.toggle('dt-tier-elite', !!r.elite);
+    }
+    if (tierSub) {
+      tierSub.textContent = r.stars > 0 ? `${r.points} 分 · ${r.stars} 星` : `${r.points} 分`;
+    }
+  }
 
   // 成就墙
   const box = document.getElementById('dt-badges');

@@ -419,6 +419,26 @@ export class Matchmaking {
         console.error(`[战绩] 落库失败 user=${rec.userId}`, e);
       }
     }
+    // v1.2.4 天梯: ELO 更新 (按胜方/负方平均互为对手; 仅登录玩家且至少 2 人)
+    const rated = room.lastRecords.filter((r) => r.userId != null);
+    if (rated.length >= 2) {
+      try {
+        const teamAvg = (list: typeof rated): number =>
+          list.length ? list.reduce((s, r) => s + this.db.getRating(r.userId!), 0) / list.length : 1000;
+        const wins = rated.filter((r) => r.result === 'win');
+        const losses = rated.filter((r) => r.result === 'lose');
+        const draws = rated.filter((r) => r.result === 'draw');
+        const winAvg = teamAvg(wins);
+        const loseAvg = teamAvg(losses);
+        const entries: { userId: number; oppAvg: number; score: number }[] = [];
+        for (const r of wins) entries.push({ userId: r.userId!, oppAvg: loseAvg, score: 1 });
+        for (const r of losses) entries.push({ userId: r.userId!, oppAvg: winAvg, score: 0 });
+        for (const r of draws) entries.push({ userId: r.userId!, oppAvg: 1000, score: 0.5 });
+        if (entries.length) this.db.applyRatings(entries);
+      } catch (e) {
+        console.error('[天梯] ELO 更新失败', e);
+      }
+    }
     this.rooms.delete(room.id);
     this.broadcastPlayers();
   }

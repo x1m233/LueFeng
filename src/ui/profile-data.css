@@ -34,7 +34,7 @@
 .dt-name { font-family: var(--font-heading); font-weight: 800; font-size: 1.15rem; line-height: 1.2; color: var(--text-primary); letter-spacing: 0.04em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dt-uid { font-family: var(--font-data); font-size: 0.7rem; letter-spacing: 0.14em; color: var(--text-secondary); margin-top: 3px; }
 .dt-uid span { color: var(--primary); }
-.dt-id-right { display: flex; align-items: center; gap: 8px; flex: none; }
+.dt-id-right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; }
 
 /* 通用头部行 + 标签 */
 .dt-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; }
@@ -45,6 +45,8 @@
   clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%);
 }
 .dt-tag-ghost { border-style: dashed; }
+.dt-tier-sub { font-family: var(--font-data); font-size: 0.55rem; letter-spacing: 0.08em; color: var(--text-muted); white-space: nowrap; }
+.dt-tag.dt-tier-elite { color: var(--primary); border-color: var(--primary); font-weight: 700; background: rgba(255, 82, 82, 0.12); }
 
 /* 核心数据区: 两个圆环 + 数值列 */
 .dt-rings { flex-direction: row; align-items: center; justify-content: space-evenly; gap: 10px; }
