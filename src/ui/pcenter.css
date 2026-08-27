@@ -41,16 +41,16 @@
 #profile .pc-ident .pf-avatar { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; border: 1px solid var(--border); }
 #profile .pc-ident-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 #profile .pc-ident-info .pf-name { font-family: var(--font-heading); font-weight: 800; font-size: 1.05rem; color: var(--text-primary); }
-#profile .pc-ident-info .pf-uid { font-family: var(--font-data); font-size: 0.66rem; color: var(--text-muted); letter-spacing: 0.08em; }
+#profile .pc-ident-info .pf-uid { font-family: var(--font-data); font-size: 0.66rem; color: var(--text-secondary); letter-spacing: 0.08em; }
 #profile .pc-ident-right { flex: none; text-align: right; }
 #profile .pc-tier-name { font-family: var(--font-heading); font-weight: 800; font-size: 1.1rem; color: var(--primary); }
-#profile .pc-tier-sub { font-family: var(--font-data); font-size: 0.62rem; color: var(--text-muted); }
+#profile .pc-tier-sub { font-family: var(--font-data); font-size: 0.62rem; color: var(--text-secondary); }
 #profile .pc-hero-mini { flex: none; display: flex; align-items: center; gap: 8px; }
 #profile .pc-hero-mini img { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; }
 #profile .pc-hero-meta { display: flex; flex-direction: column; }
 #profile .pc-hero-name { font-family: var(--font-heading); font-weight: 700; font-size: 0.8rem; color: var(--text-primary); }
-#profile .pc-hero-sub { font-family: var(--font-data); font-size: 0.58rem; color: var(--text-muted); }
-#profile .pc-tag { font-family: var(--font-data); font-size: 0.58rem; letter-spacing: 0.08em; color: var(--text-muted); border: 1px solid var(--border); padding: 2px 7px; clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%); }
+#profile .pc-hero-sub { font-family: var(--font-data); font-size: 0.58rem; color: var(--text-secondary); }
+#profile .pc-tag { font-family: var(--font-data); font-size: 0.58rem; letter-spacing: 0.08em; color: var(--text-secondary); border: 1px solid var(--border); padding: 2px 7px; clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%); }
 
 /* 圆环 + 数值卡 */
 #profile .pc-cards { display: flex; align-items: center; gap: 14px; flex: none; }
@@ -61,12 +61,12 @@
 #profile .pc-ring-fg-win { stroke: var(--score); }
 #profile .pc-ring-fg-kill { stroke: var(--primary); }
 #profile .pc-ring-val { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: var(--font-data); font-weight: 700; font-size: 1.15rem; color: var(--text-primary); }
-#profile .pc-ring-k { font-size: 0.62rem; color: var(--text-muted); margin-top: 4px; font-family: var(--font-data); }
+#profile .pc-ring-k { font-size: 0.62rem; color: var(--text-secondary); margin-top: 4px; font-family: var(--font-data); }
 #profile .pc-nums { flex: 1; display: flex; flex-wrap: wrap; gap: 8px 14px; }
 #profile .pc-num { min-width: 56px; }
 #profile .pc-num-v { font-family: var(--font-data); font-weight: 700; font-size: 1.2rem; color: var(--text-primary); }
 #profile .pc-num-v.gold { color: #ffd15c; } #profile .pc-num-v.red { color: #ff6b6b; } #profile .pc-num-v.blue { color: #58c4ff; }
-#profile .pc-num-k { font-size: 0.6rem; color: var(--text-muted); font-family: var(--font-data); }
+#profile .pc-num-k { font-size: 0.6rem; color: var(--text-secondary); font-family: var(--font-data); }
 
 /* 走势 + 成就 */
 #profile .pc-bottom { flex: 1; display: flex; gap: 12px; min-height: 0; }

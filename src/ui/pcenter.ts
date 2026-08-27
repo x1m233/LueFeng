@@ -364,7 +364,10 @@ export function setupPCenter(): void {
   document.getElementById('pf-btn-logout')?.addEventListener('click', () => {
     signOutLocal();
     if (currentNetMatch) { currentNetMatch.authed = false; currentNetMatch.accountNickname = null; }
-    refreshAccountUi(); toast('已退出登录'); void renderAll();
+    refreshAccountUi(); toast('已退出登录');
+    // v1.2.17: 退出登录回到登录/注册着陆页 (全屏覆盖个人中心), 重新登录成功即返大厅
+    openAccountDialog('login');
+    void renderAll();
   });
   document.getElementById('pf-btn-register')?.addEventListener('click', () => openAccountDialog('register'));
   document.getElementById('pf-btn-login')?.addEventListener('click', () => openAccountDialog('login'));

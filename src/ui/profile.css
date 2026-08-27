@@ -6,6 +6,11 @@
 /* 保持 .overlay 的 position:fixed; inset:0 不被覆盖; 主页透明底透出共享大厅背景 */
 #profile { align-items: stretch; justify-content: flex-start; padding: 0; gap: 0; overflow: hidden; background: transparent; }
 
+/* v1.2.17: 个人中心整体压暗一层, 避免裸透亮底部动画导致次要文字看不清 (标准模式压实/毛玻璃模式透出) */
+#profile .pc-frame {
+  background: rgba(var(--hp-bg-rgb), 0.42);
+}
+
 .pf-layout {
   position: absolute; inset: 0; padding: 72px 22px 18px;
   display: flex; flex-direction: column; gap: 10px; min-height: 0;

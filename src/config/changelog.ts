@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '1.2.17';
+export const CURRENT_VERSION = '1.2.18';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,15 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '1.2.18',
+    title: '个人中心与好友质感统一',
+    items: [
+      '退出登录后回到登录/注册界面，重新登录即返大厅',
+      '个人中心与好友卡片统一半透明磨砂背景，跟随「界面质感-毛玻璃」开关',
+      '优化个人中心文字对比度、压暗背景，次要文字更清晰',
+    ],
+  },
   {
     version: '1.2.17',
     title: '上线登录/注册着陆页',
