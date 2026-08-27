@@ -317,7 +317,15 @@
     </div>
     <button class="lb-train-btn" id="btn-training">训练营</button>
     <div class="lb-modes">
-      <!-- AI 难度 (v0.60.0): 仅单人 AI 对决显示, localStorage 持久化 -->
+      <!-- 对局类型 (v1.3): 匹配=纯休闲(不计战绩统计/段位) / 排位=计统计+段位ELO(K=16) — 红圈位置, 与 AI 难度同槽位 -->
+      <div class="lb-diff" id="lb-kind">
+        <div class="lb-d-title">对局类型</div>
+        <div class="lb-diff-row">
+          <button class="lb-diff-btn selected" data-kind="casual">匹配</button>
+          <button class="lb-diff-btn" data-kind="ranked">排位</button>
+        </div>
+      </div>
+      <!-- AI 难度 (v0.60.0): 仅单人 AI 对决显示, localStorage 持久化; 排位时隐藏(随段位自动) -->
       <div class="lb-diff hidden" id="lb-diff">
         <div class="lb-d-title">AI 难度</div>
         <div class="lb-diff-row">

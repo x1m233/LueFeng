@@ -52,6 +52,11 @@ let playerName = localStorage.getItem('yjh-player-name') ?? '';
 /** AI 难度 localStorage key (v0.60.0) */
 const AI_DIFF_KEY = 'yjh-ai-difficulty';
 
+/** 对局类型 (v1.3): casual=匹配(纯休闲,不计统计/段位) / ranked=排位(计统计+段位ELO) — 仅 AI 对决 */
+export type LobbyKind = 'casual' | 'ranked';
+export let lobbyKind: LobbyKind = 'casual';
+const KIND_KEY = 'yjh-ai-kind';
+
 let oldPanelObserver: ResizeObserver | null = null;
 
 /** 顶部固定状态栏 (v0.68; 个人主页 20260814): 右侧内容随 大厅/主页/设置 切换 (ID/主题/改名 ⇄ 更新日志) */
@@ -161,10 +166,14 @@ export function setLobbyMode(m: 'solo' | 'multi'): void {
   });
   const subEl = document.getElementById('lb-mode-sub');
   const diffEl = document.getElementById('lb-diff');
+  const kindEl = document.getElementById('lb-kind');
   const onlinePanel = document.getElementById('lb-online');
   updatePlayBtn();
   if (subEl) subEl.textContent = m === 'solo' ? '单人对决 · 先击杀 3 次获胜' : '在线对战 · 快速匹配';
-  diffEl?.classList.toggle('hidden', m !== 'solo'); // AI 难度仅在 AI 对决模式显示
+  // v1.3 对局类型(匹配/排位)仅 AI 对决显示; 排位时隐藏 AI 难度(随段位自动)
+  kindEl?.classList.toggle('hidden', m !== 'solo');
+  const ranked = lobbyKind === 'ranked';
+  diffEl?.classList.toggle('hidden', m !== 'solo' || ranked);
   onlinePanel?.classList.toggle('hidden', m !== 'multi'); // 在线子面板仅在真人在线模式显示
   // 匹配中切回单人 → 取消匹配 (防止匹配队列悬挂)
   if (m === 'solo' && onlineMatching) {
@@ -176,18 +185,37 @@ export function setLobbyMode(m: 'solo' | 'multi'): void {
   }
 }
 
+/** 切换 AI 决斗的对局类型 (v1.3): casual=匹配(纯休闲) / ranked=排位(计统计+段位ELO); 排位隐藏难度 */
+export function setLobbyKind(k: LobbyKind): void {
+  lobbyKind = k;
+  localStorage.setItem(KIND_KEY, k);
+  document.querySelectorAll<HTMLElement>('.lb-diff-btn[data-kind]').forEach((el) => el.classList.toggle('selected', el.dataset.kind === k));
+  const diffEl = document.getElementById('lb-diff');
+  diffEl?.classList.toggle('hidden', k === 'ranked'); // 排位难度随段位, 隐藏自选
+}
+
+/** 读取当前对局类型 (v1.3), 供 solo 结算上报使用 */
+export function readLobbyKind(): LobbyKind {
+  return lobbyKind;
+}
+
 /** 游戏大厅: 原创硬边竞技风格 — AI 对决 / 真人在线 + PLAY 按钮 + 设置 (v0.54.0, v0.68 联机并入首页) */
 function setupLobby(): void {
   refreshLobby();
   const playBtn = document.getElementById('btn-play');
-  // v0.60.0: AI 难度选择 (仅单人显示, 选中态持久化)
-  const diffBtns = document.querySelectorAll<HTMLElement>('.lb-diff-btn');
+  // v0.60.0: AI 难度选择 (仅单人显示, 选中态持久化) — v1.3 限定 [data-diff] 避免撞到对局类型按钮
+  const diffBtns = document.querySelectorAll<HTMLElement>('.lb-diff-btn[data-diff]');
   const setDifficulty = (d: AIDifficulty): void => {
     localStorage.setItem(AI_DIFF_KEY, d);
     diffBtns.forEach((el) => el.classList.toggle('selected', el.dataset.diff === d));
   };
   setDifficulty(readAIDifficulty());
   diffBtns.forEach((el) => el.addEventListener('click', () => setDifficulty((el.dataset.diff as AIDifficulty) ?? 'normal')));
+  // v1.3 对局类型 (匹配/排位): 初始化读取 + 绑定切换
+  const kindBtns = document.querySelectorAll<HTMLElement>('.lb-diff-btn[data-kind]');
+  const savedKind = localStorage.getItem(KIND_KEY) === 'ranked' ? 'ranked' : 'casual';
+  setLobbyKind(savedKind);
+  kindBtns.forEach((el) => el.addEventListener('click', () => setLobbyKind((el.dataset.kind as LobbyKind) ?? 'casual')));
 
   // 模式切换: 单人(AI 对决) / 多人(真人在线) — 联动由 setLobbyMode 统一处理
   document.querySelectorAll<HTMLElement>('.lb-mode[data-mode]').forEach((el) => {

@@ -13,7 +13,7 @@ import { syncPickupLayer } from './matchScene';
 import { toast } from './misc';
 import {
   finisherTick, finisherCamera, isFinisherActive, playFinisher,
-  showResult1v1, NAME_TO_HERO_ID, FINISHER_TIME_SCALE, ZERO_INPUT, matchEnded,
+  showResult1v1, reportLocalAiMatch, NAME_TO_HERO_ID, FINISHER_TIME_SCALE, ZERO_INPUT, matchEnded,
 } from './result';
 import { activeTrainingCamp } from './training';
 import { currentNetMatch } from './lobby';
@@ -120,6 +120,8 @@ export function matchTick1v1(env: MatchEnv1v1, dt: number): void {
   // 导致胜负判定永不执行 — 单机 3:0 不结算 (v0.77.0 删 16s 兜底块时的回归)
   // v0.86.0: 平局直接结算; 有胜负先播终结演出 (~4s) 结束再结算
   if (env.sim.winner) {
+    // v1.3 本地人机对局上报 (在线由 env.net 驱动不走此分支; 训练营 reportLocalAiMatch 内部已拦截)
+    if (env.mode !== 'online') reportLocalAiMatch(env.sim);
     if (env.sim.winner === 'draw') {
       showResult1v1(env.sim, env.playerHeroId);
     } else if (!isFinisherActive()) {

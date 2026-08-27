@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '1.2.15';
+export const CURRENT_VERSION = '1.2.16';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,16 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '1.2.16',
+    title: '人机对局计入战绩与段位',
+    items: [
+      'AI 对决新增「匹配 / 排位」两种模式：匹配纯休闲不计入数据统计与段位，排位正常计入',
+      '排位人机对局计入战绩（胜率/K·D）并按段位更新 ELO 积分（加分低于真人对局）',
+      '打排位人机段位越高 AI 越强，涨分越有挑战；匹配可自选难度',
+      '训练营绝不影响战绩与段位',
+    ],
+  },
   {
     version: '1.2.15',
     title: '账号功能归位个人中心',

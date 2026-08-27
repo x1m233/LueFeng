@@ -295,6 +295,56 @@ async function handleLeaderboard(req: IncomingMessage, res: ServerResponse): Pro
   }
 }
 
+/** 人机对局上报 (v1.3): POST /api/match-local, JSON {token, kind('casual'|'ranked'), mode, result, kills, deaths, difficulty?}
+ *  匹配(casual): recordMatch(opponent='ai-casual') — 只记录, 不入统计(K/D/胜率), 不涨ELO, 不触发成就
+ *  排位(ranked): recordMatch(opponent='ai-ranked') + evaluateAchievements + applyRatingLocal(K=16, oppAvg=段位门槛) */
+async function handleMatchLocal(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  try {
+    let raw = '';
+    req.on('data', (c: Buffer) => { raw += c; if (raw.length > 16 * 1024) req.destroy(); });
+    await new Promise((resolve) => req.on('end', resolve));
+    const body = JSON.parse(raw || '{}') as {
+      token?: string; kind?: string; mode?: string; result?: string; kills?: number; deaths?: number;
+    };
+    const token = typeof body.token === 'string' ? body.token.slice(0, 128) : '';
+    if (!token) {
+      res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: '未登录' }));
+      return;
+    }
+    const sess = authDb.findSession(token);
+    if (!sess || (sess.expiresAt !== null && sess.expiresAt < Date.now())) {
+      res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: '登录已过期' }));
+      return;
+    }
+    const kind = body.kind === 'ranked' ? 'ranked' : 'casual';
+    const mode = body.mode === '2v2' ? '2v2' : '1v1';
+    const result = body.result === 'win' || body.result === 'lose' || body.result === 'draw' ? body.result : null;
+    if (!result) {
+      res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: 'bad_result' }));
+      return;
+    }
+    const kills = Math.max(0, Math.floor(Number(body.kills) || 0));
+    const deaths = Math.max(0, Math.floor(Number(body.deaths) || 0));
+    const userId = sess.userId;
+    const opponent = kind === 'ranked' ? 'ai-ranked' : 'ai-casual';
+    authDb.recordMatch(userId, { mode, heroId: null, result, kills, deaths, opponent });
+    let rating: number | null = null;
+    if (kind === 'ranked') {
+      authDb.evaluateAchievements(userId);
+      rating = authDb.applyRatingLocal(userId, result);
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify({ ok: true, kind, opponent, rating }));
+  } catch (e) {
+    console.error('[match-local] 上报失败', e);
+    res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({ error: 'internal_error' }));
+  }
+}
+
 /** 好友系统 (v1.2.5): token 鉴权
  *  GET /api/friends?token= → {friends, requests}
  *  POST /api/friends {token, uid} → 发好友请求
@@ -419,6 +469,11 @@ for (const cfg of PORTS) {
     // v1.2.11 在线排行榜 (GET /api/leaderboard)
     if (req.method === 'GET' && (req.url ?? '').startsWith('/api/leaderboard')) {
       void handleLeaderboard(req, res);
+      return;
+    }
+    // v1.3 人机对局上报 (POST /api/match-local): 匹配(casual)只记录不入统计/ELO; 排位(ranked)入统计+K=16
+    if (req.method === 'POST' && (req.url ?? '').startsWith('/api/match-local')) {
+      void handleMatchLocal(req, res);
       return;
     }
     makeHandler(distDir)(req, res);

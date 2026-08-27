@@ -10,6 +10,8 @@ import { TSMatch } from '@core/TSMatch';
 import { sound } from '@engine/SoundManager';
 import { resumeLobbyBgm } from './bgm';
 import { showOverlay } from './lobby';
+import { readLobbyKind } from './lobby';
+import { getToken } from '@ui/account';
 import { activeTrainingCamp } from './training';
 import { input, currentLoop } from '../main';
 import type { SimDriver } from '../main';
@@ -507,4 +509,36 @@ export function showResult1v1(sim: SimDriver, playerHeroId: HeroId): void {
   render1v1Hero(isDraw ? playerHeroId : won ? playerHeroId : enemyHeroId);
   playResultAnim();
   showOverlay('match-result', true);
+}
+
+/** v1.3 上报人机对局结果到 /api/match-local (仅本地 AI 对决; 训练营/在线不报): 匹配(casual)计记录不计统计/ELO, 排位(ranked)计统计+段位ELO */
+export function reportLocalAiMatch(sim: SimDriver): void {
+  try {
+    if (activeTrainingCamp) return; // 训练营绝不上报 (用户铁律)
+    const token = getToken();
+    if (!token) return; // 未登录(游客)跳过
+    const kind = readLobbyKind();
+    // 同源部署: 客户端与 /api 同端口 (正式5555/本地5560), 直接取当前 origin
+    const domain = window.location.origin;
+    if (!domain) return;
+    const won = sim.winner === 'player';
+    const result = sim.winner === 'draw' ? 'draw' : won ? 'win' : 'lose';
+    const kills = Math.max(0, Math.floor(sim.playerKills ?? 0));
+    const deaths = Math.max(0, Math.floor(sim.enemyKills ?? 0)); // 1v1: 对方击杀数 = 我方死亡
+    void fetch(`${domain}/api/match-local`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        token,
+        kind,               // 'casual' | 'ranked'
+        mode: '1v1',
+        result,
+        kills,
+        deaths,
+        difficulty: '',     // 排位随段位, 服务端不用难度; 保留字段兼容
+      }),
+    }).catch((e) => console.warn('[战绩] 人机对局上报失败', e));
+  } catch (e) {
+    console.warn('[战绩] 人机对局上报异常', e);
+  }
 }

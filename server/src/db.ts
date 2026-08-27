@@ -95,6 +95,8 @@ const MIGRATIONS: string[] = [
   )`,
   '-- v8: K·D 统计 (match_history 加 deaths 列, 默认 0)',
   `ALTER TABLE match_history ADD COLUMN deaths INTEGER NOT NULL DEFAULT 0`,
+  '-- v9: 人机对局对手类型 (match_history 加 opponent 列: human=真人 / ai-casual=匹配人机 / ai-ranked=排位人机; 默认 human 保证老数据归真人)',
+  `ALTER TABLE match_history ADD COLUMN opponent TEXT NOT NULL DEFAULT 'human'`,
 ];
 
 export class AuthDb {
@@ -323,22 +325,24 @@ export class AuthDb {
   // ===== 战绩系统 (v5) =====
 
   /** 写一局对局历史 (战绩系统; result: win|lose|draw) */
-  recordMatch(userId: number, opts: { mode: '1v1' | '2v2'; heroId: string | null; result: 'win' | 'lose' | 'draw'; kills: number; deaths: number }): void {
+  recordMatch(userId: number, opts: { mode: '1v1' | '2v2'; heroId: string | null; result: 'win' | 'lose' | 'draw'; kills: number; deaths: number; opponent?: 'human' | 'ai-casual' | 'ai-ranked' }): void {
+    const opp = opts.opponent ?? 'human';
     this.db
-      .prepare('INSERT INTO match_history (user_id, mode, hero_id, result, kills, deaths, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .run(userId, opts.mode, opts.heroId ?? null, opts.result, Math.max(0, Math.floor(opts.kills)), Math.max(0, Math.floor(opts.deaths ?? 0)), Date.now());
+      .prepare('INSERT INTO match_history (user_id, mode, hero_id, result, kills, deaths, opponent, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(userId, opts.mode, opts.heroId ?? null, opts.result, Math.max(0, Math.floor(opts.kills)), Math.max(0, Math.floor(opts.deaths ?? 0)), opp, Date.now());
   }
 
-  /** 近 N 场对局历史 (倒序) */
-  getMatchHistory(userId: number, limit = 20): { mode: string; heroId: string | null; result: string; kills: number; deaths: number; createdAt: number }[] {
+  /** 近 N 场对局历史 (倒序) — v9 带 opponent 供前端区分 真人/匹配人机/排位人机 */
+  getMatchHistory(userId: number, limit = 20): { mode: string; heroId: string | null; result: string; kills: number; deaths: number; opponent: string; createdAt: number }[] {
     const rows = this.db
-      .prepare('SELECT mode, hero_id, result, kills, deaths, created_at FROM match_history WHERE user_id = ? ORDER BY id DESC LIMIT ?')
-      .all(userId, limit) as { mode: string; hero_id: string | null; result: string; kills: number; deaths: number; created_at: number }[];
-    return rows.map((r) => ({ mode: r.mode, heroId: r.hero_id, result: r.result, kills: r.kills, deaths: r.deaths, createdAt: r.created_at }));
+      .prepare('SELECT mode, hero_id, result, kills, deaths, opponent, created_at FROM match_history WHERE user_id = ? ORDER BY id DESC LIMIT ?')
+      .all(userId, limit) as { mode: string; hero_id: string | null; result: string; kills: number; deaths: number; opponent: string; created_at: number }[];
+    return rows.map((r) => ({ mode: r.mode, heroId: r.hero_id, result: r.result, kills: r.kills, deaths: r.deaths, opponent: r.opponent, createdAt: r.created_at }));
   }
 
   /** 战绩汇总 (核心数据圆环/数值用; 只统计已结束对局) */
   getMatchSummary(userId: number): { matches: number; wins: number; losses: number; draws: number; kills: number; deaths: number; kd: number; winRate: number; avgKills: number } {
+    // v9: 只统计真人对局 + 排位人机; 匹配人机(ai-casual)纯休闲不入数据统计(K/D/胜率等)
     const r = this.db
       .prepare(`SELECT COUNT(*) matches,
         SUM(CASE WHEN result = 'win' THEN 1 ELSE 0 END) wins,
@@ -346,7 +350,7 @@ export class AuthDb {
         SUM(CASE WHEN result = 'draw' THEN 1 ELSE 0 END) draws,
         SUM(kills) kills,
         SUM(deaths) deaths
-        FROM match_history WHERE user_id = ?`)
+        FROM match_history WHERE user_id = ? AND opponent IN ('human', 'ai-ranked')`)
       .get(userId) as { matches: number; wins: number | null; losses: number | null; draws: number | null; kills: number | null; deaths: number | null };
     const m = r.matches;
     const wins = r.wins ?? 0;
@@ -510,8 +514,8 @@ export class AuthDb {
     return higher.c + 1;
   }
 
-  /** 按 ELO 批量更新评分 (K=32); entries.score: 1 胜 / 0.5 平 / 0 负 */
-  applyRatings(entries: { userId: number; oppAvg: number; score: number }[]): void {
+  /** 按 ELO 批量更新评分 (K 默认 32; 人机局传较小 K). entries.score: 1 胜 / 0.5 平 / 0 负 */
+  applyRatings(entries: { userId: number; oppAvg: number; score: number }[], K = 32): void {
     const now = Date.now();
     const upsert = this.db.prepare(
       'INSERT INTO user_ratings (user_id, rating, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET rating = excluded.rating, updated_at = excluded.updated_at'
@@ -519,9 +523,25 @@ export class AuthDb {
     for (const e of entries) {
       const cur = this.getRating(e.userId);
       const expected = 1 / (1 + Math.pow(10, (e.oppAvg - cur) / 400));
-      const next = Math.max(100, Math.round(cur + 32 * (e.score - expected)));
+      const next = Math.max(100, Math.round(cur + K * (e.score - expected)));
       upsert.run(e.userId, next, now);
     }
+  }
+
+  /** 排位人机单场结算 (v9): oppAvg = 段位门槛分 (tierOf.min), K=16 缩减 — 段位越高 AI 越强, 涨分梯度低于真人 */
+  applyRatingLocal(userId: number, result: 'win' | 'lose' | 'draw'): number {
+    const cur = this.getRating(userId);
+    const tier = this.tierOf(cur).tier;
+    const TIER_MIN: Record<string, number> = { D: 800, 'D+': 1000, C: 1200, 'C+': 1400, B: 1600, 'B+': 1800, A: 2000, 'A+': 2200, S: 2400 };
+    const oppAvg = TIER_MIN[tier] ?? 1000;
+    const score = result === 'win' ? 1 : result === 'draw' ? 0.5 : 0;
+    const expected = 1 / (1 + Math.pow(10, (oppAvg - cur) / 400));
+    const next = Math.max(100, Math.round(cur + 16 * (score - expected)));
+    const now = Date.now();
+    this.db
+      .prepare('INSERT INTO user_ratings (user_id, rating, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET rating = excluded.rating, updated_at = excluded.updated_at')
+      .run(userId, next, now);
+    return next;
   }
 
   /** 段位解析: 分数 → 段位 / 星数 / 精英形态 (每 200 分一档; S≥2400 看星) */
