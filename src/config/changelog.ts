@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '1.2.14';
+export const CURRENT_VERSION = '1.2.15';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,15 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '1.2.15',
+    title: '账号功能归位个人中心',
+    items: [
+      '设置页的「账号」标签页移除，账号功能统一整合到个人中心',
+      '顶栏账号角标点击直达个人中心',
+      '个人中心集中管理：注册/登录/改昵称/上传头像/退出登录',
+    ],
+  },
   {
     version: '1.2.14',
     title: '上线全员注册 · 账户体系焕新',

@@ -14,8 +14,8 @@ import {
   resumeLobbyBgm, readBgmLobby, readLobbyBgm, readLobbyStream, readBgmVolume, applyBgmVolume,
   BGM_LOBBY_KEY, LOBBY_BGM_KEY, LOBBY_STREAM_KEY,
 } from './bgm';
-import { anchorOldMatchPanel, showOverlay, currentNetMatch, disconnectOnline, connectOnline } from './lobby';
-import { isLoggedIn, displayName, signOutLocal, getAvatar, setAvatar, getToken, getUid, displayUid, getAccount } from '@ui/account';
+import { anchorOldMatchPanel, showOverlay, currentNetMatch } from './lobby';
+import { isLoggedIn, displayName, getAvatar, setAvatar, getToken, getUid, displayUid, getAccount } from '@ui/account';
 import {
   createLayoutEditor, gameApp, toast, input,
   applyFontSelection, applyGlassSelection, FONT_KEY, GLASS_KEY,
@@ -426,19 +426,12 @@ function setupSettings(): void {
 export function refreshAccountUi(): void {
   const logged = isLoggedIn();
   const name = displayName();
-  const line = document.getElementById('acct-line-text');
-  if (line) {
-    line.textContent = '';
-    line.append(document.createTextNode(logged ? '已登录 · 昵称 ' : '游客模式 · 昵称 '));
-    const b = document.createElement('b');
-    b.textContent = name;
-    line.append(b);
-  }
-  // v1.1.0 头像: auth_ok.avatar 相对路径 → 大厅/设置页/个人主页显示 (未设置隐藏)
+  // v1.3 账号区块已合并到个人中心: 设置页 acct-* 元素已移除, 此函数只刷新顶栏 + 个人中心 pf-*
+  // v1.1.0 头像: auth_ok.avatar 相对路径 → 大厅/个人中心显示 (未设置隐藏)
   // v1.2.0: src 带时间戳 cache-bust — URL 固定(avatars/{userId}.{ext}) 且 img 同 src 不重载, 上传新头像后强制刷新
   const avatar = getAvatar();
   const ts = Date.now();
-  for (const id of ['lb-avatar', 'acct-avatar', 'pf-avatar']) {
+  for (const id of ['lb-avatar', 'pf-avatar']) {
     const img = document.getElementById(id) as HTMLImageElement | null;
     if (!img) continue;
     if (avatar) {
@@ -448,12 +441,6 @@ export function refreshAccountUi(): void {
       img.classList.add('hidden');
     }
   }
-  const g = document.getElementById('acct-actions-guest');
-  const l = document.getElementById('acct-actions-logged');
-  g?.classList.toggle('hidden', logged);
-  l?.classList.toggle('hidden', !logged);
-  const ln = document.getElementById('acct-logged-name');
-  if (ln) ln.textContent = name;
   const badge = document.getElementById('btn-account-badge');
   if (badge) {
     badge.textContent = logged ? name : '游客';
@@ -574,52 +561,12 @@ function openAccountDialog(mode: AcctMode): void {
 /** 账号区块初始化: 设置页按钮 + 登录/注册面板 + 顶栏角标 (main.ts 调用) */
 export function initAccountSection(): void {
   refreshAccountUi();
-  document.getElementById('btn-account-register')?.addEventListener('click', () => openAccountDialog('register'));
-  document.getElementById('btn-account-login')?.addEventListener('click', () => openAccountDialog('login'));
+  // v1.3 账号功能已合并到个人中心: 设置页 btn-account-* 按钮已移除, 账号操作由 pcenter.ts 的 pf-btn-* 绑定
   document.getElementById('btn-acct-cancel')?.addEventListener('click', () => showOverlay('account-dialog', false));
   document.getElementById('btn-acct-submit')?.addEventListener('click', () => void submitAccount());
-  document.getElementById('btn-account-logout')?.addEventListener('click', () => {
-    signOutLocal();
-    if (currentNetMatch) {
-      currentNetMatch.authed = false;
-      currentNetMatch.accountNickname = null;
-    }
-    refreshAccountUi();
-    // v1.1.0: 退出 = 断开旧身份连接 + 新 guestId 重连 (服务器端全新游客档案, 可再注册)
-    disconnectOnline();
-    void connectOnline().catch(() => { /* 离线环境忽略 */ });
-    toast('已退出登录');
-  });
-  document.getElementById('btn-account-rename')?.addEventListener('click', () => {
-    const input = document.getElementById('rename-input') as HTMLInputElement | null;
-    if (input) input.value = displayName();
-    showOverlay('rename-dialog', true);
-  });
-  // v1.1.0 头像上传: 选择文件 → 校验格式/大小 → base64 上传 → 刷新显示
-  const fileInput = document.getElementById('acct-avatar-file') as HTMLInputElement | null;
-  document.getElementById('btn-account-avatar')?.addEventListener('click', () => fileInput?.click());
-  fileInput?.addEventListener('change', () => {
-    const f = fileInput.files?.[0];
-    fileInput.value = '';
-    if (!f) return;
-    if (f.size > 2 * 1024 * 1024) { toast('头像图片过大（≤2MB）'); return; }
-    const ext = (f.name.split('.').pop() ?? '').toLowerCase();
-    if (!['png', 'jpg', 'jpeg', 'webp'].includes(ext)) { toast('仅支持 png/jpg/webp 格式'); return; }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const data = String(reader.result ?? '');
-      void uploadAvatar(data, ext).then((r) => {
-        toast(r.ok ? '头像已更新' : (r.error ?? '上传失败'));
-        if (r.ok) refreshAccountUi();
-      });
-    };
-    reader.readAsDataURL(f);
-  });
-  // 顶栏账号角标: 点击进设置账号页
+  // 顶栏账号角标: 点击进个人中心 (账号功能已合并到个人中心 v1.3)
   document.getElementById('btn-account-badge')?.addEventListener('click', () => {
-    showOverlay('settings', true);
-    const tab = document.querySelector<HTMLElement>('.set-tab[data-tab="account"]');
-    if (tab) tab.click();
+    document.getElementById('nav-profile')?.click();
   });
 }
 

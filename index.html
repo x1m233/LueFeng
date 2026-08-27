@@ -532,7 +532,6 @@
         <button class="set-tab" data-tab="audio">声音</button>
         <button class="set-tab" data-tab="hud">按键与HUD</button>
         <button class="set-tab" data-tab="game">游戏</button>
-        <button class="set-tab" data-tab="account">账号</button>
       </div>
       <div class="set-body">
         <div class="set-page" data-page="quality">
@@ -646,31 +645,7 @@
           <div class="set-label" style="margin-top:16px">版本信息</div>
           <div class="set-row"><span class="set-name" id="set-game-version">--</span></div>
         </div>
-        <!-- v1.0.0 账号区块: 游客/已登录状态 + 注册/绑定/改昵称/退出 (工单 B) -->
-        <div class="set-page hidden" data-page="account">
-          <div class="set-label">账号</div>
-          <div class="acct-status" id="acct-status">
-            <div class="acct-line" id="acct-line">
-            <img id="acct-avatar" class="acct-avatar hidden" alt="">
-            <span id="acct-line-text">游客模式 · 昵称 <b id="acct-display-name">新玩家</b></span>
-          </div>
-          <div class="acct-avatar-row">
-            <button class="set-btn" id="btn-account-avatar">上传头像</button>
-            <input type="file" id="acct-avatar-file" accept="image/png,image/jpeg,image/webp" class="hidden">
-            <span class="set-hint">支持 png/jpg/webp，≤2MB</span>
-          </div>
-            <div class="acct-actions" id="acct-actions-guest">
-              <button class="set-btn" id="btn-account-register">注册账号</button>
-              <button class="set-btn" id="btn-account-login">登录</button>
-            </div>
-            <div class="acct-actions hidden" id="acct-actions-logged">
-              <span class="set-name acct-logged-name" id="acct-logged-name"></span>
-              <button class="set-btn" id="btn-account-rename">修改昵称</button>
-              <button class="set-btn" id="btn-account-logout">退出登录</button>
-            </div>
-            <div class="set-hint" id="acct-hint">注册账号后，昵称与战绩可在多设备同步</div>
-          </div>
-        </div>
+        <!-- 账号区块已合并到个人中心 (v1.3): 设置页不再保留「账号」标签页, 账号功能统一在个人中心 (pf-btn-*) -->
       </div>
     </div>
   </div>
