@@ -1,15 +1,18 @@
 // 掠锋 管理后台 Express 后端 API (v1.3 重做) — 复用游戏 server/src/db.ts 的 AuthDb
 // 部署: 端口 5566 (同机 124.221.0.97), 共用游戏 users.db
-import express from 'express';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
-// 复用游戏 db.ts (TS 源码, 用 tsx 或编译产物运行)
+// 依赖: 优先从 admin 自身 node_modules 解析, 回退到游戏 server/node_modules (线上同机)
 const require = createRequire(import.meta.url);
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const ROOT = resolve(__dirname, '..', '..', 'server'); // game-主线/server
+const ROOT = resolve(__dirname, '..', '..', 'server'); // game-主线/server (线上同机)
+// 游戏 server 的 require (线上 / 本地 admin 均有 better-sqlite3/express 时用 server 的)
+const SERVER_REQUIRE = createRequire(resolve(ROOT, 'package.json'));
+let express;
+try { express = require('express'); } catch { express = SERVER_REQUIRE('express'); }
 
 // 动态加载游戏 db.ts (支持 tsx 运行) + better-sqlite3 (统计查询用)
 let AuthDb;
@@ -17,7 +20,7 @@ let SQLite;
 try {
   const mod = await import(pathToFileURL(resolve(ROOT, 'src', 'db.ts')).href);
   AuthDb = mod.AuthDb;
-  SQLite = require('better-sqlite3');
+  SQLite = SERVER_REQUIRE('better-sqlite3');
 } catch (e) {
   console.error('[admin] 加载 db.ts 失败:', e.message);
   process.exit(1);

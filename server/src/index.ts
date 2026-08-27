@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { setupGateway } from './gateway';
 import { Matchmaking } from './matchmaking';
-import { startAdminServer } from './admin/admin-server';
+
 import { AuthDb } from './db';
 import { AuthService } from './auth';
 
@@ -397,21 +397,7 @@ const AVATAR_DIR = resolve(SRC_DIR, '..', 'data', 'avatars'); // v1.1.0 头像�
 const authDb = new AuthDb(authDbPath);
 const auth = new AuthService(authDb);
 const matchmaking = new Matchmaking(auth, authDb);
-// v1.1.0 管理后台: 独立端口 + 管理员密码 (env ADMIN_PASSWORD 或 data/admin.pass 文件; 均无则跳过)
-{
-  let adminPassword = process.env.ADMIN_PASSWORD ?? '';
-  if (!adminPassword) {
-    try {
-      const passFile = resolve(SRC_DIR, '..', 'data', 'admin.pass');
-      if (existsSync(passFile)) adminPassword = readFileSync(passFile, 'utf8').trim();
-    } catch { /* ignore */ }
-  }
-  if (adminPassword) {
-    startAdminServer({ db: authDb, adminPassword, gamePort: PORT });
-  } else {
-    console.warn('[admin] 未配置管理员密码 (ADMIN_PASSWORD env 或 data/admin.pass), 管理后台未启动');
-  }
-}
+// v1.3 管理后台由 admin/ 独立 React+Express 工程接管 (端口 5566), 旧内置 startAdminServer 已废弃不再启动
 for (const cfg of PORTS) {
   const distDir = findDist(PROJECT_ROOT, cfg.distName);
   const srv = createServer((req, res) => {
