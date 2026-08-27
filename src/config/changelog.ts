@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '1.2.11';
+export const CURRENT_VERSION = '1.2.12';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,16 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '1.2.12',
+    title: '地图视觉全面升级',
+    items: [
+      '三张地图地面质感升级：标准竞技场板式拼接 / 环形跑道径向纹理 / 时光裂隙三区色板',
+      '边界氛围：场地外圈柔光影晕，地图更立体不空旷',
+      '出生点光圈加旋转刻度，归属阵营一目了然',
+      '中央徽记 / 时间水晶 / 血包位点更醒目好找',
+    ],
+  },
   {
     version: '1.2.11',
     title: '在线排行榜上线',

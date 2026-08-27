@@ -50,26 +50,50 @@ export class MapRenderer {
     // 场地内区 (留边)
     this.bg.rect(margin, margin, width - margin * 2, height - margin * 2).fill(Theme.color.bgSurface.pixi);
 
-    // 画质分档: 非低画质加细微网格线 (场地感)
+    // v1.2.12 地面质感: 交错板状拼接 (低 alpha, 中央到边缘渐隐) — 打破纯色平板感
     if (this.quality.tier !== 'low') {
+      const tile = 200;
+      const inner = margin + 14;
+      const iw = width - margin * 2 - 28;
+      const ih = height - margin * 2 - 28;
+      let row = 0;
+      for (let y = inner; y < inner + ih; y += tile, row++) {
+        const col = row % 2;
+        for (let x = inner + (col ? tile / 2 : 0); x < inner + iw; x += tile) {
+          const tw = Math.min(tile, inner + iw - x);
+          const th = Math.min(tile, inner + ih - y);
+          if (tw <= 0 || th <= 0) continue;
+          this.bg.rect(x, y, tw, th).fill({ color: 0xffffff, alpha: 0.012 });
+        }
+      }
+      // 地面细网格 (更淡, 作为第二层)
       const grid = 100;
       for (let x = margin; x <= width - margin; x += grid) {
-        this.bg.moveTo(x, margin).lineTo(x, height - margin).stroke({ width: 1, color: 0xffffff, alpha: 0.03 });
+        this.bg.moveTo(x, margin).lineTo(x, height - margin).stroke({ width: 1, color: 0xffffff, alpha: 0.02 });
       }
       for (let y = margin; y <= height - margin; y += grid) {
-        this.bg.moveTo(margin, y).lineTo(width - margin, y).stroke({ width: 1, color: 0xffffff, alpha: 0.03 });
+        this.bg.moveTo(margin, y).lineTo(width - margin, y).stroke({ width: 1, color: 0xffffff, alpha: 0.02 });
       }
     }
 
+    // v1.2.12 边界氛围: 内圈柔光晕 + 外圈描边
+    // 外缘一道淡阴影带 (场地立起来, 不漂浮在深蓝黑底上)
+    this.bg.rect(margin - 8, margin - 8, width - margin * 2 + 16, height - margin * 2 + 16)
+      .fill({ color: 0x000000, alpha: 0.16 });
     // 场地边界描边
     this.bg.rect(margin, margin, width - margin * 2, height - margin * 2)
       .stroke({ width: 3, color: 0xffffff, alpha: 0.12 });
+    this.bg.rect(margin - 4, margin - 4, width - margin * 2 + 8, height - margin * 2 + 8)
+      .stroke({ width: 1, color: 0xffffff, alpha: 0.05 });
   }
 
   private drawArena(): void {
     const { height, center, arenaRadius } = this.mapDef;
     const { x: cx, y: cy } = center;
     const g = this.decor;
+
+    // v1.2.12 徽记外环 (低 alpha, 有层次不抢 HUD)
+    g.circle(cx, cy, arenaRadius + 14).stroke({ width: 1, color: 0xffffff, alpha: 0.06 });
 
     // 中央徽记: 左蓝右红半圆 (蓝方左/红方右)
     g.moveTo(cx, cy);
@@ -98,6 +122,15 @@ export class MapRenderer {
     g.circle(pos.x, pos.y, 95).stroke({ width: 3, color, alpha: 0.55 });
     g.circle(pos.x, pos.y, 95).fill({ color, alpha: 0.06 });
     g.circle(pos.x, pos.y, 50).stroke({ width: 2, color, alpha: 0.25 });
+    // v1.2.12 出生点: 底部旋转刻度 (低 alpha, 提示归属而不抢眼)
+    g.circle(pos.x, pos.y, 112).stroke({ width: 1, color, alpha: 0.22 });
+    for (let i = 0; i < 12; i++) {
+      const a = (i * Math.PI) / 6;
+      const r1 = 104;
+      const r2 = i % 3 === 0 ? 116 : 110;
+      g.moveTo(pos.x + Math.cos(a) * r1, pos.y + Math.sin(a) * r1).lineTo(pos.x + Math.cos(a) * r2, pos.y + Math.sin(a) * r2)
+        .stroke({ width: 1.5, color, alpha: 0.3 });
+    }
   }
 
   // ============================================================
@@ -121,6 +154,24 @@ export class MapRenderer {
 
     // 3) 中央岛: 暗紫 (区别于跑道, 神秘感)
     this.bg.circle(cx, cy, R_IN).fill(0x3a2a4a);
+
+    // v1.2.12 跑道径向纹理: 沿半径的极淡辐射线 (打破纯色环形, 提示走位方向感)
+    if (this.quality.tier !== 'low') {
+      const rays = 32;
+      for (let i = 0; i < rays; i++) {
+        const a = (i * Math.PI * 2) / rays;
+        const r1 = R_IN + 22;
+        const r2 = R_OUT - 22;
+        this.bg.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1)
+          .lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2)
+          .stroke({ width: 1, color: 0x6a8aaa, alpha: 0.05 });
+      }
+      // 跑道同心圈 (2 道, 极淡)
+      this.bg.circle(cx, cy, (R_IN + R_OUT) / 2).stroke({ width: 1, color: 0x6a8aaa, alpha: 0.05 });
+    }
+
+    // v1.2.12 边界氛围: 外场暗角 (跑道立起来)
+    this.bg.circle(cx, cy, R_OUT + 30).stroke({ width: 22, color: 0x000000, alpha: 0.22 });
   }
 
   private drawRingArena(): void {
@@ -152,13 +203,29 @@ export class MapRenderer {
     g.moveTo(cx, cy - 90).lineTo(cx, cy + 90).stroke({ width: 1, color: 0x5a8aaa, alpha: 0.5 });
 
     // 蓝/红出生光圈 (跑道内左右两侧)
-    this.drawSpawnRing(this.mapDef.blueSpawn, Theme.color.ally.pixi);
-    this.drawSpawnRing(this.mapDef.redSpawn, Theme.color.enemy.pixi);
+    this.drawRingSpawn(this.mapDef.blueSpawn, Theme.color.ally.pixi);
+    this.drawRingSpawn(this.mapDef.redSpawn, Theme.color.enemy.pixi);
 
     // 中央超级血包位点: 金色闪光 (暗色背景下更醒目)
     g.circle(cx, cy, 36).fill({ color: 0xffaa00, alpha: 0.22 });
     g.circle(cx, cy, 26).stroke({ width: 3, color: 0xffcc40, alpha: 0.9 });
     g.circle(cx, cy, 14).fill({ color: 0xffe070, alpha: 0.95 });
+  }
+
+  /** ring 出生点: 环形地板上用稍亮底环 + 刻度 (与 standard 同风格但适配暗色环) */
+  private drawRingSpawn(pos: { x: number; y: number }, color: number): void {
+    const g = this.ringLayer!;
+    g.circle(pos.x, pos.y, 95).stroke({ width: 3, color, alpha: 0.55 });
+    g.circle(pos.x, pos.y, 95).fill({ color, alpha: 0.06 });
+    g.circle(pos.x, pos.y, 50).stroke({ width: 2, color, alpha: 0.25 });
+    g.circle(pos.x, pos.y, 112).stroke({ width: 1, color, alpha: 0.22 });
+    for (let i = 0; i < 12; i++) {
+      const a = (i * Math.PI) / 6;
+      const r1 = 104;
+      const r2 = i % 3 === 0 ? 116 : 110;
+      g.moveTo(pos.x + Math.cos(a) * r1, pos.y + Math.sin(a) * r1).lineTo(pos.x + Math.cos(a) * r2, pos.y + Math.sin(a) * r2)
+        .stroke({ width: 1.5, color, alpha: 0.3 });
+    }
   }
 
   // ============================================================
@@ -194,7 +261,27 @@ export class MapRenderer {
       for (let y = margin; y <= H - margin; y += grid) {
         this.bg.moveTo(margin, y).lineTo(W - margin, y).stroke({ width: 1, color: 0xffffff, alpha: 0.03 });
       }
+      // v1.2.12 三区地面质感: 各时代色带内的交错板拼接 (低 alpha, 破平板)
+      const tile = 200;
+      const inner = margin + 14;
+      const iw = W - margin * 2 - 28;
+      const ih = H - margin * 2 - 28;
+      let row = 0;
+      for (let y = inner; y < inner + ih; y += tile, row++) {
+        const col = row % 2;
+        for (let x = inner + (col ? tile / 2 : 0); x < inner + iw; x += tile) {
+          const tw = Math.min(tile, inner + iw - x);
+          const th = Math.min(tile, inner + ih - y);
+          if (tw <= 0 || th <= 0) continue;
+          const zone = x < Z1 ? 0xffb84d : x < Z2 ? 0x7c5cff : 0x3fd0ff;
+          this.bg.rect(x, y, tw, th).fill({ color: zone, alpha: 0.02 });
+        }
+      }
     }
+
+    // v1.2.12 边界氛围: 内圈暗角
+    this.bg.rect(margin - 8, margin - 8, W - margin * 2 + 16, H - margin * 2 + 16)
+      .fill({ color: 0x000000, alpha: 0.14 });
 
     // 场地边界描边
     this.bg.rect(margin, margin, W - margin * 2, H - margin * 2)
@@ -271,9 +358,14 @@ export class MapRenderer {
     this.drawSpawnRing(this.mapDef.blueSpawn, Theme.color.ally.pixi);
     this.drawSpawnRing(this.mapDef.redSpawn, Theme.color.enemy.pixi);
 
-    // 中央超级血包 (时间水晶): 金色闪光标记 (同 ring)
+    // 中央超级血包 (时间水晶): 金色闪光标记 (同 ring) + v1.2.12 菱形晶尖(时光裂隙主题)
     g.circle(cx, cy, 36).fill({ color: 0xffaa00, alpha: 0.22 });
     g.circle(cx, cy, 26).stroke({ width: 3, color: 0xffcc40, alpha: 0.9 });
     g.circle(cx, cy, 14).fill({ color: 0xffe070, alpha: 0.95 });
+    // 悬浮菱形晶尖 (上下两组, 低 alpha, 中央水晶更立体)
+    for (const dy of [-52, 52]) {
+      g.poly([cx, cy + dy - 16, cx + 10, cy + dy, cx, cy + dy + 16, cx - 10, cy + dy])
+        .fill({ color: 0xffd166, alpha: 0.18 }).stroke({ width: 1.5, color: 0xffd166, alpha: 0.5 });
+    }
   }
 }
