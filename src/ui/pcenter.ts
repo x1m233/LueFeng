@@ -203,6 +203,7 @@ function renderStats(data: PData, mode: string): void {
 
 /** 比赛记录 */
 function renderMatches(data: PData): void {
+  lastHistory = data.history;
   const tag = document.getElementById('pc-match-count');
   drawScoreLine('pc-match-canvas', data.history);
   if (tag) tag.textContent = `${data.history.length} 场`;
@@ -223,11 +224,19 @@ function renderMatches(data: PData): void {
 }
 
 let curMode = 'all';
+/** 最近一次 profile 的 history 缓存 — 供切页后重画 canvas (display:none 时 rect 取不到正确尺寸) */
+let lastHistory: PHistory[] = [];
 
 /** 左侧菜单切换 */
 function switchPage(pg: string): void {
   document.querySelectorAll<HTMLElement>('#profile .pc-side-item').forEach((el) => el.classList.toggle('on', el.dataset.pc === pg));
   document.querySelectorAll<HTMLElement>('#profile .pc-page').forEach((el) => el.classList.toggle('on', el.id === 'pc-' + pg));
+  // display:none 的页面在隐藏时 getBoundingClientRect 取不到真实尺寸 (canvas 被兜底成 10x10 → 放大成模糊色带)
+  // 切到含 canvas 的页面后, 下一帧(布局完成)用正确尺寸重画折线
+  requestAnimationFrame(() => {
+    if (pg === 'overview') drawWinLine('pc-chart-canvas', lastHistory);
+    else if (pg === 'matches') drawScoreLine('pc-match-canvas', lastHistory);
+  });
 }
 
 /** 个人数据模式子tab切换 */
