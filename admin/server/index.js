@@ -133,22 +133,72 @@ app.post('/api/users/:id/password', requireAuth, async (req, res) => {
   res.json({ ok: true });
 });
 
+// ---- 后台创建/注册账户 (v1.3 管理后台直接建号, 账号=uid 合并) ----
+app.post('/api/users', requireAuth, async (req, res) => {
+  const { account, password, nickname } = req.body ?? {};
+  const acct = String(account ?? '').trim();
+  if (!acct) return res.status(400).json({ error: '请输入账号' });
+  if (!password || String(password).length < 6) return res.status(400).json({ error: '密码至少 6 位' });
+  if (db.findByAccount(acct)) return res.status(409).json({ error: '账号已存在' });
+  const { randomBytes, scrypt } = require('node:crypto');
+  const salt = randomBytes(16);
+  const hash = await new Promise((resolve, reject) =>
+    scrypt(String(password), salt.toString('hex'), 64, { N: 16384, r: 8, p: 1 }, (e, h) => e ? reject(e) : resolve(h.toString('hex'))));
+  const ins = db.insertRegisteredUser(acct, salt.toString('hex'), hash, nickname ? String(nickname).slice(0, 24) : undefined, Date.now());
+  const u = db.findByAccount(acct);
+  db.setUid(u.id, acct); // 账号=uid 合并
+  adminAudit('create_user', { account: acct, uid: acct });
+  res.json({ ok: true, id: ins.id, account: acct, uid: acct });
+});
+
 // ---- 总览统计 ----
 app.get('/api/stats', requireAuth, (_req, res) => {
-  let totalUsers = 0, registered = 0, matchCount = 0, liveSessions = 0;
+  let out = { totalUsers: 0, registered: 0, guest: 0, todayNew: 0, matchCount: 0, todayMatch: 0, liveSessions: 0, active24h: 0, tierDist: {}, top10: [] };
   try {
-    totalUsers = db.countUsers();
     const ro = new SQLite(DB_PATH, { readonly: true });
-    registered = ro.prepare("SELECT COUNT(*) c FROM users WHERE account IS NOT NULL AND account != ''").get().c;
-    try { matchCount = ro.prepare('SELECT COUNT(*) c FROM match_history').get().c; } catch { matchCount = 0; }
-    try { liveSessions = ro.prepare('SELECT COUNT(*) c FROM sessions').get().c; } catch { liveSessions = 0; }
+    const dayMs = 86400e3, now = Date.now();
+    out.totalUsers = ro.prepare('SELECT COUNT(*) c FROM users').get().c;
+    out.registered = ro.prepare("SELECT COUNT(*) c FROM users WHERE account IS NOT NULL AND account != ''").get().c;
+    out.guest = out.totalUsers - out.registered;
+    out.todayNew = ro.prepare('SELECT COUNT(*) c FROM users WHERE created_at >= ?').get(now - dayMs).c;
+    out.liveSessions = ro.prepare('SELECT COUNT(*) c FROM sessions').get().c;
+    out.active24h = ro.prepare('SELECT COUNT(*) c FROM sessions WHERE created_at >= ?').get(now - dayMs).c;
+    try { out.matchCount = ro.prepare('SELECT COUNT(*) c FROM match_history').get().c; } catch { out.matchCount = 0; }
+    try { out.todayMatch = ro.prepare('SELECT COUNT(*) c FROM match_history WHERE created_at >= ?').get(now - dayMs).c; } catch { out.todayMatch = 0; }
+    // 段位分布 (基于 user_ratings 的 rating 分段)
+    try {
+      const ratings = ro.prepare('SELECT rating FROM user_ratings').all().map((r) => r.rating);
+      const T = ['D', 'D+', 'C', 'C+', 'B', 'B+', 'A', 'A+', 'S'];
+      const t = {}; T.forEach((k) => (t[k] = 0));
+      for (const rt of ratings) t[db.tierOf(rt).tier] = (t[db.tierOf(rt).tier] || 0) + 1;
+      out.tierDist = t;
+    } catch { out.tierDist = {}; }
     ro.close();
+    // 天梯前 10
+    out.top10 = db.getLeaderboard(10).map((r) => ({ rank: r.rank, nickname: r.nickname, uid: r.uid, rating: r.rating, tier: r.elite || r.tier }));
   } catch { /* 统计尽力而为 */ }
-  res.json({ totalUsers, registered, matchCount, liveSessions });
+  res.json(out);
+});
+
+// ---- 天梯榜 (v1.3 数据看板) ----
+app.get('/api/leaderboard', requireAuth, (_req, res) => {
+  res.json({ list: db.getLeaderboard(100) });
 });
 
 // ---- 特权 uid ----
 app.get('/api/privileged', requireAuth, (_req, res) => res.json(db.listPrivilegedUids()));
+app.post('/api/privileged', requireAuth, (req, res) => {
+  const { uid, note } = req.body ?? {};
+  if (!uid) return res.status(400).json({ error: 'uid 必填' });
+  const ok = db.addPrivilegedUid(String(uid).trim(), String(note ?? '').slice(0, 64));
+  adminAudit('add_privileged', { uid, note });
+  res.json({ ok });
+});
+app.delete('/api/privileged/:uid', requireAuth, (req, res) => {
+  db.removePrivilegedUid(String(req.params.uid));
+  adminAudit('remove_privileged', { uid: String(req.params.uid) });
+  res.json({ ok: true });
+});
 
 // ---- 登录日志 (Q7-10): sessions 表 JOIN users, 按登录时间倒序 ----
 app.get('/api/logs', requireAuth, (req, res) => {

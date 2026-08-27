@@ -25,26 +25,57 @@ function Login({ onOk }) {
   );
 }
 
-// ===== 仪表盘 (总览) =====
+// ===== 数据看板 (总览强化) =====
 function Overview() {
   const [s, setS] = useState(null); const [err, setErr] = useState('');
   useEffect(() => { api('/api/stats').then(setS).catch((e) => setErr(e.message)); }, []);
   if (err) return <div className="err">{err}</div>;
   if (!s) return <div className="muted">加载中…</div>;
   const cards = [
-    ['总用户', s.totalUsers], ['已注册', s.registered],
-    ['对局数', s.matchCount], ['在线会话', s.liveSessions],
+    ['总用户', s.totalUsers], ['已注册', s.registered], ['访客', s.guest],
+    ['今日新增', s.todayNew], ['对局总数', s.matchCount], ['今日对局', s.todayMatch],
+    ['在线会话', s.liveSessions], ['24h活跃', s.active24h],
   ];
+  const tierKeys = ['D', 'D+', 'C', 'C+', 'B', 'B+', 'A', 'A+', 'S'];
+  const maxTier = Math.max(1, ...tierKeys.map((k) => s.tierDist[k] || 0));
   return (
     <div>
-      <h2>总览</h2>
+      <h2>数据看板</h2>
       <div className="stat-grid">{cards.map(([k, v]) => <div key={k} className="stat-card"><div className="sv">{v}</div><div className="sk">{k}</div></div>)}</div>
+      <div className="two-col">
+        <div className="panel">
+          <h3>段位分布</h3>
+          <div className="bars">{tierKeys.map((k) => {
+            const v = s.tierDist[k] || 0;
+            return <div key={k} className="bar-row"><span className="bar-label">{k}</span><div className="bar-track"><div className="bar-fill" style={{ width: `${(v / maxTier) * 100}%` }} /></div><span className="bar-val">{v}</span></div>;
+          })}</div>
+        </div>
+        <div className="panel">
+          <h3>天梯 Top 10</h3>
+          {s.top10.length ? <table className="tbl"><thead><tr><th>#</th><th>昵称</th><th>评分</th><th>段位</th></tr></thead><tbody>{s.top10.map((r) => <tr key={r.rank}><td>{r.rank}</td><td>{r.nickname}</td><td>{r.rating}</td><td>{r.tier}</td></tr>)}</tbody></table> : <div className="muted">暂无天梯数据</div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ===== 天梯榜 =====
+function Leaderboard() {
+  const [list, setList] = useState([]); const [err, setErr] = useState('');
+  useEffect(() => { api('/api/leaderboard').then((d) => setList(d.list)).catch((e) => setErr(e.message)); }, []);
+  if (err) return <div className="err">{err}</div>;
+  return (
+    <div>
+      <h2>天梯榜 <span className="muted">共 {list.length} 人</span></h2>
+      <table className="tbl"><thead><tr><th>#</th><th>昵称</th><th>uid</th><th>评分</th><th>段位</th><th>星</th></tr></thead><tbody>
+        {list.map((r) => <tr key={r.rank}><td>{r.rank}</td><td>{r.nickname}</td><td>{r.uid || '—'}</td><td>{r.rating}</td><td>{r.elite || r.tier}</td><td>{r.stars || 0}</td></tr>)}
+      </tbody></table>
     </div>
   );
 }
 
 // ===== 用户列表 =====
-function Users({ onOpen }) {
+function Users({ onOpen, onNew }) {
   const [rows, setRows] = useState([]); const [total, setTotal] = useState(0);
   const [q, setQ] = useState(''); const [page, setPage] = useState(0);
   const LIMIT = 20;
@@ -59,6 +90,7 @@ function Users({ onOpen }) {
       <div className="toolbar">
         <input className="inp" placeholder="搜索 昵称/账号/uid" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} />
         <button className="btn" onClick={load}>搜索</button>
+        <button className="btn primary" onClick={onNew}>＋ 创建用户</button>
       </div>
       <table className="tbl">
         <thead><tr><th>ID</th><th>账号</th><th>uid</th><th>昵称</th><th>状态</th><th>操作</th></tr></thead>
@@ -82,7 +114,35 @@ function Users({ onOpen }) {
   );
 }
 
-// ===== 用户详情 (战绩/段位/好友/改密/封禁/删除) =====
+// ===== 创建用户 (后端注册账户) =====
+function CreateUser({ onBack }) {
+  const [account, setAccount] = useState(''); const [password, setPassword] = useState(''); const [nickname, setNickname] = useState('');
+  const [err, setErr] = useState(''); const [ok, setOk] = useState('');
+  const submit = async () => {
+    setErr(''); setOk('');
+    try {
+      const d = await api('/api/users', { method: 'POST', body: JSON.stringify({ account, password, nickname }) });
+      setOk(`创建成功！账号 ${d.account} / uid ${d.uid}`);
+      setAccount(''); setPassword(''); setNickname('');
+    } catch (e) { setErr(e.message); }
+  };
+  return (
+    <div>
+      <button className="btn" onClick={onBack}>← 返回</button>
+      <h2>创建用户</h2>
+      <div className="form">
+        <label>账号（登录 ID = uid）<input className="inp" value={account} onChange={(e) => setAccount(e.target.value)} placeholder="如 917813" /></label>
+        <label>密码（≥6 位）<input className="inp" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="至少 6 位" /></label>
+        <label>昵称（可选）<input className="inp" value={nickname} onChange={(e) => setNickname(e.target.value)} placeholder="玩家昵称" /></label>
+        <div className="row"><button className="btn primary" onClick={submit}>创建</button></div>
+        {ok && <div className="ok m">{ok}</div>}
+        {err && <div className="err">{err}</div>}
+      </div>
+    </div>
+  );
+}
+
+// ===== 用户详情 (分区化: 档案/战绩/天梯/好友/成就/对局) =====
 function UserDetail({ id, onBack }) {
   const [d, setD] = useState(null); const [err, setErr] = useState('');
   const [newPw, setNewPw] = useState('');
@@ -93,33 +153,75 @@ function UserDetail({ id, onBack }) {
   const setBanned = async (b) => { await api(`/api/users/${id}`, { method: 'PATCH', body: JSON.stringify({ banned: b }) }); setD({ ...d, user: { ...user, banned: b ? 1 : 0 } }); };
   const del = async () => { if (!confirm('确认删除该用户？')) return; await api(`/api/users/${id}`, { method: 'DELETE' }); onBack(); };
   const resetPw = async () => { if (!newPw) return; await api(`/api/users/${id}/password`, { method: 'POST', body: JSON.stringify({ password: newPw }) }); setNewPw(''); alert('密码已重置'); };
+  const kd = (m) => (m.deaths > 0 ? (m.kills / m.deaths).toFixed(2) : String(m.kills));
   return (
     <div>
       <button className="btn" onClick={onBack}>← 返回</button>
       <h2>用户 #{id} {user.nickname || ''}</h2>
-      <div className="kv-grid">
-        <div><b>账号</b> {user.account || '—'}</div><div><b>uid</b> {user.uid || '—'}</div>
-        <div><b>状态</b> {user.banned ? '封禁' : '正常'}</div><div><b>创建</b> {new Date(user.createdAt).toLocaleString()}</div>
+      <div className="sec">
+        <h3>档案</h3>
+        <div className="kv-grid">
+          <div><b>账号</b> {user.account || '—'}</div><div><b>uid</b> {user.uid || '—'}</div>
+          <div><b>状态</b> {user.banned ? '封禁' : '正常'}</div><div><b>创建</b> {new Date(user.createdAt).toLocaleString()}</div>
+        </div>
       </div>
-      <h3>天梯</h3>
-      <div className="kv-grid"><div><b>评分</b> {rating}</div><div><b>段位</b> {tier.elite || tier.tier}{tier.stars ? ` · ${tier.stars}星` : ''}</div></div>
-      <h3>战绩</h3>
-      <div className="kv-grid">
-        <div><b>场次</b> {summary.matches}</div><div><b>胜场</b> {summary.wins}</div>
-        <div><b>击杀</b> {summary.kills}</div><div><b>死亡</b> {summary.deaths}</div>
-        <div><b>K·D</b> {summary.kd?.toFixed(2)}</div><div><b>胜率</b> {(summary.winRate * 100).toFixed(0)}%</div>
+      <div className="sec">
+        <h3>天梯</h3>
+        <div className="kv-grid"><div><b>评分</b> {rating}</div><div><b>段位</b> {tier.elite || tier.tier}{tier.stars ? ` · ${tier.stars}星` : ''}</div></div>
       </div>
-      <h3>好友 ({friends.length})</h3>
-      {friends.length ? <ul>{friends.map((f) => <li key={f.userId}>{f.nickname} ({f.uid || '—'})</li>)}</ul> : <div className="muted">无好友</div>}
-      <h3>成就 ({achievements.length})</h3>
-      {achievements.length ? <ul>{achievements.map((a) => <li key={a.id}>{a.icon} {a.title}</li>)}</ul> : <div className="muted">无成就</div>}
-      <h3>操作</h3>
-      <div className="row">
-        <button className="btn" onClick={() => setBanned(!user.banned)}>{user.banned ? '解封' : '封禁'}</button>
-        <input className="inp" placeholder="新密码(≥6位)" value={newPw} onChange={(e) => setNewPw(e.target.value)} />
-        <button className="btn" onClick={resetPw}>重置密码</button>
-        <button className="btn danger" onClick={del}>删除用户</button>
+      <div className="sec">
+        <h3>战绩汇总</h3>
+        <div className="kv-grid">
+          <div><b>场次</b> {summary.matches}</div><div><b>胜场</b> {summary.wins}</div>
+          <div><b>击杀</b> {summary.kills}</div><div><b>死亡</b> {summary.deaths}</div>
+          <div><b>K·D</b> {summary.kd?.toFixed(2)}</div><div><b>胜率</b> {(summary.winRate * 100).toFixed(0)}%</div>
+        </div>
       </div>
+      <div className="sec">
+        <h3>对局记录 ({history.length})</h3>
+        {history.length ? <table className="tbl"><thead><tr><th>时间</th><th>模式</th><th>结果</th><th>击杀</th><th>死亡</th><th>K·D</th></tr></thead><tbody>
+          {history.map((m, i) => <tr key={i}><td>{new Date(m.createdAt).toLocaleString()}</td><td>{m.mode}</td><td className={m.result === 'win' ? 'ok' : m.result === 'lose' ? 'bad' : 'muted'}>{m.result === 'win' ? '胜' : m.result === 'lose' ? '负' : '平'}</td><td>{m.kills}</td><td>{m.deaths}</td><td>{kd(m)}</td></tr>)}
+        </tbody></table> : <div className="muted">无对局记录</div>}
+      </div>
+      <div className="sec">
+        <h3>好友 ({friends.length})</h3>
+        {friends.length ? <ul>{friends.map((f) => <li key={f.userId}>{f.nickname} ({f.uid || '—'})</li>)}</ul> : <div className="muted">无好友</div>}
+      </div>
+      <div className="sec">
+        <h3>成就 ({achievements.length})</h3>
+        {achievements.length ? <ul>{achievements.map((a) => <li key={a.id}>{a.icon} {a.title}</li>)}</ul> : <div className="muted">无成就</div>}
+      </div>
+      <div className="sec">
+        <h3>操作</h3>
+        <div className="row">
+          <button className="btn" onClick={() => setBanned(!user.banned)}>{user.banned ? '解封' : '封禁'}</button>
+          <input className="inp" placeholder="新密码(≥6位)" value={newPw} onChange={(e) => setNewPw(e.target.value)} />
+          <button className="btn" onClick={resetPw}>重置密码</button>
+          <button className="btn danger" onClick={del}>删除用户</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ===== 特权 uid 管理 =====
+function Priv() {
+  const [rows, setRows] = useState([]); const [uid, setUid] = useState(''); const [note, setNote] = useState('');
+  const load = useCallback(() => { api('/api/privileged').then((d) => setRows(d)).catch(() => {}); }, []);
+  useEffect(() => { load(); }, [load]);
+  const add = async () => { if (!uid) return; await api('/api/privileged', { method: 'POST', body: JSON.stringify({ uid, note }) }); setUid(''); setNote(''); load(); };
+  const del = async (u) => { await api(`/api/privileged/${encodeURIComponent(u)}`, { method: 'DELETE' }); load(); };
+  return (
+    <div>
+      <h2>特权 uid 管理</h2>
+      <div className="toolbar">
+        <input className="inp" placeholder="uid" value={uid} onChange={(e) => setUid(e.target.value)} />
+        <input className="inp" placeholder="备注" value={note} onChange={(e) => setNote(e.target.value)} />
+        <button className="btn primary" onClick={add}>添加</button>
+      </div>
+      <table className="tbl"><thead><tr><th>uid</th><th>备注</th><th>已使用</th><th>操作</th></tr></thead><tbody>
+        {rows.map((p) => <tr key={p.uid}><td>{p.uid}</td><td>{p.note || '—'}</td><td>{p.used ? <span className="ok">是</span> : <span className="muted">否</span>}</td><td><button className="btn sm danger" onClick={() => del(p.uid)}>删除</button></td></tr>)}
+      </tbody></table>
     </div>
   );
 }
@@ -155,6 +257,7 @@ export default function App() {
   const [authed, setAuthed] = useState(!!getToken());
   const [view, setView] = useState('overview');
   const [openId, setOpenId] = useState(null);
+  const [creating, setCreating] = useState(false);
   useEffect(() => {
     const onUnauth = () => setAuthed(false);
     window.addEventListener('admin-unauth', onUnauth);
@@ -162,18 +265,22 @@ export default function App() {
   }, []);
   if (!authed) return <Login onOk={() => setAuthed(true)} />;
   const nav = [
-    ['overview', '总览'], ['users', '用户管理'], ['logs', '登录日志'], ['audit', '操作审计'],
+    ['overview', '数据看板'], ['users', '用户管理'], ['leaderboard', '天梯榜'],
+    ['priv', '特权uid'], ['logs', '登录日志'], ['audit', '操作审计'],
   ];
   const logout = () => { api('/api/logout', { method: 'POST' }).catch(() => {}); clearToken(); setAuthed(false); };
   let body;
-  if (view === 'overview') body = <Overview />;
-  else if (view === 'users') body = openId ? <UserDetail id={openId} onBack={() => setOpenId(null)} /> : <Users onOpen={setOpenId} />;
+  if (creating) body = <CreateUser onBack={() => setCreating(false)} />;
+  else if (view === 'overview') body = <Overview />;
+  else if (view === 'users') body = openId ? <UserDetail id={openId} onBack={() => setOpenId(null)} /> : <Users onOpen={setOpenId} onNew={() => { setCreating(true); }} />;
+  else if (view === 'leaderboard') body = <Leaderboard />;
+  else if (view === 'priv') body = <Priv />;
   else if (view === 'logs') body = <Logs />;
   else if (view === 'audit') body = <Audit />;
   return (
     <div className="app">
       <header className="topbar"><div className="tb-brand">掠锋 <b>管理后台</b></div>
-        <nav className="tabs">{nav.map(([k, l]) => <button key={k} className={view === k ? 'tab on' : 'tab'} onClick={() => { setView(k); setOpenId(null); }}>{l}</button>)}</nav>
+        <nav className="tabs">{nav.map(([k, l]) => <button key={k} className={view === k ? 'tab on' : 'tab'} onClick={() => { setView(k); setOpenId(null); setCreating(false); }}>{l}</button>)}</nav>
         <button className="btn ghost" onClick={logout}>退出</button>
       </header>
       <main className="main">{body}</main>
