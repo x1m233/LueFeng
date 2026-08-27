@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '1.2.4';
+export const CURRENT_VERSION = '1.2.5';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,15 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '1.2.5',
+    title: '好友系统上线',
+    items: [
+      '好友系统：用玩家 UID 搜索并添加好友，方便开黑',
+      '好友请求：对方确认后成为好友，好友列表可查看对方段位',
+      '顶栏新增「好友」标签页：好友列表 + 收到的请求 + 一键接受/删除',
+    ],
+  },
   {
     version: '1.2.4',
     title: '天梯段位上线',

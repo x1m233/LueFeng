@@ -14,6 +14,7 @@ import './ui/matchHud.css';
 import './ui/training.css';
 import './ui/profile.css'; // 个人主页 (AI-01 派工单 20260814): 新域样式追加在既有级联之后
 import './ui/profile-data.css'; // 个人数据页 (v5 战绩/成就)
+import './ui/friends.css'; // 好友面板 (v1.2.5)
 
 import { GameApp } from '@engine/GameApp';
 import { InputManager } from '@engine/Input';
@@ -44,6 +45,7 @@ import {
 import { setupSettings, initAccountSection } from './ui/settings';
 import { setupProfile } from './ui/profile'; // 个人主页 (AI-01 派工单 20260814)
 import { setupProfileData } from './ui/profile-data'; // 个人数据页 (v5 战绩/成就)
+import { setupFriends } from './ui/friends'; // 好友面板 (v1.2.5)
 import { setupTrainingCamp } from './ui/training';
 import { initWatermark, finishLoading, setLdPctTimer } from './ui/watermark';
 import { build2v2Hud } from './ui/heroStatus';
@@ -174,6 +176,7 @@ async function main() {
   initAccountSection(); // v1.0.0 账号区块: 设置页账号 + 登录/注册面板 + 顶栏角标 (工单 B)
   setupProfile(); // 个人主页标签页 (AI-01 20260814): tab 切换 + 六要素 + 账号操作复用
   setupProfileData(); // 个人数据页 (v5): tab 绑定 + 首次渲染
+  setupFriends(); // 好友面板 (v1.2.5): tab 绑定
   // v1.1.0: 上线自动连接在线服务器 (免手动点「在线」/PLAY; 幂等, 断线后需手动重连)
   void connectOnline().catch(() => { /* 自动连接失败: 状态栏显示未连接, 可手动重试 */ });
   initOldMatchPanelAnchor(); // v0.69.8: 旧版匹配面板跟随 PLAY 区尺寸自动重锚 (切版本/缩放/标题字号)

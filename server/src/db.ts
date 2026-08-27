@@ -84,6 +84,15 @@ const MIGRATIONS: string[] = [
     rating     INTEGER NOT NULL DEFAULT 1000,
     updated_at INTEGER NOT NULL
   )`,
+  '-- v7: 好友系统 (friends 表; pending=待对方接受, accepted=已成好友)',
+  `CREATE TABLE IF NOT EXISTS friends (
+    user_id    INTEGER NOT NULL REFERENCES users(id),
+    friend_id  INTEGER NOT NULL REFERENCES users(id),
+    status     TEXT NOT NULL DEFAULT 'pending',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER,
+    PRIMARY KEY (user_id, friend_id)
+  )`,
 ];
 
 export class AuthDb {
@@ -233,6 +242,7 @@ export class AuthDb {
     this.db.prepare('DELETE FROM match_history WHERE user_id = ?').run(userId);
     this.db.prepare('DELETE FROM user_achievements WHERE user_id = ?').run(userId);
     this.db.prepare('DELETE FROM user_ratings WHERE user_id = ?').run(userId);
+    this.db.prepare('DELETE FROM friends WHERE user_id = ? OR friend_id = ?').run(userId, userId);
   }
 
   /** 删除用户档案: 用户 + 全部会话 + v5 战绩/成就; 返回原头像相对路径 (供 admin 清理头像文件) */
@@ -392,6 +402,67 @@ export class AuthDb {
       .all(userId) as { ach_id: string; unlocked_at: number }[];
     const byId = new Map(rows.map((r) => [r.ach_id, r.unlocked_at]));
     return ACHIEVEMENTS.filter((a) => byId.has(a.id)).map((a) => ({ ...a, unlockedAt: byId.get(a.id)! }));
+  }
+
+  // ===== 好友系统 (v7) =====
+
+  /** 发起/接收好友请求 (from→to); 若 to 已请求 from 则自动接受; 返回状态 */
+  sendFriendRequest(fromId: number, toId: number): 'pending' | 'accepted' | 'self' | 'already' {
+    if (fromId === toId) return 'self';
+    const now = Date.now();
+    const exists = this.db.prepare('SELECT status FROM friends WHERE user_id = ? AND friend_id = ?').get(fromId, toId) as { status: string } | undefined;
+    if (exists) return exists.status === 'accepted' ? 'already' : 'pending';
+    const reverse = this.db.prepare('SELECT status FROM friends WHERE user_id = ? AND friend_id = ?').get(toId, fromId) as { status: string } | undefined;
+    if (reverse && reverse.status === 'pending') {
+      this.db.prepare("UPDATE friends SET status = 'accepted', updated_at = ? WHERE user_id = ? AND friend_id = ?").run(now, toId, fromId);
+      this.db.prepare("INSERT INTO friends (user_id, friend_id, status, created_at) VALUES (?, ?, 'accepted', ?)").run(fromId, toId, now);
+      return 'accepted';
+    }
+    this.db.prepare("INSERT INTO friends (user_id, friend_id, status, created_at) VALUES (?, ?, 'pending', ?)").run(fromId, toId, now);
+    return 'pending';
+  }
+
+  /** 好友列表 (accepted 双向): 含对方 uid/nickname/avatar + 当前段位 */
+  listFriends(userId: number): { userId: number; uid: string | null; nickname: string; avatar: string | null; rating: number }[] {
+    const rows = this.db
+      .prepare(
+        `SELECT u.id, u.uid, u.nickname, u.avatar,
+           COALESCE((SELECT r.rating FROM user_ratings r WHERE r.user_id = u.id), 1000) AS rating
+         FROM friends f JOIN users u ON u.id = CASE WHEN f.user_id = ? THEN f.friend_id ELSE f.user_id END
+         WHERE (f.user_id = ? OR f.friend_id = ?) AND f.status = 'accepted'
+         GROUP BY u.id, u.uid, u.nickname, u.avatar
+         ORDER BY u.nickname`
+      )
+      .all(userId, userId, userId) as { id: number; uid: string | null; nickname: string; avatar: string | null; rating: number }[];
+    return rows.map((r) => ({ userId: r.id, uid: r.uid, nickname: r.nickname, avatar: r.avatar, rating: r.rating }));
+  }
+
+  /** 收到的待处理好友请求 (别人请求我) */
+  listFriendRequests(userId: number): { userId: number; uid: string | null; nickname: string }[] {
+    const rows = this.db
+      .prepare(
+        `SELECT u.id, u.uid, u.nickname FROM friends f JOIN users u ON u.id = f.user_id WHERE f.friend_id = ? AND f.status = 'pending' ORDER BY f.created_at DESC`
+      )
+      .all(userId) as { id: number; uid: string | null; nickname: string }[];
+    return rows.map((r) => ({ userId: r.id, uid: r.uid, nickname: r.nickname }));
+  }
+
+  /** 接受好友请求 (fromId 申请 + userId 接受; 幂等建反向 accepted) */
+  acceptFriend(userId: number, fromId: number): boolean {
+    const now = Date.now();
+    const r = this.db
+      .prepare("UPDATE friends SET status = 'accepted', updated_at = ? WHERE user_id = ? AND friend_id = ? AND status = 'pending'")
+      .run(now, fromId, userId);
+    if (r.changes === 0) return false;
+    this.db
+      .prepare("INSERT INTO friends (user_id, friend_id, status, created_at) VALUES (?, ?, 'accepted', ?) ON CONFLICT(user_id, friend_id) DO UPDATE SET status = 'accepted', updated_at = excluded.updated_at")
+      .run(userId, fromId, now);
+    return true;
+  }
+
+  /** 删除好友 (清双向行, 幂等) */
+  removeFriend(userId: number, friendId: number): void {
+    this.db.prepare('DELETE FROM friends WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)').run(userId, friendId, friendId, userId);
   }
 
   // ===== 天梯 ELO (v6) =====

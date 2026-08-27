@@ -272,6 +272,7 @@
       <button class="lb-nav-item nav-tab on" data-tab="lobby" id="nav-lobby">游戏</button>
       <button class="lb-nav-item nav-tab" data-tab="profile" id="nav-profile">个人主页</button>
       <button class="lb-nav-item nav-tab" data-tab="data" id="nav-data">个人数据</button>
+      <button class="lb-nav-item nav-tab" data-tab="friends" id="nav-friends">好友</button>
       <button class="lb-nav-item nav-tab" data-tab="settings" id="nav-settings">设置</button>
     </div>
     <div class="lb-user" id="topbar-user">
@@ -496,6 +497,19 @@
     <div class="rd-row">
       <button class="ov-btn" id="btn-rename-confirm">确定</button>
       <button class="ov-btn" id="btn-rename-cancel" style="background:var(--neutral)">取消</button>
+    </div>
+  </div>
+  <!-- 好友面板 (v1.2.5): 添加好友(输 uid) + 好友列表 + 收到的好友请求 -->
+  <div id="friends" class="overlay hidden">
+    <div class="fr-layout">
+      <div class="fr-head"><span class="fr-head-label">好友</span></div>
+      <div class="fr-add">
+        <input id="fr-add-input" class="fr-input" maxlength="32" placeholder="输入好友 UID 添加" autocomplete="off">
+        <button class="ov-btn fr-add-btn" id="fr-add-btn">添加</button>
+      </div>
+      <div class="fr-msg" id="fr-msg"></div>
+      <div class="fr-req" id="fr-req"></div>
+      <div class="fr-list" id="fr-list"></div>
     </div>
   </div>
   <!-- 主题选择弹窗: 大厅顶部「主题」入口 — 全局界面 + 对局 HUD 实时切换 (v0.55.8) -->

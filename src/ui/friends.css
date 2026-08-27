@@ -1,0 +1,51 @@
+/* 好友面板 (v1.2.5): 横屏沉浸一屏网格 — 添加好友 + 好友列表 + 收到的好友请求
+   遵守铁律: 全屏界面无滚动兜底, 一屏装下 */
+#friends .fr-layout {
+  position: absolute; inset: 0; padding: 5vh 6vw 4vh;
+  display: flex; flex-direction: column; gap: 10px;
+  min-height: 0; overflow: hidden;
+}
+#friends .fr-head {
+  display: flex; align-items: center; gap: 10px; flex: none;
+  font-family: var(--font-heading); font-weight: 800; font-size: 1.1rem; letter-spacing: 0.16em;
+  color: var(--text-primary); border-left: 4px solid var(--primary); padding-left: 10px;
+}
+#friends .fr-add { display: flex; gap: 8px; flex: none; }
+#friends .fr-input {
+  flex: 1; min-width: 0; max-width: 380px; padding: 8px 12px;
+  font-family: var(--font-data); font-size: 0.8rem; letter-spacing: 0.04em;
+  color: var(--text-primary); background: rgba(var(--text-muted-rgb), 0.08);
+  border: 1px solid var(--border); border-radius: 6px; outline: none;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+}
+#friends .fr-input:focus { border-color: var(--primary); }
+#friends .fr-add-btn { flex: none; min-width: 72px; }
+#friends .fr-msg { flex: none; min-height: 15px; font-family: var(--font-data); font-size: 0.66rem; color: var(--text-muted); }
+#friends .fr-msg-error { color: #ff5c5c; }
+
+#friends .fr-req { flex: none; display: flex; flex-direction: column; gap: 6px; }
+#friends .fr-req-head { font-family: var(--font-heading); font-weight: 700; font-size: 0.72rem; letter-spacing: 0.12em; color: var(--text-muted); }
+
+#friends .fr-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+#friends .fr-empty { font-family: var(--font-data); font-size: 0.72rem; color: var(--text-muted); text-align: center; padding: 16px 0; }
+
+#friends .fr-row {
+  display: flex; align-items: center; gap: 12px; padding: 7px 12px;
+  background: rgba(var(--text-muted-rgb), 0.06); border: 1px solid var(--border);
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+}
+#friends .fr-avatar-wrap { flex: none; }
+#friends .fr-avatar {
+  width: 38px; height: 38px; border-radius: 8px; object-fit: cover; display: block;
+  border: 1px solid var(--border);
+}
+#friends .fr-avatar-ph {
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-heading); font-weight: 800; font-size: 1rem;
+  color: var(--text-primary); background: rgba(var(--text-muted-rgb), 0.14);
+}
+#friends .fr-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+#friends .fr-name { font-family: var(--font-heading); font-weight: 700; font-size: 0.85rem; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#friends .fr-sub { font-family: var(--font-data); font-size: 0.62rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#friends .fr-mini { flex: none; min-width: 52px; padding: 5px 10px; font-size: 0.7rem; }
+#friends .fr-mini-ghost { background: transparent; border: 1px solid var(--border); }

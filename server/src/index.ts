@@ -269,6 +269,75 @@ async function handleProfileQuery(req: IncomingMessage, res: ServerResponse): Pr
   }
 }
 
+/** 好友系统 (v1.2.5): token 鉴权
+ *  GET /api/friends?token= → {friends, requests}
+ *  POST /api/friends {token, uid} → 发好友请求
+ *  POST /api/friends/accept {token, friendId} → 接受请求
+ *  POST /api/friends/remove {token, friendId} → 删除好友 */
+async function handleFriends(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  try {
+    const url = new URL(req.url ?? '/', 'http://x');
+    const path = url.pathname;
+    let token = (url.searchParams.get('token') ?? '').slice(0, 128);
+    let body: Record<string, unknown> = {};
+    if (req.method === 'POST') {
+      body = await new Promise<Record<string, unknown>>((resolve) => {
+        let raw = '';
+        req.on('data', (c: Buffer) => { raw += c; if (raw.length > 64 * 1024) req.destroy(); });
+        req.on('end', () => { try { resolve(JSON.parse(raw || '{}')); } catch { resolve({}); } });
+        req.on('error', () => resolve({}));
+      });
+      if (typeof body.token === 'string') token = body.token.slice(0, 128);
+    }
+    if (!token) {
+      res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: '未登录' }));
+      return;
+    }
+    const sess = authDb.findSession(token);
+    if (!sess) {
+      res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: '登录已过期' }));
+      return;
+    }
+    const me = sess.userId;
+    const json = (code: number, obj: unknown) => {
+      res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify(obj));
+    };
+
+    if (req.method === 'GET') {
+      const friends = authDb.listFriends(me).map((f) => ({ ...f, tier: authDb.tierOf(f.rating).tier }));
+      json(200, { friends, requests: authDb.listFriendRequests(me) });
+      return;
+    }
+    if (path === '/api/friends') {
+      const uid = typeof body.uid === 'string' ? body.uid.trim().slice(0, 32) : '';
+      if (!uid) return json(400, { error: 'uid 不能为空' });
+      const target = authDb.findByUid(uid);
+      if (!target) return json(404, { error: '查无此玩家' });
+      const status = authDb.sendFriendRequest(me, target.id);
+      return json(200, { status });
+    }
+    if (path === '/api/friends/accept') {
+      const fid = Number(body.friendId);
+      if (!Number.isInteger(fid)) return json(400, { error: 'friendId 无效' });
+      return json(200, { ok: authDb.acceptFriend(me, fid) });
+    }
+    if (path === '/api/friends/remove') {
+      const fid = Number(body.friendId);
+      if (!Number.isInteger(fid)) return json(400, { error: 'friendId 无效' });
+      authDb.removeFriend(me, fid);
+      return json(200, { ok: true });
+    }
+    json(404, { error: 'not_found' });
+  } catch (e) {
+    console.error('[好友] 查询失败', e);
+    res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({ error: '服务器开小差了' }));
+  }
+}
+
 // v1.2.1 游客孤儿数据清理: 启动时 + 每 6 小时 (未绑定账号且 7 天未活跃的游客行 + 头像文件)
 const ORPHAN_GUEST_MS = 7 * 24 * 3600 * 1000;
 function cleanupOrphans(): void {
@@ -327,6 +396,11 @@ for (const cfg of PORTS) {
     // v5 战绩/成就查询 (GET /api/profile)
     if (req.method === 'GET' && (req.url ?? '').startsWith('/api/profile')) {
       void handleProfileQuery(req, res);
+      return;
+    }
+    // v1.2.5 好友系统 (GET/POST /api/friends[...])
+    if ((req.url ?? '').startsWith('/api/friends')) {
+      void handleFriends(req, res);
       return;
     }
     makeHandler(distDir)(req, res);
