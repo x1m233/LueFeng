@@ -158,6 +158,24 @@ function tierText(r: PRating): { name: string; sub: string } {
   return { name, sub };
 }
 
+/** 段位徽章 (v1.2.22): tier+stars → SVG 图标路径; S 段按星数分档 s1-s4 */
+function tierIcon(r: PRating): string {
+  const base = '/assets/ranks/';
+  const t = r.tier;
+  if (t === 'S') {
+    // 星数 <0 已由 tierOf 回退 A+, 此处仅处理 >=0
+    if (r.stars >= 40) return `${base}rank-s4.svg`;   // 魔王S
+    if (r.stars >= 25) return `${base}rank-s3.svg`;   // 钻石S
+    if (r.stars >= 10) return `${base}rank-s2.svg`;   // 黄金S
+    return `${base}rank-s1.svg`;                      // 基础 S
+  }
+  const map: Record<string, string> = {
+    D: 'rank-d', 'D+': 'rank-dp', C: 'rank-c', 'C+': 'rank-cp',
+    B: 'rank-b', 'B+': 'rank-bp', A: 'rank-a', 'A+': 'rank-ap',
+  };
+  return `${base}${map[t] ?? 'rank-unranked'}.svg`;
+}
+
 /** 最拿手英雄: 统计 history 使用频次 */
 function topHero(history: PHistory[]): { id: HeroId; count: number; wins: number } | null {
   const freq = new Map<string, { count: number; wins: number }>();
@@ -182,6 +200,8 @@ function renderIdent(data: PData): void {
   if (st) { st.textContent = isLoggedIn() ? '已登录' : '游客'; st.classList.toggle('on', isLoggedIn()); }
   const tier = tierText(data.rating);
   setText('pc-tier', tier.name); setText('pc-tier-sub', tier.sub);
+  const tierIconEl = document.getElementById('pc-tier-icon') as HTMLImageElement | null;
+  if (tierIconEl) { tierIconEl.src = tierIcon(data.rating); }
   const th = topHero(data.history);
   const img = document.getElementById('pf-hero-portrait') as HTMLImageElement | null;
   const ph = document.getElementById('pf-hero-ph') as HTMLDivElement | null;

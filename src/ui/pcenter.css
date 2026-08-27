@@ -43,6 +43,8 @@
 #profile .pc-ident-info .pf-name { font-family: var(--font-heading); font-weight: 800; font-size: 1.05rem; color: var(--text-primary); }
 #profile .pc-ident-info .pf-uid { font-family: var(--font-data); font-size: 0.66rem; color: var(--text-secondary); letter-spacing: 0.08em; }
 #profile .pc-ident-right { flex: none; text-align: right; }
+#profile .pc-tier-row { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+#profile .pc-tier-icon { width: 46px; height: 46px; flex: none; }
 #profile .pc-tier-name { font-family: var(--font-heading); font-weight: 800; font-size: 1.1rem; color: var(--primary); }
 #profile .pc-tier-sub { font-family: var(--font-data); font-size: 0.62rem; color: var(--text-secondary); }
 #profile .pc-hero-mini { flex: none; display: flex; align-items: center; gap: 8px; }

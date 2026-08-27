@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '1.2.21';
+export const CURRENT_VERSION = '1.2.22';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,14 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '1.2.22',
+    title: '段位徽章',
+    items: [
+      '个人中心新增段位徽章图标：D~S+ 各段位专属图标，S 段按星数分档（S1橙/S2金/S3冰/S4焰）',
+      '段位标识更直观，配套之前上线的 S 段加星机制',
+    ],
+  },
   {
     version: '1.2.21',
     title: 'S 段加星机制',
