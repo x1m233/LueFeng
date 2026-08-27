@@ -1,6 +1,6 @@
 /* 个人中心 (v1.2.8 重置): 左侧二级菜单 + 右侧仪表盘 — 横屏沉浸一屏, 跟随主题, 无滚动兜底 */
 #profile .pc-frame {
-  position: absolute; inset: 0; padding: 0;
+  position: absolute; inset: 0; padding: 58px 16px 14px; /* 顶部 58px 避开顶部导航条(对齐 settings/profile) */
   display: flex; min-height: 0; overflow: hidden;
 }
 
