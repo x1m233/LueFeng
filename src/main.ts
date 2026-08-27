@@ -42,7 +42,8 @@ import {
   setOnlineMyIndex, hideOnlinePanels,
   disconnectOnline, connectOnline, showMatchingPanel, startOnlineMatch,
 } from './ui/lobby';
-import { setupSettings, initAccountSection } from './ui/settings';
+import { setupSettings, initAccountSection, openAccountDialog } from './ui/settings';
+import { isLoggedIn } from './ui/account';
 import { setupPCenter } from './ui/pcenter'; // 个人中心 (v1.2.8 重置): 菜单 + 三页仪表盘
 import { setupFriends } from './ui/friends'; // 好友面板 (v1.2.5)
 import { setupTrainingCamp } from './ui/training';
@@ -234,8 +235,20 @@ async function main() {
   playIntro(() => {
     enterFullscreen();
     sound.init();
+    // v1.3 上线全员注册: 未登录(无账号) → 必须先注册才能进大厅, 不再放行游客
+    if (!isLoggedIn()) {
+      openAccountDialog('register');
+      // 注册/登录成功后由 submitAccount 跳转大厅 (见 enterLobbyIfLegal)
+      return;
+    }
     showOverlay('lobby', true);
   });
+}
+
+/** 进入大厅前的合法门禁 (v1.3 全员注册): 仅已登录用户可进; 未登录打开注册面板 */
+export function enterLobbyIfLegal(): void {
+  if (!isLoggedIn()) { openAccountDialog('register'); return; }
+  showOverlay('lobby', true);
 }
 
 /** 清理上一局的所有渲染对象与循环 */

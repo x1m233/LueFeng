@@ -521,19 +521,19 @@ async function submitAccount(): Promise<void> {
   const account = accountEl.value.trim();
   const password = passEl.value;
   const nickname = nickEl ? nickEl.value.trim() : '';
-  // v1.1.0 账号=uid 合并: 注册模式账号可空(系统自动分配 ID)
-  if (acctMode === 'login' && !account) { showAcctError('请输入账号'); return; }
+  // v1.3 上线全员注册: 注册/登录都必须填账号 (账号=uid)
+  if (!account) { showAcctError('请输入账号'); return; }
   if (!password) { showAcctError('请输入密码'); return; }
   // v1.2.1: 密码强度与服务器一致 (服务端 MIN_PASSWORD=6), 前端先行拦截给友好提示
   if (password.length < 6) { showAcctError('密码至少 6 位'); return; }
   const net = currentNetMatch;
   if (!net) { showAcctError('未连接服务器，请先进入在线大厅'); return; }
   const res = acctMode === 'register'
-    ? await net.register(account || undefined, password, nickname || undefined)
+    ? await net.register(account, password, nickname || undefined)
     : await net.login(account, password);
   if (res.ok) {
     if (acctMode === 'register') {
-      // 注册成功: 系统分配的账号 ID = uid (auth_ok 已落地)
+      // 注册成功: 账号 ID = uid (auth_ok 已落地)
       const id = getAccount() ?? '';
       toast(id ? `注册成功！账号 ID：${id}（请牢记）` : '注册成功');
     } else {
@@ -541,6 +541,9 @@ async function submitAccount(): Promise<void> {
     }
     showOverlay('account-dialog', false);
     refreshAccountUi();
+    // v1.3 上线全员注册: 若还没进大厅(片头拦截场景), 注册/登录成功即进大厅
+    const lobbyEl = document.getElementById('lobby');
+    if (lobbyEl && lobbyEl.classList.contains('hidden')) showOverlay('lobby', true);
   } else {
     // v1.1.0: 常见失败给友好提示
     if (res.reason === 'already_bound') showAcctError('该身份已绑定账号，请点「登录」');
@@ -555,13 +558,13 @@ function openAccountDialog(mode: AcctMode): void {
   const sub = document.getElementById('acct-dlg-sub');
   const nickRow = document.getElementById('acct-input-nickname');
   const submit = document.getElementById('btn-acct-submit');
-  // v1.1.0 账号=uid 合并: 注册模式隐藏账号输入, 显示「自动分配 ID」提示
+  // v1.3 上线全员注册: 注册必须填账号 (账号=uid 合并), 不再隐藏账号输入
   const accountRow = document.getElementById('acct-account-row');
   const idHint = document.getElementById('acct-dlg-idhint');
-  if (accountRow) accountRow.style.display = mode === 'register' ? 'none' : '';
-  if (idHint) idHint.classList.toggle('hidden', mode !== 'register');
+  if (accountRow) accountRow.style.display = '';   // 注册/登录都显示账号输入
+  if (idHint) idHint.classList.add('hidden');        // 不再提示自动分配 ID
   if (title) title.textContent = mode === 'register' ? '注册账号' : '登录账号';
-  if (sub) sub.textContent = mode === 'register' ? '注册后昵称与战绩多设备同步' : '输入已有账号登录（游客战绩将保留在本机）';
+  if (sub) sub.textContent = mode === 'register' ? '注册后昵称与战绩多设备同步（账号即身份 ID）' : '输入已有账号登录';
   if (nickRow) nickRow.style.display = mode === 'register' ? '' : 'none';
   if (submit) submit.textContent = mode === 'register' ? '注册' : '绑定';
   (document.getElementById('acct-input-account') as HTMLInputElement | null)?.focus?.();

@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '1.2.13';
+export const CURRENT_VERSION = '1.2.14';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,16 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '1.2.14',
+    title: '上线全员注册 · 账户体系焕新',
+    items: [
+      '上线必须注册：进入游戏需先注册账号，放弃游客模式',
+      '账号即身份 ID：注册账号 = 展示 uid，昵称可自定义',
+      '全新管理后台：用户管理 / 战绩 / 天梯 / 好友 / 登录日志 / 操作审计',
+      '账户数据重置，从全新玩家群开始',
+    ],
+  },
   {
     version: '1.2.13',
     title: '修复：进对局残留大厅背景',

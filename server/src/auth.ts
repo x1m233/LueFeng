@@ -173,48 +173,29 @@ export class AuthService {
         this.onNameChange?.(ws, user.nickname);
         return;
       }
-      // 游客路径: guestId 命中 → 免密重连; 否则自动建号
-      if (msg.guestId) {
-        const exist = this.db.findByGuestId(msg.guestId);
-        if (exist) {
-          if (this.db.isBanned(exist.id)) return this.fail(ws, 'banned', sendTo);
-          const token = this.issueSession(exist.id, ws);
-          this.db.touchLogin(exist.id);
-          this.ok(ws, exist.id, token, exist.nickname, sendTo);
-          this.onNameChange?.(ws, exist.nickname);
-          return;
-        }
-      }
-      const user = this.db.createUser({ guestId: msg.guestId ?? randomBytes(16).toString('hex') });
-      const token = this.issueSession(user.id, ws);
-      this.ok(ws, user.id, token, user.nickname, sendTo);
+      // v1.3 上线全员注册: 无有效 token 一律拒绝 — 放弃游客系统 (不再 guestId 免密/自动建号)
+      return this.fail(ws, 'need_register', sendTo);
     } catch (e) {
       console.error('[auth] handleAuth 异常', e);
       this.fail(ws, 'internal_error', sendTo);
     }
   }
 
-  /** register: 已鉴权游客升级为账号 (v1.1.0 账号=uid 合并: account 可选, 缺省系统生成合并 ID) */
+  /** register: 全新注册 (v1.3 上线全员注册 — 不再依赖已鉴权游客, 无 token 也能直接注册) */
   async handleRegister(ws: WebSocket, msg: RegisterMsg, sendTo: SendTo): Promise<void> {
     if (!this.rateOk(ws)) return this.fail(ws, 'rate_limited', sendTo);
-    const st = this.states.get(ws);
-    if (!st) return this.fail(ws, 'not_authenticated', sendTo);
     try {
-      const user = this.db.getUser(st.userId);
-      if (!user) return this.fail(ws, 'not_authenticated', sendTo);
-      if (user.account) return this.fail(ws, 'already_bound', sendTo);
+      // v1.3: 注册不再要求先鉴权 (此前必须游客 auth 后才能升级); 直接以提交的凭证建号
       if (msg.password.length < MIN_PASSWORD) return this.fail(ws, 'weak_password', sendTo);
-      // 合并 ID: 玩家不提供账号 → 系统生成 (特权名单 FIFO 优先), 账号=uid 同值
-      let account = (msg.account ?? '').trim();
-      if (account) {
-        if (this.db.findByAccount(account)) return this.fail(ws, 'account_taken', sendTo);
-      } else {
-        account = this.db.assignUid(user.id); // 生成/取特权 uid 作为合并账号
-      }
+      const account = (msg.account ?? '').trim();
+      if (!account) return this.fail(ws, 'bad_account', sendTo);
+      if (this.db.findByAccount(account)) return this.fail(ws, 'account_taken', sendTo);
       const salt = randomBytes(16);
       const hash = await hashPassword(msg.password, salt);
-      this.db.setAccount(user.id, account, salt.toString('hex'), hash, msg.nickname);
-      this.db.assignUid(user.id); // 自定义账号路径补分配 uid (幂等)
+      const now = Date.now();
+      // 直接注册: 建号, 账号=uid 合并 (uid 即登录账号 v1.3 规则)
+      const ins = this.db.insertRegisteredUser(account, salt.toString('hex'), hash, msg.nickname, now);
+      const user = this.db.getUser(ins.id)!;
       const token = this.issueSession(user.id, ws);
       const fresh = this.db.getUser(user.id)!;
       this.ok(ws, user.id, token, fresh.nickname, sendTo);

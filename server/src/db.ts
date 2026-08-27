@@ -224,6 +224,14 @@ export class AuthDb {
     this.db.prepare('UPDATE users SET account = ?, password_salt = ?, password_hash = ?, nickname = COALESCE(?, nickname) WHERE id = ?').run(account, salt, hash, nickname ?? null, userId);
   }
 
+  /** v1.3 注册: 直接建号, 账号=uid 合并 (uid 即登录账号), 返回新用户 id */
+  insertRegisteredUser(account: string, salt: string, hash: string, nickname: string | undefined, now: number): { id: number } {
+    const r = this.db
+      .prepare('INSERT INTO users (guest_id, account, password_salt, password_hash, nickname, uid, created_at) VALUES (NULL, ?, ?, ?, ?, ?, ?)')
+      .run(account, salt, hash, nickname ?? '', account, now);
+    return { id: Number(r.lastInsertRowid) };
+  }
+
   setNickname(userId: number, nickname: string): void {
     this.db.prepare('UPDATE users SET nickname = ? WHERE id = ?').run(nickname, userId);
   }
