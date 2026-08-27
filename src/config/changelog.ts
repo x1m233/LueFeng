@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '1.2.19';
+export const CURRENT_VERSION = '1.2.20';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,13 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '1.2.20',
+    title: '个人中心最拿手占位修复',
+    items: [
+      '未打过对局时「最拿手」头像不再显示破碎图片图标，改为干净占位块（打完对局自动统计）',
+    ],
+  },
   {
     version: '1.2.19',
     title: '个人中心圆环样式优化',

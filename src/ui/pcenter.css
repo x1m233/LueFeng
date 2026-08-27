@@ -47,6 +47,12 @@
 #profile .pc-tier-sub { font-family: var(--font-data); font-size: 0.62rem; color: var(--text-secondary); }
 #profile .pc-hero-mini { flex: none; display: flex; align-items: center; gap: 8px; }
 #profile .pc-hero-mini img { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; }
+#profile .pf-hero-ph {
+  width: 40px; height: 40px; flex: none; border-radius: 8px;
+  background: rgba(var(--text-muted-rgb), 0.14); border: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-data); font-size: 0.66rem; color: var(--text-muted);
+}
 #profile .pc-hero-meta { display: flex; flex-direction: column; }
 #profile .pc-hero-name { font-family: var(--font-heading); font-weight: 700; font-size: 0.8rem; color: var(--text-primary); }
 #profile .pc-hero-sub { font-family: var(--font-data); font-size: 0.58rem; color: var(--text-secondary); }

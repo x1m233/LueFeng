@@ -182,14 +182,19 @@ function renderIdent(data: PData): void {
   setText('pc-tier', tier.name); setText('pc-tier-sub', tier.sub);
   const th = topHero(data.history);
   const img = document.getElementById('pf-hero-portrait') as HTMLImageElement | null;
+  const ph = document.getElementById('pf-hero-ph') as HTMLDivElement | null;
   if (th && HEROES[th.id]) {
     const h = HEROES[th.id];
-    if (img) img.src = h.portrait.replace(/^\//, '');
+    // 有最拿手英雄: 显示立绘, 隐藏占位
+    if (img) { img.classList.remove('hidden'); img.src = h.portrait.replace(/^\//, ''); }
+    if (ph) ph.classList.add('hidden');
     setText('pf-hero-name', h.name);
     const wr = th.count > 0 ? Math.round((th.wins / th.count) * 100) : 0;
     setText('pf-hero-sub', `${h.title || ''} · 使用 ${th.count} 场 · 胜率 ${wr}%`);
   } else {
-    if (img) img.src = '';
+    // 无最拿手英雄: 隐藏立绘(避免空 src 破碎图标), 显示占位块
+    if (img) { img.classList.add('hidden'); img.src = ''; }
+    if (ph) ph.classList.remove('hidden');
     setText('pf-hero-name', '--'); setText('pf-hero-sub', '打完对局自动统计');
   }
 }
