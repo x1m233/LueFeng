@@ -107,6 +107,41 @@ app.patch('/api/users/:id', requireAuth, (req, res) => {
   res.json({ ok: true });
 });
 
+// ---- 管理员修改天梯分 (v1.2.20): 直接设定 rating, 返回新段位 ----
+app.patch('/api/users/:id/rating', requireAuth, (req, res) => {
+  const id = Number(req.params.id);
+  const user = db.getUser(id);
+  if (!user) return res.status(404).json({ error: '用户不存在' });
+  const rating = Number(req.body?.rating);
+  if (!Number.isInteger(rating) || rating < 0 || rating > 99999) return res.status(400).json({ error: '天梯分须为 0-99999 的整数' });
+  const next = db.setRating(id, rating);
+  const tier = db.tierOf(next);
+  adminAudit('set_rating', { id, account: db.getUser(id)?.account, rating: next });
+  res.json({ ok: true, rating: next, tier });
+});
+
+// ---- 管理员授予成就 (v1.2.20): achId 预定义或用自定义元数据 {title,icon,desc} ----
+app.post('/api/users/:id/achievement', requireAuth, (req, res) => {
+  const id = Number(req.params.id);
+  const user = db.getUser(id);
+  if (!user) return res.status(404).json({ error: '用户不存在' });
+  let { achId, title, icon, desc } = req.body ?? {};
+  achId = String(achId ?? '').trim();
+  if (!achId) return res.status(400).json({ error: '成就 ID 必填' });
+  if (achId.length > 48 || !/^[A-Za-z0-9_-]+$/.test(achId)) return res.status(400).json({ error: '成就 ID 须为字母数字/-_' });
+  // 预定义成就: 仅允许系统 ACHIEVEMENTS 里的 id; 自定义需提供标题
+  const known = db.achievementCatalog ? db.achievementCatalog().some((a) => a.id === achId) : ['first_match','first_win','wins_10','wins_50','matches_100','streak_5'].includes(achId);
+  let custom;
+  if (!known) {
+    if (!title) return res.status(400).json({ error: '自定义成就需提供标题' });
+    custom = { title: String(title).slice(0, 32), icon: String(icon ?? '🎖️').slice(0, 8), desc: String(desc ?? '管理员授予').slice(0, 64) };
+  }
+  const added = db.grantAchievement(id, achId, custom);
+  if (!added) return res.status(409).json({ error: '该成就已授予过' });
+  adminAudit('grant_achievement', { id, achId, account: db.getUser(id)?.account, custom: custom ? custom.title : achId });
+  res.json({ ok: true });
+});
+
 app.delete('/api/users/:id', requireAuth, (req, res) => {
   const id = Number(req.params.id);
   if (id === 1 && db.getUser(id)?.account === '917813') return res.status(400).json({ error: '不能删除主账号' });

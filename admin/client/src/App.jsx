@@ -146,10 +146,36 @@ function CreateUser({ onBack }) {
 function UserDetail({ id, onBack }) {
   const [d, setD] = useState(null); const [err, setErr] = useState('');
   const [newPw, setNewPw] = useState('');
-  useEffect(() => { api(`/api/users/${id}`).then(setD).catch((e) => setErr(e.message)); }, [id]);
+  // v1.2.20 管理员改天梯分 / 加成就
+  const [ratingIn, setRatingIn] = useState('');
+  const [achId, setAchId] = useState('first_match');
+  const [achTitle, setAchTitle] = useState('');
+  const [achIcon, setAchIcon] = useState('🎖️');
+  const [achDesc, setAchDesc] = useState('管理员授予');
+  const [achCustom, setAchCustom] = useState(false);
+  const [achMsg, setAchMsg] = useState('');
+  const reload = useCallback(() => { api(`/api/users/${id}`).then(setD).catch((e) => setErr(e.message)); }, [id]);
+  useEffect(() => { reload(); }, [reload]);
   if (err) return <div className="err">{err}</div>;
   if (!d) return <div className="muted">加载中…</div>;
   const { user, summary, history, achievements, rating, tier, friends } = d;
+  const PREDEF = [
+    ['first_match', '初上战场'], ['first_win', '首胜'], ['wins_10', '十胜'],
+    ['wins_50', '五十胜'], ['matches_100', '百战老兵'], ['streak_5', '五连胜'],
+  ];
+  const setRatingNow = async () => {
+    const v = Number(ratingIn);
+    if (!Number.isInteger(v)) { alert('请输入整数分'); return; }
+    await api(`/api/users/${id}/rating`, { method: 'PATCH', body: JSON.stringify({ rating: v }) });
+    setRatingIn(''); reload(); alert(`已设为 ${v}`);
+  };
+  const grantAch = async () => {
+    const body = achCustom ? { achId, title: achTitle, icon: achIcon, desc: achDesc } : { achId };
+    try {
+      await api(`/api/users/${id}/achievement`, { method: 'POST', body: JSON.stringify(body) });
+      setAchMsg('已授予'); setTimeout(() => setAchMsg(''), 1500); reload();
+    } catch (e) { setAchMsg(e.message); }
+  };
   const setBanned = async (b) => { await api(`/api/users/${id}`, { method: 'PATCH', body: JSON.stringify({ banned: b }) }); setD({ ...d, user: { ...user, banned: b ? 1 : 0 } }); };
   const del = async () => { if (!confirm('确认删除该用户？')) return; await api(`/api/users/${id}`, { method: 'DELETE' }); onBack(); };
   const resetPw = async () => { if (!newPw) return; await api(`/api/users/${id}/password`, { method: 'POST', body: JSON.stringify({ password: newPw }) }); setNewPw(''); alert('密码已重置'); };
@@ -168,6 +194,10 @@ function UserDetail({ id, onBack }) {
       <div className="sec">
         <h3>天梯</h3>
         <div className="kv-grid"><div><b>评分</b> {rating}</div><div><b>段位</b> {tier.elite || tier.tier}{tier.stars ? ` · ${tier.stars}星` : ''}</div></div>
+        <div className="row" style={{ marginTop: 8 }}>
+          <input className="inp" style={{ width: 120 }} placeholder="设定天梯分" value={ratingIn} onChange={(e) => setRatingIn(e.target.value)} />
+          <button className="btn" onClick={setRatingNow}>直接设定</button>
+        </div>
       </div>
       <div className="sec">
         <h3>战绩汇总</h3>
@@ -189,7 +219,24 @@ function UserDetail({ id, onBack }) {
       </div>
       <div className="sec">
         <h3>成就 ({achievements.length})</h3>
-        {achievements.length ? <ul>{achievements.map((a) => <li key={a.id}>{a.icon} {a.title}</li>)}</ul> : <div className="muted">无成就</div>}
+        {achievements.length ? <ul>{achievements.map((a) => <li key={a.id}>{a.icon} {a.title}{a.custom ? '（自定义）' : ''}</li>)}</ul> : <div className="muted">无成就</div>}
+        <div className="row" style={{ marginTop: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <label className="muted"><input type="checkbox" checked={achCustom} onChange={(e) => setAchCustom(e.target.checked)} /> 自定义成就</label>
+          {achCustom ? (
+            <>
+              <input className="inp" style={{ width: 110 }} placeholder="标题" value={achTitle} onChange={(e) => setAchTitle(e.target.value)} />
+              <input className="inp" style={{ width: 70 }} placeholder="图标" value={achIcon} onChange={(e) => setAchIcon(e.target.value)} />
+              <input className="inp" style={{ width: 150 }} placeholder="描述" value={achDesc} onChange={(e) => setAchDesc(e.target.value)} />
+              <input className="inp" style={{ width: 90 }} placeholder="ID" value={achId} onChange={(e) => setAchId(e.target.value)} />
+            </>
+          ) : (
+            <select className="inp" style={{ width: 150 }} value={achId} onChange={(e) => setAchId(e.target.value)}>
+              {PREDEF.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+            </select>
+          )}
+          <button className="btn primary" onClick={grantAch}>授予成就</button>
+          {achMsg && <span className="muted">{achMsg}</span>}
+        </div>
       </div>
       <div className="sec">
         <h3>操作</h3>

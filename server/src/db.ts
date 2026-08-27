@@ -97,6 +97,8 @@ const MIGRATIONS: string[] = [
   `ALTER TABLE match_history ADD COLUMN deaths INTEGER NOT NULL DEFAULT 0`,
   '-- v9: 人机对局对手类型 (match_history 加 opponent 列: human=真人 / ai-casual=匹配人机 / ai-ranked=排位人机; 默认 human 保证老数据归真人)',
   `ALTER TABLE match_history ADD COLUMN opponent TEXT NOT NULL DEFAULT 'human'`,
+  '-- v10: 管理员自定义成就 (user_achievements 加 custom 列存 JSON {title,icon,desc}; 预定义成就该列为 NULL)',
+  `ALTER TABLE user_achievements ADD COLUMN custom TEXT`,
 ];
 
 export class AuthDb {
@@ -413,13 +415,23 @@ export class AuthDb {
     return { newly, unlocked };
   }
 
-  /** 全部已达成成就 (个人数据 tab 展示) */
-  listAchievements(userId: number): (AchievementDef & { unlockedAt: number })[] {
+  /** 全部已达成成就 (个人数据 tab 展示) — v10 支持管理员自定义成就 (custom 列 JSON) */
+  listAchievements(userId: number): (AchievementDef & { unlockedAt: number; custom?: boolean })[] {
     const rows = this.db
-      .prepare('SELECT ach_id, unlocked_at FROM user_achievements WHERE user_id = ?')
-      .all(userId) as { ach_id: string; unlocked_at: number }[];
-    const byId = new Map(rows.map((r) => [r.ach_id, r.unlocked_at]));
-    return ACHIEVEMENTS.filter((a) => byId.has(a.id)).map((a) => ({ ...a, unlockedAt: byId.get(a.id)! }));
+      .prepare('SELECT ach_id, unlocked_at, custom FROM user_achievements WHERE user_id = ? ORDER BY unlocked_at DESC')
+      .all(userId) as { ach_id: string; unlocked_at: number; custom: string | null }[];
+    const predefined = new Map(ACHIEVEMENTS.map((a) => [a.id, a]));
+    return rows.map((r) => {
+      // 自定义成就: custom 列存 JSON {title, icon, desc}; 预定义从 ACHIEVEMENTS 查
+      if (r.custom) {
+        try {
+          const meta = JSON.parse(r.custom) as { title?: string; icon?: string; desc?: string };
+          return { id: r.ach_id, title: meta.title ?? '自定义成就', icon: meta.icon ?? '🎖️', desc: meta.desc ?? '管理员授予', unlockedAt: r.unlocked_at, custom: true };
+        } catch { /* custom 字段损坏则回落预定义 */ }
+      }
+      const p = predefined.get(r.ach_id);
+      return p ? { ...p, unlockedAt: r.unlocked_at } : { id: r.ach_id, title: r.ach_id, icon: '🎖️', desc: '管理员授予', unlockedAt: r.unlocked_at, custom: true };
+    });
   }
 
   // ===== 好友系统 (v7) =====
@@ -542,6 +554,32 @@ export class AuthDb {
       .prepare('INSERT INTO user_ratings (user_id, rating, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET rating = excluded.rating, updated_at = excluded.updated_at')
       .run(userId, next, now);
     return next;
+  }
+
+  /** 管理员直接设定天梯分 (v10): 覆盖 user_ratings, 返回最新 rating */
+  setRating(userId: number, rating: number): number {
+    const now = Date.now();
+    this.db
+      .prepare('INSERT INTO user_ratings (user_id, rating, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET rating = excluded.rating, updated_at = excluded.updated_at')
+      .run(userId, rating, now);
+    return rating;
+  }
+
+  /** 预定义成就目录 (v10): 供管理后台校验/展示可授予的成就 */
+  achievementCatalog(): AchievementDef[] {
+    return ACHIEVEMENTS;
+  }
+
+  /** 管理员授予成就 (v10): achId 预定义或自定义; custom=自定义元数据 {title,icon,desc}, 已存在则幂等返回 false */
+  grantAchievement(userId: number, achId: string, custom?: { title: string; icon: string; desc: string }): boolean {
+    const existing = this.db
+      .prepare('SELECT ach_id FROM user_achievements WHERE user_id = ? AND ach_id = ?')
+      .get(userId, achId) as { ach_id: string } | undefined;
+    if (existing) return false;
+    this.db
+      .prepare('INSERT INTO user_achievements (user_id, ach_id, unlocked_at, custom) VALUES (?, ?, ?, ?)')
+      .run(userId, achId, Date.now(), custom ? JSON.stringify(custom) : null);
+    return true;
   }
 
   /** 段位解析: 分数 → 段位 / 星数 / 精英形态 (每 200 分一档; S≥2400 看星) */
