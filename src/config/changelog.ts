@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '1.2.9';
+export const CURRENT_VERSION = '1.2.10';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,14 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '1.2.10',
+    title: '个人中心微修：比赛记录一览无余',
+    items: [
+      '修复比赛记录页走势图把内容撑出屏幕的问题，对局明细一目了然',
+      '对局记录表完整显示，一屏内轻松看全近 10 场',
+    ],
+  },
   {
     version: '1.2.9',
     title: '好友系统焕新：卡片 + 在线状态',
