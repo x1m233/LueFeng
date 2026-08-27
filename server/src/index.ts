@@ -269,6 +269,32 @@ async function handleProfileQuery(req: IncomingMessage, res: ServerResponse): Pr
   }
 }
 
+/** 在线排行榜 (v1.2.11): GET /api/leaderboard?token=&limit= → {list, me?} 游客可看, 登录返回 myRank */
+async function handleLeaderboard(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  try {
+    const url = new URL(req.url ?? '/', 'http://x');
+    const token = (url.searchParams.get('token') ?? '').slice(0, 128);
+    const limitRaw = Number(url.searchParams.get('limit') ?? '50');
+    const limit = Math.max(1, Math.min(100, Number.isFinite(limitRaw) ? Math.floor(limitRaw) : 50));
+    let me: number | null = null; let myRank: number | null = null; let myRating: number | null = null;
+    if (token) {
+      const sess = authDb.findSession(token);
+      if (sess && (!sess.expiresAt || sess.expiresAt >= Date.now())) {
+        me = sess.userId;
+        myRank = authDb.getRank(me);
+        myRating = authDb.getRating(me);
+      }
+    }
+    const list = authDb.getLeaderboard(limit);
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify({ list, me: me == null ? null : { userId: me, rank: myRank, rating: myRating, tier: authDb.tierOf(myRating ?? 0) } }));
+  } catch (e) {
+    console.error('[leaderboard] 查询失败', e);
+    res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({ error: 'internal_error' }));
+  }
+}
+
 /** 好友系统 (v1.2.5): token 鉴权
  *  GET /api/friends?token= → {friends, requests}
  *  POST /api/friends {token, uid} → 发好友请求
@@ -402,6 +428,11 @@ for (const cfg of PORTS) {
     // v1.2.5 好友系统 (GET/POST /api/friends[...])
     if ((req.url ?? '').startsWith('/api/friends')) {
       void handleFriends(req, res);
+      return;
+    }
+    // v1.2.11 在线排行榜 (GET /api/leaderboard)
+    if (req.method === 'GET' && (req.url ?? '').startsWith('/api/leaderboard')) {
+      void handleLeaderboard(req, res);
       return;
     }
     makeHandler(distDir)(req, res);

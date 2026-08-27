@@ -26,6 +26,55 @@ async function fetchProfile(): Promise<PData | null> {
   }
 }
 
+interface LeaderRow { rank: number; userId: number; nickname: string; uid: string | null; rating: number; tier: string; stars: number; elite: string | null; }
+interface LeaderResp { list: LeaderRow[]; me: { userId: number; rank: number | null; rating: number; tier: { tier: string; stars: number; elite: string | null } } | null; }
+
+/** 在线排行榜 (v1.2.11): GET /api/leaderboard — 游客也可看, 登录附自己名次 */
+async function fetchLeaderboard(): Promise<LeaderResp | null> {
+  try {
+    const token = getToken();
+    const q = token ? `?token=${encodeURIComponent(token)}` : '';
+    const r = await fetch(`/api/leaderboard${q}`, { cache: 'no-store' });
+    if (!r.ok) return null;
+    return (await r.json()) as LeaderResp;
+  } catch {
+    return null;
+  }
+}
+
+function renderLeader(data: LeaderResp | null): void {
+  const list = data?.list ?? [];
+  const tag = document.getElementById('pc-leader-tag');
+  if (tag) tag.textContent = list.length ? `共 ${list.length} 人` : '暂无上榜';
+  const box = document.getElementById('pc-leader-list'); if (!box) return;
+  box.innerHTML = '';
+  if (!list.length) { const e = document.createElement('div'); e.className = 'pc-empty'; e.textContent = '还没有人上榜，去打一局天梯吧'; box.appendChild(e); }
+  const me = data?.me;
+  for (const row of list) {
+    const tr = document.createElement('div'); tr.className = 'pc-lrow' + (row.rank <= 3 ? ' top' : '');
+    const rank = document.createElement('div'); rank.className = 'pc-lrank' + (row.rank <= 3 ? ' top' : ''); rank.textContent = String(row.rank); tr.appendChild(rank);
+    const name = document.createElement('div'); name.className = 'pc-lname'; name.textContent = row.nickname; tr.appendChild(name);
+    const uid = document.createElement('div'); uid.className = 'pc-luid'; uid.textContent = row.uid ?? '--------'; tr.appendChild(uid);
+    const tier = document.createElement('div'); tier.className = 'pc-ltier' + (row.elite ? ' elite' : ''); tier.textContent = row.elite ?? row.tier; tr.appendChild(tier);
+    const pts = document.createElement('div'); pts.className = 'pc-lpts'; pts.textContent = String(row.rating); tr.appendChild(pts);
+    if (me && me.userId === row.userId) tr.classList.add('is-me');
+    box.appendChild(tr);
+  }
+  const meBox = document.getElementById('pc-leader-me');
+  if (meBox) {
+    if (!me || me.rank == null) { meBox.classList.add('hidden'); }
+    else {
+      meBox.classList.remove('hidden');
+      meBox.textContent = `我的排名 #${me.rank} · ${me.rating} 分 · ${me.tier.tier}`;
+    }
+  }
+}
+
+async function loadLeaderboard(): Promise<void> {
+  const d = await fetchLeaderboard();
+  renderLeader(d);
+}
+
 function themeColor(name: string): string {
   const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   return v || '#3b82f6';
@@ -237,6 +286,8 @@ function switchPage(pg: string): void {
     if (pg === 'overview') drawWinLine('pc-chart-canvas', lastHistory);
     else if (pg === 'matches') drawScoreLine('pc-match-canvas', lastHistory);
   });
+  // 排行榜独立数据源: 切页时加载 (游客可看)
+  if (pg === 'leader') void loadLeaderboard();
 }
 
 /** 个人数据模式子tab切换 */

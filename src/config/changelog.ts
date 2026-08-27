@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '1.2.10';
+export const CURRENT_VERSION = '1.2.11';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,15 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '1.2.11',
+    title: '在线排行榜上线',
+    items: [
+      '全网天梯排行榜：按段位分排名，前 3 名高亮显示',
+      '个人中心新增「排行榜」页，一眼看到自己排第几',
+      '段位一目了然：D → S 逐档呈现，榜单实时更新',
+    ],
+  },
   {
     version: '1.2.10',
     title: '个人中心微修：图表一览无余',

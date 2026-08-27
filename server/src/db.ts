@@ -479,6 +479,29 @@ export class AuthDb {
     return r?.rating ?? 1000;
   }
 
+  /** 在线排行榜: 按 ELO 降序取前 limit 名 (仅含必段位用户) + 返回全榜名次映射 */
+  getLeaderboard(limit: number): { rank: number; userId: number; nickname: string; uid: string | null; rating: number; tier: string; stars: number; elite: string | null }[] {
+    const rows = this.db
+      .prepare(
+        `SELECT u.id AS userId, u.nickname, u.uid, r.rating
+         FROM user_ratings r JOIN users u ON u.id = r.user_id
+         ORDER BY r.rating DESC, r.updated_at ASC
+         LIMIT ?`
+      )
+      .all(limit) as { userId: number; nickname: string; uid: string | null; rating: number }[];
+    return rows.map((row, i) => ({ rank: i + 1, ...row, ...this.tierOf(row.rating) }));
+  }
+
+  /** 指定用户的排行榜名次 (分数相同并列, 返回其名次; 无 rating 记录返回 null) */
+  getRank(userId: number): number | null {
+    const rec = this.db.prepare('SELECT rating FROM user_ratings WHERE user_id = ?').get(userId) as { rating: number } | undefined;
+    if (!rec) return null; // 未打过天梯: 不上榜
+    const higher = this.db
+      .prepare('SELECT COUNT(*) c FROM user_ratings WHERE rating > ?')
+      .get(rec.rating) as { c: number };
+    return higher.c + 1;
+  }
+
   /** 按 ELO 批量更新评分 (K=32); entries.score: 1 胜 / 0.5 平 / 0 负 */
   applyRatings(entries: { userId: number; oppAvg: number; score: number }[]): void {
     const now = Date.now();

@@ -361,6 +361,7 @@
         <button class="pc-side-item on" data-pc="overview"><span class="pc-sicon">◈</span>个人主页</button>
         <button class="pc-side-item" data-pc="stats"><span class="pc-sicon">▤</span>个人数据</button>
         <button class="pc-side-item" data-pc="matches"><span class="pc-sicon">▦</span>比赛记录</button>
+        <button class="pc-side-item" data-pc="leader"><span class="pc-sicon">🏆</span>排行榜</button>
       </nav>
       <!-- 右侧内容区 -->
       <div class="pc-main">
@@ -468,6 +469,12 @@
           <canvas id="pc-match-canvas" class="pc-match-canvas"></canvas>
           <div class="pc-sec-head"><span class="pc-sec-label">对局记录</span><span class="pc-tag" id="pc-match-count">0 场</span></div>
           <div class="pc-table" id="pc-table"></div>
+        </section>
+        <!-- ④ 在线排行榜 -->
+        <section id="pc-leader" class="pc-page">
+          <div class="pc-sec-head"><span class="pc-sec-label">全网榜</span><span class="pc-tag" id="pc-leader-tag">--</span></div>
+          <div class="pc-leader-list" id="pc-leader-list"></div>
+          <div class="pc-leader-me" id="pc-leader-me"></div>
         </section>
       </div>
     </div>

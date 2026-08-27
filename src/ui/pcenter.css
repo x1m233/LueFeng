@@ -98,6 +98,20 @@
 #profile .pc-twin { color: var(--score); } #profile .pc-tlose { color: var(--primary); }
 #profile .pc-empty { text-align: center; color: var(--text-muted); font-family: var(--font-data); font-size: 0.72rem; padding: 16px 0; }
 
+/* 排行榜页 (v1.2.11): 榜单 + 自己排名 */
+#profile .pc-leader-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+#profile .pc-lrow { display: grid; grid-template-columns: 38px 1fr 90px 70px 54px; gap: 8px; padding: 6px 12px; align-items: center; font-family: var(--font-data); font-size: 0.66rem; color: var(--text-primary); background: rgba(var(--text-muted-rgb), 0.05); border: 1px solid var(--border); }
+#profile .pc-lrow.top { background: rgba(var(--score-rgb), 0.1); border-color: var(--score); }
+#profile .pc-lrow.is-me { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+#profile .pc-lrank { font-family: var(--font-heading); font-weight: 800; font-size: 0.78rem; color: var(--text-muted); text-align: center; }
+#profile .pc-lrank.top { color: var(--score); }
+#profile .pc-lname { font-family: var(--font-heading); font-weight: 700; font-size: 0.74rem; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#profile .pc-luid { color: var(--text-muted); font-size: 0.6rem; }
+#profile .pc-ltier { font-family: var(--font-heading); font-weight: 700; font-size: 0.66rem; color: var(--primary); text-align: right; }
+#profile .pc-ltier.elite { color: var(--score); }
+#profile .pc-lpts { color: var(--text-muted); font-size: 0.62rem; text-align: right; }
+#profile .pc-leader-me { flex: none; margin-top: 8px; padding: 8px 12px; font-family: var(--font-data); font-size: 0.68rem; color: var(--text-primary); background: rgba(var(--text-muted-rgb), 0.05); border: 1px solid var(--border); }
+
 /* 账号操作 (个人主页页脚) */
 #profile .pc-actions { display: flex; gap: 8px; flex: none; flex-wrap: wrap; }
 #profile .pf-btn { padding: 7px 14px; font-family: var(--font-heading); font-weight: 700; font-size: 0.72rem; letter-spacing: 0.08em; color: var(--text-primary); background: rgba(var(--text-muted-rgb), 0.1); border: 1px solid var(--border); cursor: pointer; clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%); }
