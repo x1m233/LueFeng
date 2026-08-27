@@ -460,6 +460,9 @@ export function refreshAccountUi(): void {
   if (pfLine) pfLine.textContent = logged ? '已登录 · 昵称与战绩多设备同步' : '游客模式 · 注册后昵称与战绩多设备同步';
   document.getElementById('pf-guide')?.classList.toggle('hidden', logged);
   document.getElementById('pf-btn-logout')?.classList.toggle('hidden', !logged);
+  // v1.2.17 登录/注册并存: 游客态显示「注册账号」+「登录」, 已登录态隐藏两者
+  document.getElementById('pf-btn-login')?.classList.toggle('hidden', logged);
+  document.getElementById('pf-btn-register')?.classList.toggle('hidden', logged);
   const pfAcct = document.getElementById('pf-acct-tag');
   if (pfAcct) {
     pfAcct.textContent = logged ? '已绑定' : '未绑定';
@@ -491,7 +494,7 @@ export async function uploadAvatar(data: string, ext: string): Promise<{ ok: boo
 
 type AcctMode = 'register' | 'login';
 
-let acctMode: AcctMode = 'register';
+let acctMode: AcctMode = 'login';
 
 function showAcctError(msg: string): void {
   const e = document.getElementById('acct-error');
@@ -539,23 +542,33 @@ async function submitAccount(): Promise<void> {
   }
 }
 
-function openAccountDialog(mode: AcctMode): void {
+/** 刷新登录/注册面板到当前模式 (全屏着陆页, 双 Tab 切换) */
+function applyAcctMode(mode: AcctMode): void {
   acctMode = mode;
   const title = document.getElementById('acct-dlg-title');
   const sub = document.getElementById('acct-dlg-sub');
-  const nickRow = document.getElementById('acct-input-nickname');
+  const nickRow = document.getElementById('acct-account-auto');
   const submit = document.getElementById('btn-acct-submit');
-  // v1.3 上线全员注册: 注册必须填账号 (账号=uid 合并), 不再隐藏账号输入
+  // v1.3 上线全员注册: 注册/登录都必须填账号 (账号=uid 合并), 账号输入始终显示
   const accountRow = document.getElementById('acct-account-row');
-  const idHint = document.getElementById('acct-dlg-idhint');
-  if (accountRow) accountRow.style.display = '';   // 注册/登录都显示账号输入
-  if (idHint) idHint.classList.add('hidden');        // 不再提示自动分配 ID
-  if (title) title.textContent = mode === 'register' ? '注册账号' : '登录账号';
-  if (sub) sub.textContent = mode === 'register' ? '注册后昵称与战绩多设备同步（账号即身份 ID）' : '输入已有账号登录';
+  if (accountRow) accountRow.style.display = '';
+  if (title) title.textContent = mode === 'register' ? '创建账号' : '登录账号';
+  if (sub) sub.textContent = mode === 'register'
+    ? '注册后昵称与战绩多设备同步（账号即身份 ID，请牢记）'
+    : '已有账号？输入账号与密码开始对战';
+  // 昵称行仅注册时显示 (登录/注册可随时互切)
   if (nickRow) nickRow.style.display = mode === 'register' ? '' : 'none';
-  if (submit) submit.textContent = mode === 'register' ? '注册' : '绑定';
-  (document.getElementById('acct-input-account') as HTMLInputElement | null)?.focus?.();
+  if (submit) submit.textContent = mode === 'register' ? '注 册' : '登 录';
+  // Tab 高亮联动
+  document.querySelectorAll<HTMLElement>('.ag-tab[data-acct]').forEach((t) => {
+    t.classList.toggle('on', t.dataset.acct === mode);
+  });
+}
+
+function openAccountDialog(mode: AcctMode): void {
+  applyAcctMode(mode);
   showOverlay('account-dialog', true);
+  (document.getElementById('acct-input-account') as HTMLInputElement | null)?.focus?.();
 }
 
 /** 账号区块初始化: 设置页按钮 + 登录/注册面板 + 顶栏角标 (main.ts 调用) */
@@ -564,6 +577,12 @@ export function initAccountSection(): void {
   // v1.3 账号功能已合并到个人中心: 设置页 btn-account-* 按钮已移除, 账号操作由 pcenter.ts 的 pf-btn-* 绑定
   document.getElementById('btn-acct-cancel')?.addEventListener('click', () => showOverlay('account-dialog', false));
   document.getElementById('btn-acct-submit')?.addEventListener('click', () => void submitAccount());
+  // 全屏着陆页: 登录/注册 Tab 互切
+  document.querySelectorAll<HTMLElement>('.ag-tab[data-acct]').forEach((t) => {
+    t.addEventListener('click', () => {
+      applyAcctMode((t.dataset.acct as AcctMode) === 'register' ? 'register' : 'login');
+    });
+  });
   // 顶栏账号角标: 点击进个人中心 (账号功能已合并到个人中心 v1.3)
   document.getElementById('btn-account-badge')?.addEventListener('click', () => {
     document.getElementById('nav-profile')?.click();

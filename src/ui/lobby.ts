@@ -83,7 +83,9 @@ export function showOverlay(id: string, visible: boolean): void {
   if (topbar) {
     if (id === 'lobby' || id === 'settings' || id === 'profile' || id === 'friends') {
       topbar.classList.toggle('hidden', !visible);
-    } else if (id === 'theme-picker' || id === 'rename-dialog' || id === 'account-dialog') {
+    } else if (id === 'account-dialog') {
+      // 全屏着陆页 (v1.2.17): 不干预 topbar — 首屏本就隐藏, 从个人中心打开时 auth-gate 更高层覆盖
+    } else if (id === 'theme-picker' || id === 'rename-dialog') {
       if (visible) topbar.classList.remove('hidden'); // 弹窗打开: 固定状态栏保留; 关闭: 不动 (底下仍是大厅/设置)
     } else if (visible) {
       topbar.classList.add('hidden'); // 选人/地图等界面有自己的顶部栏

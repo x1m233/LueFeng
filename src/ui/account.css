@@ -22,39 +22,154 @@
 #settings .acct-actions .set-btn { flex: 0 0 auto; min-width: 108px; padding: 10px 16px; }
 #settings .acct-logged-name { font-size: 0.95rem; color: var(--text-primary); }
 
-/* ===== 登录/注册面板 (原创硬边卡, 横屏一屏装下) ===== */
-#account-dialog { gap: 14px; }
-#account-dialog .acct-card {
-  position: relative; width: min(380px, 86vw);
-  display: flex; flex-direction: column; gap: 12px;
-  padding: 28px 30px 24px;
-  background: var(--bg-surface); border: 1px solid var(--border);
-  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 0 100%);
-  box-shadow: 10px 10px 0 rgba(0, 0, 0, 0.35);
+/* ===== 登录/注册着陆页 (v1.2.17 全屏沉浸: 原创硬边风 + 品牌光晕, 横屏一屏装下) ===== */
+#account-dialog { gap: 0; }
+#account-dialog.auth-gate {
+  position: fixed; inset: 0; z-index: 200;
+  flex-direction: row; align-items: stretch; justify-content: center;
+  gap: 0; padding: 0; overflow: hidden;
 }
-#account-dialog .acct-card::before {
+
+/* 氛围背景: 品牌光晕 + 网格 + 斜切深色基底 */
+#account-dialog .ag-bg {
+  position: absolute; inset: 0; pointer-events: none; overflow: hidden;
+  background:
+    radial-gradient(120% 90% at 78% 12%, rgba(var(--primary-rgb), 0.16), transparent 56%),
+    radial-gradient(90% 80% at 8% 90%, rgba(var(--enemy-rgb), 0.10), transparent 52%),
+    linear-gradient(155deg, #0b1220 0%, #0a0f14 55%, #080c12 100%);
+}
+#account-dialog .ag-orb {
+  position: absolute; border-radius: 50%; filter: blur(2px); opacity: 0.5;
+}
+#account-dialog .ag-orb-a {
+  width: 560px; height: 560px; right: -140px; top: -180px;
+  background: radial-gradient(circle at center, rgba(var(--primary-rgb), 0.28), transparent 68%);
+  animation: agDrift 14s ease-in-out infinite alternate;
+}
+#account-dialog .ag-orb-b {
+  width: 480px; height: 480px; left: -160px; bottom: -200px;
+  background: radial-gradient(circle at center, rgba(var(--enemy-rgb), 0.20), transparent 68%);
+  animation: agDrift 18s ease-in-out infinite alternate-reverse;
+}
+@keyframes agDrift { from { transform: translate(0, 0); } to { transform: translate(-30px, 24px); } }
+#account-dialog .ag-grid {
+  position: absolute; inset: 0;
+  background-image:
+    linear-gradient(rgba(var(--primary-rgb), 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(var(--primary-rgb), 0.05) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(80% 70% at 50% 45%, #000 30%, transparent 82%);
+  -webkit-mask-image: radial-gradient(80% 70% at 50% 45%, #000 30%, transparent 82%);
+}
+
+/* 内容: 左品牌区 + 右表单卡 两列 */
+#account-dialog .ag-inner {
+  position: relative; z-index: 1;
+  display: flex; flex-direction: row; align-items: center; justify-content: center;
+  gap: clamp(28px, 6vw, 90px); width: 100%; padding: 0 clamp(20px, 5vw, 72px);
+}
+#account-dialog .ag-brand {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 14px;
+  max-width: 420px;
+}
+#account-dialog .ag-logo {
+  font-family: var(--font-heading); font-weight: 800;
+  font-size: clamp(56px, 9vh, 96px); line-height: 1; letter-spacing: 0.02em;
+  color: #ffffff; text-shadow: 0 4px 24px rgba(0, 0, 0, 0.5);
+}
+#account-dialog .ag-logo-slash { color: var(--primary); }
+#account-dialog .ag-slogan {
+  font-family: var(--font-heading); font-weight: 600;
+  font-size: clamp(14px, 2.1vh, 19px); letter-spacing: 0.18em;
+  color: var(--text-secondary);
+}
+#account-dialog .ag-tags { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+#account-dialog .ag-tag {
+  font-size: 0.7rem; letter-spacing: 0.08em; color: var(--text-secondary);
+  padding: 5px 12px; border: 1px solid var(--border-hi);
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+  background: rgba(var(--bg-elevated-rgb), 0.4);
+}
+#account-dialog .ag-btns { display: flex; gap: 10px; margin-top: 20px; }
+
+/* 登录/注册 Tab */
+#account-dialog .ag-tab {
+  position: relative; height: 44px; padding: 0 30px; cursor: pointer;
+  font-family: var(--font-heading); font-weight: 700; font-size: 0.94rem; letter-spacing: 0.14em;
+  color: var(--text-secondary); background: rgba(var(--bg-elevated-rgb), 0.35);
+  border: 1px solid var(--border); border-radius: 0;
+  clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+  transition: color 0.15s, background 0.15s, border-color 0.15s;
+}
+#account-dialog .ag-tab:hover { color: #ffffff; border-color: var(--border-hi); }
+#account-dialog .ag-tab.on {
+  color: #ffffff; background: var(--primary); border-color: var(--primary);
+  box-shadow: 0 6px 20px rgba(var(--primary-rgb), 0.28);
+}
+
+/* 右侧表单卡: 分层刷卡, 左侧语义色条, 斜切切角 */
+#account-dialog .ag-card {
+  position: relative; width: min(392px, 92vw);
+  display: flex; flex-direction: column; gap: 14px;
+  padding: 34px 34px 30px;
+  background: rgba(var(--bg-surface-rgb), 0.72);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 0 100%);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+}
+#account-dialog .ag-card::before {
   content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px;
   background: var(--primary);
 }
-#account-dialog .acct-title {
-  font-size: 1.4rem; font-weight: 800; letter-spacing: 5px; color: #ffffff;
+#account-dialog .ag-card .acct-title {
+  font-size: 1.5rem; font-weight: 800; letter-spacing: 6px; color: #ffffff;
   font-family: var(--font-heading);
 }
-#account-dialog .acct-sub { font-size: 0.78rem; color: var(--text-secondary); letter-spacing: 1px; margin-top: -6px; }
+#account-dialog .ag-card .acct-sub {
+  font-size: 0.8rem; color: var(--text-secondary); letter-spacing: 1px; margin-top: -8px;
+}
+
+/* 图标前缀输入框 */
+#account-dialog .ag-field {
+  position: relative; display: flex; align-items: center;
+}
+#account-dialog .ag-field-ic {
+  position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+  font-family: var(--font-data); font-size: 1rem; font-weight: 700;
+  color: var(--text-muted); pointer-events: none; user-select: none;
+}
+#account-dialog .ag-field .acct-input {
+  width: 100%; padding-left: 40px;
+}
 #account-dialog .acct-input {
-  background: var(--bg-base); border: 1px solid var(--border); color: var(--text-primary);
+  background: rgba(var(--bg-base-rgb), 0.72); border: 1px solid var(--border); color: var(--text-primary);
   font-family: var(--font-label); font-size: 16px; padding: 12px 14px; outline: none; border-radius: 0;
   height: 48px; /* 触控 ≥44px */
 }
-#account-dialog .acct-input:focus { border-color: var(--primary); }
+#account-dialog .acct-input:focus { border-color: var(--primary); box-shadow: 0 0 0 1px rgba(var(--primary-rgb), 0.4); }
+#account-dialog .acct-input::placeholder { color: var(--text-muted); }
 #account-dialog .acct-error {
   position: relative; padding: 8px 14px 8px 18px;
   background: rgba(var(--danger-rgb), 0.12); border: 1px solid rgba(var(--danger-rgb), 0.6);
   color: var(--danger); font-size: 0.82rem; letter-spacing: 0.05em;
   clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
 }
+#account-dialog .ag-hint.small { font-size: 0.68rem; color: var(--text-muted); letter-spacing: 0.04em; }
 #account-dialog .acct-actions { display: flex; gap: 12px; justify-content: flex-end; }
-#account-dialog .acct-actions .ov-btn { min-width: 96px; padding: 12px 18px; }
+#account-dialog .acct-actions .ov-btn { min-width: 104px; padding: 12px 20px; margin-top: 6px; }
+#account-dialog .ag-btn-ghost { background: var(--neutral); }
+#account-dialog .ag-btn-ghost:hover { background: var(--neutral-hi); }
+
+/* 矮屏/窄屏: 品牌区收窄, 优先保证表单一屏装下 (铁律: 禁滚动) */
+@media (max-height: 440px), (max-width: 720px) {
+  #account-dialog .ag-inner { gap: 24px; padding: 0 20px; }
+  #account-dialog .ag-brand { max-width: 220px; }
+  #account-dialog .ag-logo { font-size: clamp(40px, 8vh, 60px); }
+  #account-dialog .ag-tag { display: none; }
+  #account-dialog .ag-card { padding: 24px 24px 22px; gap: 11px; }
+  #account-dialog .acct-input { height: 46px; }
+}
 
 /* 顶栏账号角标 (游客灰 / 已登录主题色) */
 #btn-account-badge.acct-logged { border-color: var(--primary); color: var(--primary); }

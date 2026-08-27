@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '1.2.16';
+export const CURRENT_VERSION = '1.2.17';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,15 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '1.2.17',
+    title: '上线登录/注册着陆页',
+    items: [
+      '进入游戏新增全屏沉浸式「登录」界面，支持登录与注册并可随时切换（之前仅注册无登录入口）',
+      '重做登录/注册视觉：品牌光晕沉浸背景 + 分层卡片 + 图标输入框，一屏装下、横屏优化',
+      '游客与已登录状态在个人中心区分显示登录/注册/退出入口',
+    ],
+  },
   {
     version: '1.2.16',
     title: '人机对局计入战绩与段位',
