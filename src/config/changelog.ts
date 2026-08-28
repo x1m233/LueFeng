@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '1.3.5';
+export const CURRENT_VERSION = '1.3.6';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,14 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '1.3.6',
+    title: '账号错误提示中文化',
+    items: [
+      '登录/注册失败提示中文化：不再直出 `bad_credentials` 等英文错误码',
+      '账号或密码错误、未注册、已占用、封禁、限流等常见情况给明确中文提示',
+    ],
+  },
   {
     version: '1.3.5',
     title: '高清地图 · 贴图化地面',

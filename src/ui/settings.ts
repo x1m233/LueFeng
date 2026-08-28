@@ -551,6 +551,21 @@ type AcctMode = 'register' | 'login';
 
 let acctMode: AcctMode = 'login';
 
+/** 账号错误码 → 中文 (v1.3.5: 服务端英文 reason 一律转中文可读提示, 不直出 `bad_credentials` 这类码) */
+const ACCT_ERR: Record<string, string> = {
+  bad_credentials: '账号或密码错误',
+  need_register: '该账号未注册，请先注册',
+  bad_account: '账号格式不正确',
+  account_taken: '该账号已被注册，请直接登录',
+  already_bound: '该身份已绑定账号，请点「登录」',
+  weak_password: '密码至少 6 位',
+  not_authenticated: '请先登录',
+  bad_token: '登录已过期，请重新登录',
+  banned: '该账号已被封禁',
+  rate_limited: '操作过于频繁，请稍后再试',
+  internal_error: '服务器开小差了，请重试',
+};
+
 function showAcctError(msg: string): void {
   const e = document.getElementById('acct-error');
   if (!e) return;
@@ -590,10 +605,8 @@ async function submitAccount(): Promise<void> {
     const lobbyEl = document.getElementById('lobby');
     if (lobbyEl && lobbyEl.classList.contains('hidden')) showOverlay('lobby', true);
   } else {
-    // v1.1.0: 常见失败给友好提示
-    if (res.reason === 'already_bound') showAcctError('该身份已绑定账号，请点「登录」');
-    else if (res.reason === 'weak_password') showAcctError('密码至少 6 位');
-    else showAcctError(res.reason ?? '操作失败，请重试');
+    // v1.1.0: 常见失败给友好提示; v1.3.5 英文错误码转中文
+    showAcctError(ACCT_ERR[res.reason ?? ''] ?? '操作失败，请重试');
   }
 }
 
