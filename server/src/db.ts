@@ -589,9 +589,10 @@ export class AuthDb {
   rewardMatch(userId: number, result: 'win' | 'lose' | 'draw', kills: number): { gold: number; diamond: number } {
     const k = Math.max(0, kills);
     let gold = 0, diamond = 0;
-    if (result === 'win') { gold = 120 + k * 15; diamond = k >= 8 ? 3 : 1; }
-    else if (result === 'draw') { gold = 70 + k * 10; diamond = k >= 5 ? 1 : 0; }
-    else { gold = 50 + k * 8; diamond = 0; }
+    // v1.3.3b 金币大幅上调: 打完一局即得 3k~7k (胜利基准 5k, 1~2 局可攒够一个英雄)
+    if (result === 'win') { gold = 5000 + k * 200; diamond = k >= 8 ? 8 : 3; }
+    else if (result === 'draw') { gold = 4000 + k * 150; diamond = k >= 5 ? 3 : 1; }
+    else { gold = 3000 + k * 100; diamond = 1; }
     return this.addCurrency(userId, gold, diamond);
   }
 

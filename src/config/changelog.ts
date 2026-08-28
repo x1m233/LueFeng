@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '1.3.3';
+export const CURRENT_VERSION = '1.3.4';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,14 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '1.3.4',
+    title: '金币收益上调 + 管理后台发放',
+    items: [
+      '对局金币大幅上调：胜利 5000 起、失败 3000 保底，1~2 局即可攒够一个英雄',
+      '管理后台支持「发放道具/货币」：可直接给玩家加金币/钻石/道具（英雄）',
+    ],
+  },
   {
     version: '1.3.3',
     title: '玩家资产系统',

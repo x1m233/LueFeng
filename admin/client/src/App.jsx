@@ -154,6 +154,11 @@ function UserDetail({ id, onBack }) {
   const [achDesc, setAchDesc] = useState('管理员授予');
   const [achCustom, setAchCustom] = useState(false);
   const [achMsg, setAchMsg] = useState('');
+  // v1.3.3 发放道具/货币
+  const [grantGold, setGrantGold] = useState('');
+  const [grantDiamond, setGrantDiamond] = useState('');
+  const [grantItemId, setGrantItemId] = useState('');
+  const [grantMsg, setGrantMsg] = useState('');
   const reload = useCallback(() => { api(`/api/users/${id}`).then(setD).catch((e) => setErr(e.message)); }, [id]);
   useEffect(() => { reload(); }, [reload]);
   if (err) return <div className="err">{err}</div>;
@@ -175,6 +180,18 @@ function UserDetail({ id, onBack }) {
       await api(`/api/users/${id}/achievement`, { method: 'POST', body: JSON.stringify(body) });
       setAchMsg('已授予'); setTimeout(() => setAchMsg(''), 1500); reload();
     } catch (e) { setAchMsg(e.message); }
+  };
+  const grantAsset = async () => {
+    const gold = Math.max(0, Math.floor(Number(grantGold) || 0));
+    const diamond = Math.max(0, Math.floor(Number(grantDiamond) || 0));
+    const body = { gold, diamond };
+    if (grantItemId.trim()) { body.itemType = 'hero'; body.itemId = grantItemId.trim(); }
+    if (!gold && !diamond && !grantItemId.trim()) { setGrantMsg('请填金币/钻石或道具ID'); return; }
+    try {
+      const r = await api(`/api/users/${id}/grant`, { method: 'POST', body: JSON.stringify(body) });
+      setGrantMsg(`已发放：${r.assets.gold}金/${r.assets.diamond}钻${r.ownedAdded ? ' +道具' : ''}`);
+      setTimeout(() => setGrantMsg(''), 2500); reload();
+    } catch (e) { setGrantMsg(e.message); }
   };
   const setBanned = async (b) => { await api(`/api/users/${id}`, { method: 'PATCH', body: JSON.stringify({ banned: b }) }); setD({ ...d, user: { ...user, banned: b ? 1 : 0 } }); };
   const del = async () => { if (!confirm('确认删除该用户？')) return; await api(`/api/users/${id}`, { method: 'DELETE' }); onBack(); };
@@ -236,6 +253,16 @@ function UserDetail({ id, onBack }) {
           )}
           <button className="btn primary" onClick={grantAch}>授予成就</button>
           {achMsg && <span className="muted">{achMsg}</span>}
+        </div>
+      </div>
+      <div className="sec">
+        <h3>发放道具 / 货币</h3>
+        <div className="row" style={{ marginTop: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <input className="inp" style={{ width: 90 }} placeholder="金币" value={grantGold} onChange={(e) => setGrantGold(e.target.value)} />
+          <input className="inp" style={{ width: 90 }} placeholder="钻石" value={grantDiamond} onChange={(e) => setGrantDiamond(e.target.value)} />
+          <input className="inp" style={{ width: 130 }} placeholder="道具ID(如 huyufan)" value={grantItemId} onChange={(e) => setGrantItemId(e.target.value)} />
+          <button className="btn primary" onClick={grantAsset}>发放</button>
+          {grantMsg && <span className="muted">{grantMsg}</span>}
         </div>
       </div>
       <div className="sec">

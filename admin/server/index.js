@@ -142,6 +142,22 @@ app.post('/api/users/:id/achievement', requireAuth, (req, res) => {
   res.json({ ok: true });
 });
 
+// v1.3.3 给予道具/货币 (金币/钻石 + 可附带拥有物)
+app.post('/api/users/:id/grant', requireAuth, (req, res) => {
+  const id = Number(req.params.id);
+  const user = db.getUser(id);
+  if (!user) return res.status(404).json({ error: '用户不存在' });
+  const g = Math.max(0, Math.floor(Number(req.body?.gold) || 0));
+  const d = Math.max(0, Math.floor(Number(req.body?.diamond) || 0));
+  const itemType = req.body?.itemType ? String(req.body.itemType).slice(0, 16) : '';
+  const itemId = req.body?.itemId ? String(req.body.itemId).slice(0, 64) : '';
+  if (g === 0 && d === 0 && !itemId) return res.status(400).json({ error: '请填写金币/钻石或道具' });
+  const assets = db.addCurrency(id, g, d);
+  const ownedAdded = !!(itemType && itemId) && db.addOwned(id, itemType, itemId);
+  adminAudit('grant_asset', { id, account: user.account, gold: g, diamond: d, itemType, itemId });
+  res.json({ ok: true, assets, ownedAdded });
+});
+
 app.delete('/api/users/:id', requireAuth, (req, res) => {
   const id = Number(req.params.id);
   if (id === 1 && db.getUser(id)?.account === '917813') return res.status(400).json({ error: '不能删除主账号' });
