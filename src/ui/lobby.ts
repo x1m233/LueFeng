@@ -472,6 +472,9 @@ export function startOnlineMatch(): void {
     enterFullscreen();
     onlineMatching = false;
     updatePlayBtn();
+    // v1.2.24: 双方进入服务器对局 (match_start 到达) → 清除大厅「匹配中…」标识与匹配面板
+    hideOnlinePanels();
+    setOnlineStatus('已连接 · 可快速匹配');
     showOverlay('lobby', false);
     if (info.mode === '2v2') {
       void startMatch2v2(info.mapId, info);
