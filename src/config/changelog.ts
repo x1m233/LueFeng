@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '1.3.4';
+export const CURRENT_VERSION = '1.3.5';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,14 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '1.3.5',
+    title: '高清地图 · 贴图化地面',
+    items: [
+      '四张地图地面贴图化：程序化材质纹理覆盖纯色底，画面更有质感（高画质生效，低画质保持流畅）',
+      '新增地面噪纹/岩壁纹理素材，各图按主题 tint 适配',
+    ],
+  },
   {
     version: '1.3.4',
     title: '金币收益上调 + 管理后台发放',

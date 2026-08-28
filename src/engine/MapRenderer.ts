@@ -4,7 +4,7 @@
 //   epoch:    时光裂隙: 三时代交错 (远古琥珀/裂隙紫/赛博青) + 中央裂隙徽记 (v0.74.0)
 // 无塔/无水晶/无兵线
 
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, TilingSprite, Assets } from 'pixi.js';
 import type { MapDef } from '@core/MapDef';
 import type { QualityConfig } from '@core/types';
 import { Theme } from '@ui/theme/Theme';
@@ -134,6 +134,33 @@ export class MapRenderer {
       g.moveTo(pos.x + Math.cos(a) * r1, pos.y + Math.sin(a) * r1).lineTo(pos.x + Math.cos(a) * r2, pos.y + Math.sin(a) * r2)
         .stroke({ width: 1.5, color, alpha: 0.3 });
     }
+  }
+
+  // ============================================================
+  //  v1.3.5 高清贴图地面: 半透明噪纹覆盖纯色底 (需素材/或程序化纹理)
+  // ============================================================
+
+  /** 各图地面 tint (贴图是灰度, 用地图主色上色适配) */
+  private groundTint(): number {
+    const id = this.mapDef.id;
+    if (id === 'canyon') return 0x8a6d4a;
+    if (id === 'ring') return 0x223349;
+    return Theme.color.bgSurface.pixi;
+  }
+
+  /** 异步加载地面纹理并铺一层 (覆盖纯色底, decor 之下; low 档跳过) */
+  async applyTerrain(textureUrl: string): Promise<void> {
+    if (this.quality.tier === 'low') return;
+    try {
+      const tex = await Assets.load(textureUrl);
+      const { width, height } = this.mapDef;
+      const t = new TilingSprite({ texture: tex, width, height });
+      t.tint = this.groundTint();
+      t.alpha = 0.5;             // 半透明: 叠加质感, 不遮盖分区/边界细节
+      t.zIndex = 1;
+      // 放在 bg(0) 之上、decor(3?) 之下 → 插到 index 1
+      this.container.addChildAt(t, 1);
+    } catch { /* 贴图加载失败不致命, 保留纯色底 */ }
   }
 
   // ============================================================
