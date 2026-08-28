@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { setupGateway } from './gateway';
 import { Matchmaking } from './matchmaking';
+import * as p2p from './p2pRelay';
 
 import { AuthDb } from './db';
 import { AuthService } from './auth';
@@ -295,6 +296,79 @@ async function handleLeaderboard(req: IncomingMessage, res: ServerResponse): Pro
   }
 }
 
+/** P2P 局域网信令中继 (v1.3): 房间注册 + offer/answer/ice 转发, 轮询 ~1s
+ *  POST /api/p2p/create {mode,mapId,heroId} → {roomId}
+ *  GET  /api/p2p/rooms → {rooms}
+ *  POST /api/p2p/join {roomId,heroId} → {peerId} | 404
+ *  POST /api/p2p/signal {roomId,from,to,data} → {ok}
+ *  GET  /api/p2p/poll?roomId=&peer= → {messages}
+ *  POST /api/p2p/leave {roomId,peer} → {ok}
+ *  无需鉴权 (信令仅房间内转发, 对局数据 WebRTC 直连; 统计上报走 /api/match-local 鉴权) */
+async function handleP2pRelay(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const json = (code: number, obj: unknown): void => {
+    res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(obj));
+  };
+  try {
+    const url = new URL(req.url ?? '/', 'http://x');
+    const path = url.pathname;
+    const readBody = async (): Promise<Record<string, unknown>> => {
+      let raw = '';
+      req.on('data', (c: Buffer) => { raw += c; if (raw.length > 32 * 1024) req.destroy(); });
+      await new Promise((resolve) => req.on('end', resolve));
+      try { return JSON.parse(raw || '{}') as Record<string, unknown>; } catch { return {}; }
+    };
+    const s = (v: unknown, max = 64): string => (typeof v === 'string' ? v.slice(0, max) : '');
+
+    if (req.method === 'POST' && path === '/api/p2p/create') {
+      const b = await readBody();
+      const mode = s(b.mode, 8) === '2v2' ? '2v2' : '1v1';
+      const mapId = s(b.mapId, 32) || 'standard';
+      const heroId = s(b.heroId, 32);
+      if (!heroId) return json(400, { error: 'bad_hero' });
+      const { roomId } = p2p.createRoom(mode, mapId, heroId);
+      return json(200, { roomId });
+    }
+    if (req.method === 'GET' && path === '/api/p2p/rooms') {
+      return json(200, { rooms: p2p.listRooms() });
+    }
+    if (req.method === 'POST' && path === '/api/p2p/join') {
+      const b = await readBody();
+      const roomId = s(b.roomId, 16);
+      const heroId = s(b.heroId, 32);
+      if (!roomId || !heroId) return json(400, { error: 'bad_request' });
+      const r = p2p.joinRoom(roomId, heroId);
+      if (!r) return json(404, { error: 'room_not_found' });
+      return json(200, r);
+    }
+    if (req.method === 'POST' && path === '/api/p2p/signal') {
+      const b = await readBody();
+      const roomId = s(b.roomId, 16);
+      const from = s(b.from, 16);
+      const to = s(b.to, 16);
+      if (!roomId || !from || !to || !(b.data && typeof b.data === 'object')) return json(400, { error: 'bad_request' });
+      return json(200, { ok: p2p.signal(roomId, from, to, b.data) });
+    }
+    if (req.method === 'GET' && path === '/api/p2p/poll') {
+      const roomId = s(url.searchParams.get('roomId'), 16);
+      const peer = s(url.searchParams.get('peer'), 16);
+      if (!roomId || !peer) return json(400, { error: 'bad_request' });
+      return json(200, { messages: p2p.poll(roomId, peer) });
+    }
+    if (req.method === 'POST' && path === '/api/p2p/leave') {
+      const b = await readBody();
+      const roomId = s(b.roomId, 16);
+      const peer = s(b.peer, 16);
+      if (roomId && peer) p2p.leave(roomId, peer);
+      return json(200, { ok: true });
+    }
+    json(404, { error: 'not_found' });
+  } catch (e) {
+    console.error('[p2p] 中继异常', e);
+    json(500, { error: 'internal_error' });
+  }
+}
+
 /** 人机对局上报 (v1.3): POST /api/match-local, JSON {token, kind('casual'|'ranked'), mode, result, kills, deaths, difficulty?}
  *  匹配(casual): recordMatch(opponent='ai-casual') — 只记录, 不入统计(K/D/胜率), 不涨ELO, 不触发成就
  *  排位(ranked): recordMatch(opponent='ai-ranked') + evaluateAchievements + applyRatingLocal(K=16, oppAvg=段位门槛) */
@@ -477,6 +551,11 @@ for (const cfg of PORTS) {
     // v1.3 人机对局上报 (POST /api/match-local): 匹配(casual)只记录不入统计/ELO; 排位(ranked)入统计+K=16
     if (req.method === 'POST' && (req.url ?? '').startsWith('/api/match-local')) {
       void handleMatchLocal(req, res);
+      return;
+    }
+    // v1.3 局域网联机信令中继 (POST/GET /api/p2p/*): 房间注册 + offer/answer 转发
+    if ((req.url ?? '').startsWith('/api/p2p/')) {
+      void handleP2pRelay(req, res);
       return;
     }
     makeHandler(distDir)(req, res);

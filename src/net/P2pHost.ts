@@ -2,11 +2,11 @@
 // 架构: 主机本地跑 MatchSim(1v1)/TeamSim(2v2) 权威模拟, 每 tick 构造各玩家视角
 //       快照 (复用 room.ts 逻辑) → DataChannel 广播给从机; 主机自身也走 ingestS2C
 //       喂给本地 NetMatch 渲染镜像 (两端渲染路径完全一致).
-// 信令: 无服务器 — 每个从机独立 RTCPeerConnection:
-//       ① 主机 createOfferForPeer(slot) 生成 offer → 复制给该从机
-//       ② 从机粘贴 offer → 生成 answer → 复制回主机
-//       ③ 主机 acceptAnswer(slot, answer) → 连接建立 (DataChannel open)
-//       全员连接后 start() 开局.
+// 信令: 官方服务器 HTTP 中继 (/api/p2p/*) — 房间注册 + offer/answer 自动交换,
+//       零复制粘贴; 对局数据仍走 WebRTC DataChannel 直连.
+//       ① 主机 createRoom() → POST create 得 roomId → 对每个槽位生成 offer → POST signal
+//       ② 从机 joinRoom → 轮询收 offer → 回 answer
+//       ③ 主机轮询收 answer → DataChannel open → 全员连接后 start() 开局
 import { MatchSim, TeamSim, heroSnapshot } from '../../server/src/sim';
 import type { NetInput } from '../../server/src/sim';
 import type { S2C, NetEvent, NetGameSnap, NetSnap2v2, NetMatchHero, C2S } from '../../src/net/protocol';
@@ -18,8 +18,6 @@ export interface P2pHostConfig {
   mapId: string;
   /** 主机自己英雄 (槽 0) */
   selfHeroId: HeroId;
-  /** 从机英雄 (1v1=[红], 2v2=[蓝1,红0,红1]) — 开局前由从机上报 */
-  peerHeroIds: HeroId[];
 }
 
 /** 主机回调 (对局生命周期, 供 UI 接线) */
@@ -40,7 +38,9 @@ interface Peer {
   heroId: HeroId | null;
 }
 
-/** 主机侧: 建房 → 逐个接受从机 → 开局跑权威模拟 */
+const POLL_MS = 1000;
+
+/** 主机侧: 建房 → 自动接受从机 → 开局跑权威模拟 */
 export class P2pHost {
   readonly mode: '1v1' | '2v2';
   readonly mapId: string;
@@ -57,57 +57,43 @@ export class P2pHost {
   /** 主机本地 state 注入 (由 UI 接给本机 NetMatch.ingestS2C) */
   onLocalState: ((msg: S2C) => void) | null = null;
   private timer: number | null = null;
+  private roomId = '';
+  private pollTimer: number | null = null;
+  private seenSignals = new Set<string>();
 
   constructor(cfg: P2pHostConfig, cb: P2pHostCallbacks) {
     this.cfg = cfg;
     this.mode = cfg.mode;
     this.mapId = cfg.mapId;
     this.cb = cb;
-    // sim 延迟到 start() 创建: 从机英雄在 answer 阶段才上报
+    // sim 延迟到 start() 创建: 从机英雄在 join 阶段才上报
   }
 
-  /** 为指定槽位创建 offer (信令①): 返回待复制文本 */
-  async createOfferForPeer(slot: number): Promise<string> {
-    if (this.peers.has(slot)) throw new Error(`槽位 ${slot} 已存在连接`);
-    const pc = new RTCPeerConnection({ iceServers: [] });
-    const dc = pc.createDataChannel('luefeng-p2p');
-    const peer: Peer = { slot, pc, dc, connected: false, heroId: null };
-    dc.onopen = () => {
-      peer.connected = true;
-      this.cb.onPeerOpen?.(slot);
-    };
-    dc.onmessage = (ev) => {
-      try {
-        const msg = JSON.parse(String(ev.data)) as C2S;
-        if (msg.type === 'input') {
-          this.peerInputs.set(slot, {
-            moveX: msg.moveX, moveY: msg.moveY,
-            skill1: msg.skill1, skill2: msg.skill2, skillUlt: msg.skillUlt, attack: msg.attack,
-            switchTarget: msg.switchTarget ?? false,
-          });
-        } else if (msg.type === 'join') {
-          peer.heroId = msg.name ? msg.name as unknown as HeroId : null;
-        }
-        this.cb.onPeerMsg?.(slot, msg);
-      } catch { /* 忽略畸形 */ }
-    };
-    dc.onclose = () => {
-      peer.connected = false;
-    };
-    this.peers.set(slot, peer);
-    const offer = await pc.createOffer();
-    await pc.setLocalDescription(offer);
-    return JSON.stringify({ sdp: pc.localDescription!.sdp, mode: this.mode, mapId: this.mapId, slot });
+  /** 建房 (信令①): POST /api/p2p/create → 对每个槽位生成 offer → POST signal → 轮询收 answer */
+  async createRoom(): Promise<string> {
+    if (this.roomId) return this.roomId;
+    const resp = await fetch('/api/p2p/create', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode: this.mode, mapId: this.mapId, heroId: this.cfg.selfHeroId }),
+    });
+    if (!resp.ok) throw new Error('建房失败');
+    const { roomId } = (await resp.json()) as { roomId: string };
+    this.roomId = roomId;
+    // 生成全部槽位的 offer (1v1: 槽 1; 2v2: 槽 1,2,3)
+    const slots = this.mode === '2v2' ? [1, 2, 3] : [1];
+    for (const slot of slots) {
+      await this.makeOfferForSlot(slot);
+    }
+    // 轮询收 answer
+    this.pollTimer = window.setInterval(() => void this.pollAnswers(), POLL_MS);
+    void this.pollAnswers();
+    return roomId;
   }
 
-  /** 粘贴某从机 answer (信令③): 连接建立 + 读取从机英雄选择 */
-  async acceptAnswer(slot: number, answerText: string): Promise<void> {
-    const peer = this.peers.get(slot);
-    if (!peer) throw new Error(`槽位 ${slot} 无待连接`);
-    const ans = JSON.parse(answerText) as { sdp?: string; heroId?: string };
-    if (!ans.sdp) throw new Error('answer 无效');
-    if (ans.heroId) peer.heroId = ans.heroId as HeroId;
-    await peer.pc.setRemoteDescription({ type: 'answer', sdp: ans.sdp });
+  /** 当前房间号 */
+  get id(): string {
+    return this.roomId;
   }
 
   /** 已连接从机槽位列表 */
@@ -115,21 +101,24 @@ export class P2pHost {
     return [...this.peers.values()].filter((p) => p.connected).map((p) => p.slot);
   }
 
+  /** 从机英雄选择 (join 时经 signal 附带 heroId 上报, 或回落房主英雄) */
+  private heroOf(slot: number): HeroId {
+    return this.peers.get(slot)?.heroId ?? this.cfg.selfHeroId;
+  }
+
   /** 全员连接后开局: 创建权威模拟 + 广播 match_start + 启动 64Hz 模拟循环 */
   start(): void {
     if (this.started) return;
     this.started = true;
-    // 从机英雄: 优先 answer 上报, 缺省回落房主英雄
-    const heroOf = (slot: number, fallback: HeroId): HeroId => this.peers.get(slot)?.heroId ?? fallback;
     const mapId = normalizeMap(this.mapId);
     if (this.mode === '1v1') {
-      this.sim = new MatchSim(this.cfg.selfHeroId, heroOf(1, this.cfg.selfHeroId), mapId);
+      this.sim = new MatchSim(this.cfg.selfHeroId, this.heroOf(1), mapId);
     } else {
       const four: [HeroId, HeroId, HeroId, HeroId] = [
         this.cfg.selfHeroId,
-        heroOf(1, this.cfg.selfHeroId),
-        heroOf(2, this.cfg.selfHeroId),
-        heroOf(3, this.cfg.selfHeroId),
+        this.heroOf(1),
+        this.heroOf(2),
+        this.heroOf(3),
       ];
       this.sim = new TeamSim(four, mapId);
     }
@@ -151,10 +140,86 @@ export class P2pHost {
     };
   }
 
-  /** 关闭主机 (释放 WebRTC/定时器) */
+  /** 为指定槽位创建 offer 并发往服务器 (从机轮询收) */
+  private async makeOfferForSlot(slot: number): Promise<void> {
+    if (this.peers.has(slot)) return;
+    const pc = new RTCPeerConnection({ iceServers: [] });
+    const dc = pc.createDataChannel('luefeng-p2p');
+    const peer: Peer = { slot, pc, dc, connected: false, heroId: null };
+    dc.onopen = () => {
+      peer.connected = true;
+      this.cb.onPeerOpen?.(slot);
+    };
+    dc.onmessage = (ev) => {
+      try {
+        const msg = JSON.parse(String(ev.data)) as C2S;
+        if (msg.type === 'input') {
+          this.peerInputs.set(slot, {
+            moveX: msg.moveX, moveY: msg.moveY,
+            skill1: msg.skill1, skill2: msg.skill2, skillUlt: msg.skillUlt, attack: msg.attack,
+            switchTarget: msg.switchTarget ?? false,
+          });
+        }
+        this.cb.onPeerMsg?.(slot, msg);
+      } catch { /* 忽略畸形 */ }
+    };
+    dc.onclose = () => {
+      peer.connected = false;
+    };
+    this.peers.set(slot, peer);
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    await fetch('/api/p2p/signal', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        roomId: this.roomId,
+        from: 'host',
+        to: `g${slot}`,
+        data: { type: 'offer', sdp: pc.localDescription?.sdp, slot, heroId: this.cfg.selfHeroId },
+      }),
+    });
+  }
+
+  /** 轮询收从机 answer (含 heroId 上报) */
+  private async pollAnswers(): Promise<void> {
+    if (!this.roomId) return;
+    try {
+      const resp = await fetch(`/api/p2p/poll?roomId=${encodeURIComponent(this.roomId)}&peer=host`, { cache: 'no-store' });
+      if (!resp.ok) return;
+      const { messages } = (await resp.json()) as { messages: { from: string; data: { type?: string; sdp?: string; slot?: number; heroId?: string } }[] };
+      for (const m of messages) {
+        const data = m.data as { type?: string; sdp?: string; slot?: number; heroId?: string };
+        const slot = data.slot ?? 1;
+        if (data.type === 'answer' && data.sdp) {
+          const sigKey = `ans:${slot}`;
+          if (this.seenSignals.has(sigKey)) continue;
+          this.seenSignals.add(sigKey);
+          const peer = this.peers.get(slot);
+          if (!peer) continue;
+          if (data.heroId) peer.heroId = data.heroId as HeroId;
+          try {
+            await peer.pc.setRemoteDescription({ type: 'answer', sdp: data.sdp });
+          } catch { /* 并发重复 answer 忽略 */ }
+        }
+      }
+    } catch { /* 网络抖动忽略, 下轮重试 */ }
+  }
+
+  /** 关闭主机 (释放 WebRTC/定时器 + 服务器房间) */
   destroy(): void {
     if (this.timer !== null) window.clearInterval(this.timer);
     this.timer = null;
+    if (this.pollTimer !== null) window.clearInterval(this.pollTimer);
+    this.pollTimer = null;
+    if (this.roomId) {
+      void fetch('/api/p2p/leave', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ roomId: this.roomId, peer: 'host' }),
+      }).catch(() => { /* ignore */ });
+      this.roomId = '';
+    }
     for (const p of this.peers.values()) {
       try { p.pc.close(); } catch { /* ignore */ }
     }

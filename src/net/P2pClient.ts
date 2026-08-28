@@ -1,8 +1,6 @@
-// P2P 局域网从机 (加入者) — 接受主机 offer, 建立 WebRTC DataChannel, 快照喂 NetMatch
-// 信令流程 (与 P2pHost 配套):
-//   ① 从机粘贴主机 offer 文本 → generateAnswer() 返回待复制 answer (内含本机英雄选择)
-//   ② 主机粘贴 answer → 连接建立 (DataChannel open)
-//   ③ 从机把本机 NetMatch 的 transport 接给本类 (send→DataChannel / ingestS2C→NetMatch)
+// P2P 局域网从机 (加入者) — 通过官方服务器信令中继自动连接主机 (v1.3 简化)
+// 流程: joinRoom(roomId, heroId) → POST /api/p2p/join 得 peerId → 轮询 poll 收 offer
+//       → createAnswer → POST signal 回主机 → DataChannel open (对局数据 WebRTC 直连)
 import type { C2S, S2C } from '../../src/net/protocol';
 import type { HeroId } from '../../src/core/types';
 
@@ -14,12 +12,18 @@ export interface P2pClientCallbacks {
   onClose?: () => void;
 }
 
+const POLL_MS = 1000;
+
 export class P2pClient {
   private pc: RTCPeerConnection | null = null;
   private dc: RTCDataChannel | null = null;
   private cb: P2pClientCallbacks;
   private heroId: HeroId;
   private _connected = false;
+  private roomId = '';
+  private peerId = '';
+  private pollTimer: number | null = null;
+  private seenSignals = new Set<string>();
 
   constructor(heroId: HeroId, cb: P2pClientCallbacks) {
     this.heroId = heroId;
@@ -30,32 +34,29 @@ export class P2pClient {
     return this._connected;
   }
 
-  /** 粘贴主机 offer (信令②): 返回待复制 answer 文本 (含英雄选择) */
-  async generateAnswer(offerText: string): Promise<string> {
+  /** 加入房间: POST /api/p2p/join → 轮询等主机 offer → 回 answer → 连接 */
+  async joinRoom(roomId: string): Promise<void> {
     if (this.pc) throw new Error('已在连接中');
-    const offer = JSON.parse(offerText) as { sdp?: string; mode?: string; mapId?: string; slot?: number };
-    if (!offer.sdp) throw new Error('offer 无效');
+    this.roomId = roomId;
+    const resp = await fetch(`/api/p2p/join`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ roomId, heroId: this.heroId }),
+    });
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({ error: 'join_failed' }));
+      throw new Error(err.error === 'room_not_found' ? '房间不存在或已满' : '加入失败');
+    }
+    const { peerId } = (await resp.json()) as { peerId: string };
+    this.peerId = peerId;
     this.pc = new RTCPeerConnection({ iceServers: [] });
     this.pc.ondatachannel = (ev) => {
       this.dc = ev.channel;
       this.setupChannel(this.dc);
     };
-    await this.pc.setRemoteDescription({ type: 'offer', sdp: offer.sdp });
-    const answer = await this.pc.createAnswer();
-    await this.pc.setLocalDescription(answer);
-    return JSON.stringify({ sdp: this.pc.localDescription!.sdp, heroId: this.heroId });
-  }
-
-  /** 主机侧已粘贴 answer 后, 等待 DataChannel open (由 setupChannel onopen 回调) */
-  private setupChannel(dc: RTCDataChannel): void {
-    dc.onopen = () => {
-      this._connected = true;
-      this.cb.onOpen?.();
-    };
-    dc.onclose = () => {
-      this._connected = false;
-      this.cb.onClose?.();
-    };
+    // 开始轮询: 等主机 offer → 回 answer
+    this.pollTimer = window.setInterval(() => void this.poll(), POLL_MS);
+    await this.poll(); // 立即试一次
   }
 
   /** 本机 NetMatch transport.send: 把 input 发往主机 */
@@ -65,8 +66,17 @@ export class P2pClient {
     }
   }
 
-  /** 关闭连接 */
+  /** 关闭连接 (含离开房间) */
   close(): void {
+    if (this.pollTimer !== null) window.clearInterval(this.pollTimer);
+    this.pollTimer = null;
+    if (this.roomId && this.peerId) {
+      void fetch('/api/p2p/leave', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ roomId: this.roomId, peer: this.peerId }),
+      }).catch(() => { /* ignore */ });
+    }
     try { this.dc?.close(); } catch { /* ignore */ }
     try { this.pc?.close(); } catch { /* ignore */ }
     this.pc = null;
@@ -84,5 +94,43 @@ export class P2pClient {
         handler(msg);
       } catch { /* 忽略畸形 */ }
     };
+  }
+
+  // --- 内部 ---
+
+  private setupChannel(dc: RTCDataChannel): void {
+    dc.onopen = () => {
+      this._connected = true;
+      this.cb.onOpen?.();
+    };
+    dc.onclose = () => {
+      this._connected = false;
+      this.cb.onClose?.();
+    };
+  }
+
+  private async poll(): Promise<void> {
+    if (!this.pc || this._connected) return;
+    try {
+      const resp = await fetch(`/api/p2p/poll?roomId=${encodeURIComponent(this.roomId)}&peer=${encodeURIComponent(this.peerId)}`, { cache: 'no-store' });
+      if (!resp.ok) return;
+      const { messages } = (await resp.json()) as { messages: { from: string; data: { type?: string; sdp?: string; slot?: number } }[] };
+      for (const m of messages) {
+        const sigKey = `${m.from}:${(m.data as { type?: string }).type}`;
+        if (this.seenSignals.has(sigKey)) continue;
+        this.seenSignals.add(sigKey);
+        const data = m.data as { type?: string; sdp?: string };
+        if (data.type === 'offer' && data.sdp && !this._connected) {
+          await this.pc.setRemoteDescription({ type: 'offer', sdp: data.sdp });
+          const answer = await this.pc.createAnswer();
+          await this.pc.setLocalDescription(answer);
+          await fetch('/api/p2p/signal', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ roomId: this.roomId, from: this.peerId, to: 'host', data: { type: 'answer', sdp: this.pc.localDescription?.sdp } }),
+          });
+        }
+      }
+    } catch { /* 网络抖动忽略, 下轮重试 */ }
   }
 }
