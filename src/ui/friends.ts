@@ -1,7 +1,7 @@
 // 好友 (v1.2.9 重设计): 顶部添加栏 + 好友卡片网格 + 右侧请求栏 — 数据源 /api/friends
 import { getToken } from '@ui/account';
 import { setNavTab, showOverlay } from './lobby';
-import { tierIcon } from './pcenter';
+import { tierIcon, tierName } from './pcenter';
 
 interface FriendItem {
   userId: number;
@@ -101,7 +101,7 @@ function renderList(friends: FriendItem[]): void {
     sub.appendChild(document.createTextNode(`${f.uid ?? ''} `));
     const tag = el('span', 'fr-tier-tag');
     const ic = document.createElement('img'); ic.className = 'fr-tier-icon'; ic.src = tierIcon(f); ic.alt = f.tier; tag.appendChild(ic);
-    tag.appendChild(document.createTextNode(f.elite ?? f.tier));
+    tag.appendChild(document.createTextNode(tierName(f.elite ?? f.tier)));
     sub.appendChild(tag);
     info.appendChild(sub);
     card.appendChild(info);

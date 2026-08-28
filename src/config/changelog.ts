@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '1.2.24';
+export const CURRENT_VERSION = '1.3.0';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,16 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '1.3.0',
+    title: '定级赛',
+    items: [
+      '新增段位定级赛：未完成排位对局的玩家显示「未定级」段位（问号图标）',
+      '完成 5 局定级赛后，按对战水平（胜负 + 击杀表现）定出正式段位',
+      '定级赛期间每局实时显示进度（定级赛 X/5），完成 5 局自动定段',
+      '段位未定级的玩家暂不进入排行榜，完成定级后上榜',
+    ],
+  },
   {
     version: '1.2.24',
     title: '局域网联机',

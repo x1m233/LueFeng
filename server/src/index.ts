@@ -252,7 +252,7 @@ async function handleProfileQuery(req: IncomingMessage, res: ServerResponse): Pr
     const history = authDb.getMatchHistory(sess.userId, 20);
     const achievements = authDb.listAchievements(sess.userId);
     const rating = authDb.getRating(sess.userId);
-    const tier = authDb.tierOf(rating, authDb.getStar(sess.userId));
+    const tier = authDb.tierOf(rating, authDb.getStar(sess.userId), authDb.placementMatches(sess.userId));
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify({
       nickname: user.nickname,
@@ -288,7 +288,7 @@ async function handleLeaderboard(req: IncomingMessage, res: ServerResponse): Pro
     }
     const list = authDb.getLeaderboard(limit);
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-    res.end(JSON.stringify({ list, me: me == null ? null : { userId: me, rank: myRank, rating: myRating, tier: authDb.tierOf(myRating ?? 0, authDb.getStar(me)) } }));
+    res.end(JSON.stringify({ list, me: me == null ? null : { userId: me, rank: myRank, rating: myRating, tier: authDb.tierOf(myRating ?? 0, authDb.getStar(me), authDb.placementMatches(me)) } }));
   } catch (e) {
     console.error('[leaderboard] 查询失败', e);
     res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -408,7 +408,7 @@ async function handleMatchLocal(req: IncomingMessage, res: ServerResponse): Prom
     let rating: number | null = null;
     if (kind === 'ranked') {
       authDb.evaluateAchievements(userId);
-      rating = authDb.applyRatingLocal(userId, result);
+      rating = authDb.applyRatingLocal(userId, result, kills); // v1.3 定级期用击杀表现定级
     }
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify({ ok: true, kind, opponent, rating }));
@@ -459,7 +459,7 @@ async function handleFriends(req: IncomingMessage, res: ServerResponse): Promise
     if (req.method === 'GET') {
       const online = matchmaking.onlineUserIds();
       const friends = authDb.listFriends(me).map((f) => {
-        const t = authDb.tierOf(f.rating, authDb.getStar(f.userId));
+        const t = authDb.tierOf(f.rating, authDb.getStar(f.userId), authDb.placementMatches(f.userId));
         return { ...f, tier: t.tier, stars: t.stars, elite: t.elite, online: online.has(f.userId) };
       });
       json(200, { friends, requests: authDb.listFriendRequests(me) });

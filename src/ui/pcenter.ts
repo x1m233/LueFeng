@@ -56,8 +56,8 @@ function renderLeader(data: LeaderResp | null): void {
     const name = document.createElement('div'); name.className = 'pc-lname'; name.textContent = row.nickname; tr.appendChild(name);
     const uid = document.createElement('div'); uid.className = 'pc-luid'; uid.textContent = row.uid ?? '--------'; tr.appendChild(uid);
     const tier = document.createElement('div'); tier.className = 'pc-ltier' + (row.elite ? ' elite' : '');
-    const tierIc = document.createElement('img'); tierIc.className = 'pc-ltier-icon'; tierIc.src = tierIcon(row); tierIc.alt = row.elite ?? row.tier; tier.appendChild(tierIc);
-    tier.appendChild(document.createTextNode(row.elite ?? row.tier)); tr.appendChild(tier);
+    const tierIc = document.createElement('img'); tierIc.className = 'pc-ltier-icon'; tierIc.src = tierIcon(row); tierIc.alt = tierName(row.elite ?? row.tier); tier.appendChild(tierIc);
+    tier.appendChild(document.createTextNode(tierName(row.elite ?? row.tier))); tr.appendChild(tier);
     const pts = document.createElement('div'); pts.className = 'pc-lpts'; pts.textContent = String(row.rating); tr.appendChild(pts);
     if (me && me.userId === row.userId) tr.classList.add('is-me');
     box.appendChild(tr);
@@ -68,8 +68,8 @@ function renderLeader(data: LeaderResp | null): void {
     else {
       meBox.classList.remove('hidden');
       meBox.innerHTML = '';
-      const rankIc = document.createElement('img'); rankIc.className = 'pc-leader-me-icon'; rankIc.src = tierIcon(me.tier); rankIc.alt = me.tier.tier; meBox.appendChild(rankIc);
-      meBox.appendChild(document.createTextNode(`我的排名 #${me.rank} · ${me.rating} 分 · ${me.tier.tier}`));
+      const rankIc = document.createElement('img'); rankIc.className = 'pc-leader-me-icon'; rankIc.src = tierIcon(me.tier); rankIc.alt = tierName(me.tier.tier); meBox.appendChild(rankIc);
+      meBox.appendChild(document.createTextNode(`我的排名 #${me.rank} · ${me.rating} 分 · ${tierName(me.tier.tier)}`));
     }
   }
 }
@@ -153,13 +153,23 @@ function drawScoreLine(canvasId: string, history: PHistory[]): void {
   if (tag) tag.textContent = `净胜 ${pts[pts.length - 1]}`;
 }
 
-/** 段位显示文本 */
-function tierText(r: PRating): { name: string; sub: string } {
+/** 段位显示文本 (v1.3: 未定级显示定级进度 X/5) */
+function tierText(r: PRating, placement = 99): { name: string; sub: string } {
+  if (r.tier === 'unranked') {
+    const n = Math.min(5, Math.max(0, placement));
+    return { name: '未定级', sub: `定级赛 ${n}/5 · 完成 5 局后定段` };
+  }
   const name = r.elite ?? r.tier;
   // S 段(v11 加星): 星数可正可负(掉星降段), 始终展示; 非 S 段只显示分
   const isS = r.tier === 'S';
   const sub = isS ? `${r.points} 分 · ${r.stars} 星` : `${r.points} 分`;
   return { name, sub };
+}
+
+/** 段位显示名 (v1.3: 未定级 → 「未定级」; 其余按定义) */
+export function tierName(t: string): string {
+  if (t === 'unranked') return '未定级';
+  return t;
 }
 
 /** 段位徽章 (v1.2.22): tier+stars → SVG 图标路径; S 段按星数分档 s1-s4 */
@@ -202,7 +212,7 @@ function renderIdent(data: PData): void {
   setText('pf-uid', data.uid ? String(data.uid) : '--------');
   const st = document.getElementById('pf-state-tag');
   if (st) { st.textContent = isLoggedIn() ? '已登录' : '游客'; st.classList.toggle('on', isLoggedIn()); }
-  const tier = tierText(data.rating);
+  const tier = tierText(data.rating, data.summary.matches);
   setText('pc-tier', tier.name); setText('pc-tier-sub', tier.sub);
   const tierIconEl = document.getElementById('pc-tier-icon') as HTMLImageElement | null;
   if (tierIconEl) { tierIconEl.src = tierIcon(data.rating); }

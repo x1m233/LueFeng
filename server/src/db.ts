@@ -538,7 +538,7 @@ export class AuthDb {
          LIMIT ?`
       )
       .all(limit) as { userId: number; nickname: string; uid: string | null; rating: number }[];
-    return rows.map((row, i) => ({ rank: i + 1, ...row, ...this.tierOf(row.rating, this.getStar(row.userId)) }));
+    return rows.map((row, i) => ({ rank: i + 1, ...row, ...this.tierOf(row.rating, this.getStar(row.userId), this.placementMatches(row.userId)) }));
   }
 
   /** 指定用户的排行榜名次 (分数相同并列, 返回其名次; 无 rating 记录返回 null) */
@@ -567,15 +567,26 @@ export class AuthDb {
     }
   }
 
-  /** 排位人机单场结算 (v9): oppAvg = 段位门槛分 (tierOf.min), K=16 缩减 — 段位越高 AI 越强, 涨分梯度低于真人 */
-  applyRatingLocal(userId: number, result: 'win' | 'lose' | 'draw'): number {
+  /** 排位人机单场结算 (v9): oppAvg = 段位门槛分 (tierOf.min), K=16 缩减 — 段位越高 AI 越强, 涨分梯度低于真人
+   *  v1.3 定级赛: 定级期 (本局前 placement < 5) 用大 K + 击杀表现快速收敛到真实水平; 第 5 局后转常规 K=16 */
+  applyRatingLocal(userId: number, result: 'win' | 'lose' | 'draw', kills = 0): number {
     const cur = this.getRating(userId);
-    const tier = this.tierOf(cur).tier;
+    const n = this.placementMatches(userId); // 含本局 (recordMatch 已先写入)
+    const placing = n <= 5; // 第 1~5 局为定级期 (收官第 5 局仍按表现定级), 第 6 局转常规
+    const tier = this.tierOf(cur, this.getStar(userId), n).tier;
     const TIER_MIN: Record<string, number> = { D: 800, 'D+': 1000, C: 1200, 'C+': 1400, B: 1600, 'B+': 1800, A: 2000, 'A+': 2200, S: 2400 };
     const oppAvg = TIER_MIN[tier] ?? 1000;
     const score = result === 'win' ? 1 : result === 'draw' ? 0.5 : 0;
     const expected = 1 / (1 + Math.pow(10, (oppAvg - cur) / 400));
-    const next = Math.max(100, Math.round(cur + 16 * (score - expected)));
+    let next: number;
+    if (placing) {
+      // 定级期: 大 K (32) 加速收敛 + 击杀表现加成 (胜+击杀涨, 负少跌但击杀回补) — 反映对战水平
+      const kBonus = Math.min(20, Math.floor(kills * 2.5));
+      const base = 32 * (score - expected);
+      next = Math.max(300, Math.round(cur + base + (score === 1 ? kBonus : -Math.round(kBonus * 0.4))));
+    } else {
+      next = Math.max(100, Math.round(cur + 16 * (score - expected)));
+    }
     const now = Date.now();
     this.db
       .prepare('INSERT INTO user_ratings (user_id, rating, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET rating = excluded.rating, updated_at = excluded.updated_at')
@@ -611,8 +622,20 @@ export class AuthDb {
     return true;
   }
 
-  /** 段位解析: 分数 → 段位 / 星数 / 精英形态 (每 200 分一档; S≥2400 后星数由持久化 star 决定, 可负=已跌出 S) */
-  tierOf(rating: number, stars = 0): { tier: string; stars: number; elite: string | null } {
+  /** 排位对局数 (定级赛判定: <5 为「未定级」; 统计 human 真人 + ai-ranked 排位人机) */
+  placementMatches(userId: number): number {
+    const r = this.db
+      .prepare("SELECT COUNT(*) c FROM match_history WHERE user_id = ? AND opponent IN ('human', 'ai-ranked')")
+      .get(userId) as { c: number };
+    return r?.c ?? 0;
+  }
+
+  /** 段位解析: 分数 → 段位 / 星数 / 精英形态 (每 200 分一档; S≥2400 后星数由持久化 star 决定, 可负=已跌出 S)
+   *  v1.3 定级赛: placementCount < 5 → 「未定级」(unranked), 不显示 D~S; 第 5 局后转常规段位 */
+  tierOf(rating: number, stars = 0, placementCount = 99): { tier: string; stars: number; elite: string | null } {
+    if (placementCount < 5) {
+      return { tier: 'unranked', stars: 0, elite: null };
+    }
     const TIERS: { name: string; min: number }[] = [
       { name: 'D+', min: 1000 },
       { name: 'C', min: 1200 },
