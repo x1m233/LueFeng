@@ -12,7 +12,7 @@ interface PSummary { matches: number; wins: number; losses: number; draws: numbe
 interface PHistory { mode: string; heroId: string | null; result: string; kills: number; deaths: number; createdAt: number; }
 interface PAchievement { id: string; title: string; desc: string; icon: string; unlockedAt: number; }
 interface PRating { points: number; tier: string; stars: number; elite: string | null; }
-interface PData { nickname: string | null; uid: string | null; avatar: string | null; summary: PSummary; history: PHistory[]; achievements: PAchievement[]; rating: PRating; }
+interface PData { nickname: string | null; uid: string | null; avatar: string | null; summary: PSummary; history: PHistory[]; achievements: PAchievement[]; rating: PRating; season?: { id: string; daysLeft: number; daysTotal: number }; }
 
 async function fetchProfile(): Promise<PData | null> {
   const token = getToken();
@@ -213,7 +213,9 @@ function renderIdent(data: PData): void {
   const st = document.getElementById('pf-state-tag');
   if (st) { st.textContent = isLoggedIn() ? '已登录' : '游客'; st.classList.toggle('on', isLoggedIn()); }
   const tier = tierText(data.rating, data.summary.matches);
-  setText('pc-tier', tier.name); setText('pc-tier-sub', tier.sub);
+  let subText = tier.sub;
+  if (data.season) subText += ` · ${data.season.id} 赛季 · 剩余 ${data.season.daysLeft} 天`;
+  setText('pc-tier', tier.name); setText('pc-tier-sub', subText);
   const tierIconEl = document.getElementById('pc-tier-icon') as HTMLImageElement | null;
   if (tierIconEl) { tierIconEl.src = tierIcon(data.rating); }
   const th = topHero(data.history);

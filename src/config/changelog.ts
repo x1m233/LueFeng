@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '1.3.1';
+export const CURRENT_VERSION = '1.3.2';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,15 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '1.3.2',
+    title: '赛季 S1 上线',
+    items: [
+      '天梯加入赛季周期：每 30 天一赛季（当前 S1），个人中心显示赛季与剩余天数',
+      '赛季结束按段位保留 2 段缓冲重置，冲分目标更清晰',
+      '赛季信息在个人中心段位区实时展示（S1 · 剩余天数）',
+    ],
+  },
   {
     version: '1.3.1',
     title: '新地图：断崖峡谷',

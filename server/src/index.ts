@@ -9,6 +9,7 @@ import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { setupGateway } from './gateway';
+import { getCurrentSeason } from './season';
 import { Matchmaking } from './matchmaking';
 import * as p2p from './p2pRelay';
 
@@ -253,6 +254,7 @@ async function handleProfileQuery(req: IncomingMessage, res: ServerResponse): Pr
     const achievements = authDb.listAchievements(sess.userId);
     const rating = authDb.getRating(sess.userId);
     const tier = authDb.tierOf(rating, authDb.getStar(sess.userId), authDb.placementMatches(sess.userId));
+    const season = getCurrentSeason(); // v1.3.2 赛季 (纯计算)
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify({
       nickname: user.nickname,
@@ -261,6 +263,7 @@ async function handleProfileQuery(req: IncomingMessage, res: ServerResponse): Pr
       summary,
       history,
       achievements,
+      season: { id: season.id, daysLeft: season.daysLeft, daysTotal: season.daysTotal },
       rating: { points: rating, tier: tier.tier, stars: tier.stars, elite: tier.elite },
     }));
   } catch (e) {
