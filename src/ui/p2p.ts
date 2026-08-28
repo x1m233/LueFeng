@@ -25,20 +25,8 @@ let panel: HTMLDivElement | null = null;
 let roomsTimer: number | null = null;
 
 /** 大厅「局域网对战」入口按钮 (动态注入 #lb-online 在线子面板) */
+/** 联机方式初始化: 离线补报 (v1.3.0; 大厅入口已移除 — 局域网联机改为设置页「游戏」进入) */
 export function setupP2pEntry(): void {
-  const online = document.getElementById('lb-online');
-  if (!online) return;
-  if (document.getElementById('p2p-entry')) return;
-  const row = document.createElement('div');
-  row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-top:8px;';
-  const btn = document.createElement('button');
-  btn.id = 'p2p-entry';
-  btn.type = 'button';
-  btn.textContent = '局域网对战';
-  btn.style.cssText = 'flex:1;padding:8px 0;font-family:var(--font-heading);font-weight:700;font-size:0.85rem;color:var(--primary);background:rgba(var(--primary-rgb),0.08);border:1px solid var(--primary);clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,0 100%);';
-  btn.addEventListener('click', () => showP2pPanel());
-  row.appendChild(btn);
-  online.appendChild(row);
   // 离线补报: 每次进大厅自动清队列 (有网时)
   flushPendingReports();
   if (!stopFlusher) stopFlusher = startPendingFlusher();
@@ -49,6 +37,7 @@ export function showP2pPanel(): void {
   if (!panel) panel = buildPanel();
   panel.classList.remove('hidden');
   showOverlay('lobby', false);
+  showOverlay('settings', false); // 从设置页打开时隐藏设置
 }
 
 /** 从局域网房间列表加入: 打开面板 (自动刷新列表, 用户点加入) */

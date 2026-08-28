@@ -247,6 +247,11 @@ function setupSettings(): void {
   bindNetModeRow();
   // v1.3: 局域网房间实时列表 (设置页「游戏」标签; 仅局域网模式展示, 官方模式隐藏)
   setupLanRoomList();
+  // v1.3: 局域网对战入口 (设置页「游戏」; 大厅入口已移除, 标注测试版)
+  const btnLanP2p = document.getElementById('btn-lan-p2p');
+  btnLanP2p?.addEventListener('click', () => {
+    void import('./p2p').then((m) => m.showP2pPanel());
+  });
 
   // UI 版本 (v0.68): 新版(联机并入首页) / 旧版(经典布局无在线)
   applyUiVersion(readUiVersion());
