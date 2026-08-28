@@ -6,7 +6,7 @@ import { Hero } from './Hero';
 import { SkillExecutor } from './Skills';
 import type { SkillContext, SkillEffectData } from './Skills';
 import { TIME_LIMIT } from './Match';
-import { createStandardMap, createRingArenaMap, createEpochRiftMap, clampRingPosition, segmentBlockedByObstacle } from './MapDef';
+import { createMapById, clampRingPosition, segmentBlockedByObstacle } from './MapDef';
 import type { MapId, MapDef } from './MapDef';
 import { PickupManager, HEAL_AMOUNT, SUPER_HEAL_AMOUNT } from './Pickups';
 import type { PickupEffectData } from './Pickups';
@@ -152,7 +152,7 @@ export class TeamSim {
   private hitStop = 0;
 
   constructor(heroIds: [HeroId, HeroId, HeroId, HeroId], mapId: MapId = 'standard') {
-    this.map = mapId === 'ring' ? createRingArenaMap() : mapId === 'epoch' ? createEpochRiftMap() : createStandardMap();
+    this.map = createMapById(mapId);
     const teams: ('blue' | 'red')[] = ['blue', 'blue', 'red', 'red'];
     // 出生点: 同队并排, 蓝左红右 (对齐 Rust TeamSession::new spawns)
     const spawns = [

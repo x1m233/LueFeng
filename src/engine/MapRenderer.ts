@@ -31,6 +31,9 @@ export class MapRenderer {
     } else if (mapDef.id === 'epoch') {
       this.drawEpochBackground();
       this.drawEpochArena();
+    } else if (mapDef.id === 'canyon') {
+      this.drawCanyonBackground();
+      this.drawCanyonArena();
     } else {
       this.drawBackground();
       this.drawArena();
@@ -367,5 +370,98 @@ export class MapRenderer {
       g.poly([cx, cy + dy - 16, cx + 10, cy + dy, cx, cy + dy + 16, cx - 10, cy + dy])
         .fill({ color: 0xffd166, alpha: 0.18 }).stroke({ width: 1.5, color: 0xffd166, alpha: 0.5 });
     }
+  }
+
+  // ============================================================
+  //  canyon 断崖峡谷（v1.3 内容扩充，不影响其他地图）
+  // ============================================================
+
+  private drawCanyonBackground(): void {
+    const { width: W, height: H } = this.mapDef;
+    const margin = 60;
+    const NARROW = 60; // 赛道宽度 (两侧可走)
+
+    // 深底 + 场地
+    this.bg.rect(0, 0, W, H).fill(Theme.color.bgBase.pixi);
+    this.bg.rect(0, 0, W, H).fill(Theme.color.bgSurface.pixi);
+
+    // 峡谷岩褐整层 (低 alpha, 视觉区分于标准/裂隙)
+    this.bg.rect(0, 0, W, H).fill({ color: 0x8a6d4a, alpha: 0.10 });
+
+    // 上下峡谷脊区暗带 (y=380/baseline 100 带 → 岩壁群氛围)
+    this.bg.rect(margin, 340, W - margin * 2, 180).fill({ color: 0x1c1410, alpha: 0.14 });
+    this.bg.rect(margin, H - 520, W - margin * 2, 180).fill({ color: 0x1c1410, alpha: 0.14 });
+
+    // 画质分档: 非低画质加网格线 + 峡谷石纹 (交错板拼接)
+    if (this.quality.tier !== 'low') {
+      const grid = 100;
+      for (let x = margin; x <= W - margin; x += grid) {
+        this.bg.moveTo(x, margin).lineTo(x, H - margin).stroke({ width: 1, color: 0xffffff, alpha: 0.03 });
+      }
+      for (let y = margin; y <= H - margin; y += grid) {
+        this.bg.moveTo(margin, y).lineTo(W - margin, y).stroke({ width: 1, color: 0xffffff, alpha: 0.03 });
+      }
+      const tile = 200;
+      const inner = margin + 14;
+      const iw = W - margin * 2 - 28;
+      const ih = H - margin * 2 - 28;
+      let row = 0;
+      for (let y = inner; y < inner + ih; y += tile, row++) {
+        const col = row % 2;
+        for (let x = inner + (col ? tile / 2 : 0); x < inner + iw; x += tile) {
+          const tw = Math.min(tile, inner + iw - x);
+          const th = Math.min(tile, inner + ih - y);
+          if (tw <= 0 || th <= 0) continue;
+          this.bg.rect(x, y, tw, th).fill({ color: 0x8a6d4a, alpha: 0.02 });
+        }
+      }
+    }
+
+    // 边界氛围: 内圈暗角 + 断壁描边
+    this.bg.rect(margin - 8, margin - 8, W - margin * 2 + 16, H - margin * 2 + 16)
+      .fill({ color: 0x000000, alpha: 0.14 });
+    this.bg.rect(margin, margin, W - margin * 2, H - margin * 2)
+      .stroke({ width: 3, color: 0x8a6d4a, alpha: 0.18 });
+    // 中央高台外圈亮边 (占中视觉锚点)
+    this.bg.rect(margin + NARROW, margin + NARROW, W - (margin + NARROW) * 2, H - (margin + NARROW) * 2)
+      .stroke({ width: 1, color: 0xff4d5e, alpha: 0.05 });
+  }
+
+  private drawCanyonArena(): void {
+    const { center, arenaRadius } = this.mapDef;
+    const { x: cx, y: cy } = center;
+    const g = this.decor;
+
+    // 1) 掩体岩壁 (深填充 + 褐边框 + 顶面高光) — 与判定一致, 视觉明显
+    const ROCK = 0xc19a6b;
+    if (this.mapDef.obstacles) {
+      for (const o of this.mapDef.obstacles) {
+        g.rect(o.x, o.y, o.w, o.h).fill({ color: 0x241a12, alpha: 0.92 }).stroke({ width: 3, color: ROCK, alpha: 0.8 });
+        g.rect(o.x + 6, o.y + 8, o.w - 12, 10).fill({ color: ROCK, alpha: 0.32 });
+        g.moveTo(o.x + 6, o.y + 26).lineTo(o.x + o.w - 6, o.y + 26).stroke({ width: 1, color: ROCK, alpha: 0.2 });
+      }
+    }
+
+    // 中央高台徽记: 同心圆 + 放射「锋」裂纹 (呼应掠锋意象)
+    g.circle(cx, cy, arenaRadius).stroke({ width: 3, color: 0xc19a6b, alpha: 0.5 });
+    g.circle(cx, cy, arenaRadius * 0.72).stroke({ width: 2, color: 0xc19a6b, alpha: 0.2 });
+    g.circle(cx, cy, arenaRadius * 0.45).stroke({ width: 2, color: 0xff4d5e, alpha: 0.28 });
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      const r1 = 140;
+      const r2 = arenaRadius * 0.9;
+      g.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1)
+        .lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2)
+        .stroke({ width: 2, color: 0xc19a6b, alpha: 0.3 });
+    }
+
+    // 蓝/红出生光圈
+    this.drawSpawnRing(this.mapDef.blueSpawn, Theme.color.ally.pixi);
+    this.drawSpawnRing(this.mapDef.redSpawn, Theme.color.enemy.pixi);
+
+    // 中央超级血包 (高台): 金光标记
+    g.circle(cx, cy, 36).fill({ color: 0xffaa00, alpha: 0.22 });
+    g.circle(cx, cy, 26).stroke({ width: 3, color: 0xffcc40, alpha: 0.9 });
+    g.circle(cx, cy, 14).fill({ color: 0xffe070, alpha: 0.95 });
   }
 }

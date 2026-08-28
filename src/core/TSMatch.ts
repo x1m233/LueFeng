@@ -11,7 +11,7 @@ import { SkillExecutor } from './Skills';
 import type { SkillEffectData } from './Skills';
 import { PickupManager, HEAL_AMOUNT, SUPER_HEAL_AMOUNT } from './Pickups';
 import { Match, TIME_LIMIT } from './Match';
-import { createStandardMap, createRingArenaMap, createEpochRiftMap, clampRingPosition, clampObstacles, segmentBlockedByObstacle } from './MapDef';
+import { createMapById, clampRingPosition, clampObstacles, segmentBlockedByObstacle } from './MapDef';
 import type { MapDef } from './MapDef';
 import type { MapId } from './MapDef';
 import type { HeroId } from './types';
@@ -85,7 +85,7 @@ export class TSMatch {
 
   constructor(opts: TSMatchOptions, player: Hero) {
     this.player = player;
-    this.map = opts.mapId === 'ring' ? createRingArenaMap() : opts.mapId === 'epoch' ? createEpochRiftMap() : createStandardMap();
+    this.map = createMapById(opts.mapId);
     this.trainingMode = !!opts.trainingCamp;
     this.trainingDummy = !!opts.trainingDummy;
     this.trainingKillGoal = opts.trainingKillGoal ?? 3;

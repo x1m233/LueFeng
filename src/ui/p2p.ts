@@ -102,7 +102,7 @@ function buildPanel(): HTMLDivElement {
   const mapRow = document.createElement('div');
   mapRow.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;';
   let mapId = 'standard';
-  for (const m of [['standard', '标准竞技场'], ['ring', '环形竞技场'], ['epoch', '时光裂隙']] as const) {
+  for (const m of [['standard', '标准竞技场'], ['ring', '环形竞技场'], ['epoch', '时光裂隙'], ['canyon', '断崖峡谷']] as const) {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = m[1];

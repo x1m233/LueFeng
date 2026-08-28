@@ -6,7 +6,7 @@
 // 边界：只读使用 Theme 配色与 QualityConfig，不修改任何共享模块。
 
 import { Application, Container, Rectangle } from 'pixi.js';
-import { createStandardMap, createRingArenaMap, createEpochRiftMap, type MapDef } from '@core/MapDef';
+import { createStandardMap, createRingArenaMap, createEpochRiftMap, createCanyonMap, type MapDef } from '@core/MapDef';
 import { MapRenderer } from '@engine/MapRenderer';
 import { getQualityConfig, setQualityTier } from '@engine/QualityTier';
 import { setPalette, getPaletteKey, PALETTE_NAMES, type PaletteKey } from '@ui/theme/palette';
@@ -31,6 +31,7 @@ const DEFS: { id: string; def: MapDef }[] = [
   { id: 'standard', def: createStandardMap() },
   { id: 'ring', def: createRingArenaMap() },
   { id: 'epoch', def: createEpochRiftMap() },
+  { id: 'canyon', def: createCanyonMap() },
 ];
 
 async function init(): Promise<void> {

@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '1.3.0';
+export const CURRENT_VERSION = '1.3.1';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,15 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '1.3.1',
+    title: '新地图：断崖峡谷',
+    items: [
+      '第 4 张对战地图「断崖峡谷」上线：上下峡谷脊 + 中央高台，中路强攻或绕脊包抄',
+      '多路径走位 + 中央高台超级回复，占中者得优势',
+      '纯渲染与碰撞布局，无损判定、不卡帧',
+    ],
+  },
   {
     version: '1.3.0',
     title: '定级赛',

@@ -57,6 +57,14 @@ export function initMapSelect(cb: MapSelectCallbacks): void {
       label: '三时代',
       tags: ['三区交错', '固定血包', '时间水晶'],
     },
+    {
+      id: 'canyon',
+      name: '断崖峡谷',
+      desc: '上下峡谷脊围出中央高台：中路强攻或绕脊包抄，占中者得超级回复',
+      cls: 'map-canyon',
+      label: '峡谷',
+      tags: ['多路径走位', '中央高台', '绕后包抄'],
+    },
   ];
 
   const preview = document.getElementById('ms2-preview');

@@ -4,11 +4,11 @@
 
 import type { Vec2 } from './types';
 
-export type MapId = 'standard' | 'ring' | 'epoch';
+export type MapId = 'standard' | 'ring' | 'epoch' | 'canyon';
 
-/** 地图 ID 归一 (v0.78.0: 收敛散落的三目映射 — 非法/未知值回退 standard) */
+/** 地图 ID 归一 (v0.78.0: 收敛散落映射 — 非法/未知值回退 standard; v1.3 加 canyon) */
 export function normalizeMapId(id: string | undefined | null): MapId {
-  return id === 'ring' ? 'ring' : id === 'epoch' ? 'epoch' : 'standard';
+  return id === 'ring' ? 'ring' : id === 'epoch' ? 'epoch' : id === 'canyon' ? 'canyon' : 'standard';
 }
 
 export interface BridgeRect {
@@ -189,6 +189,55 @@ export function createEpochRiftMap(): MapDef {
     superPickupIndex: 6,
     obstacles,
   };
+}
+
+/** 创建第四张地图：断崖峡谷 Canyon（v1.3 内容扩充）
+ *  2800×1500 峡谷战场：上/下两条「峡谷脊」（分段留口）围出中央高台，
+ *  中部宽阔可强攻、上下脊口可绕后 —— 三路多路径走位。
+ *  4 普通 + 1 中央超级血包（占中高台必争）。
+ *  obstacles 为岩石/断壁（沿用 clampObstacles/pointInObstacle/LOS 挡普攻，不改判定）。 */
+export function createCanyonMap(): MapDef {
+  const width = 2800;
+  const height = 1500;
+  const cx = width / 2;   // 1400
+  const cy = height / 2;  // 750
+  // 上下峡谷脊：各 3 段横石，段间留竖向缺口（x=1060~1400 / 1660~2000 + 两端通道）→ 三路绕行
+  const obstacles: ObstacleRect[] = [
+    // 上脊 (y=380 带)
+    { x: 800, y: 380, w: 260, h: 100 },
+    { x: 1400, y: 380, w: 260, h: 100 },
+    { x: 2000, y: 380, w: 260, h: 100 },
+    // 下脊 (y=1020 带, 对称)
+    { x: 800, y: 1020, w: 260, h: 100 },
+    { x: 1400, y: 1020, w: 260, h: 100 },
+    { x: 2000, y: 1020, w: 260, h: 100 },
+  ];
+  // 血包：四象限中部 + 中央高台超级
+  const pickupSpawns: Vec2[] = [
+    { x: 600, y: cy - 330 },
+    { x: 600, y: cy + 330 },
+    { x: width - 600, y: cy - 330 },
+    { x: width - 600, y: cy + 330 },
+    { x: cx, y: cy },   // 中央高台超级血包
+  ];
+  return {
+    id: 'canyon',
+    name: '断崖峡谷',
+    description: '上下峡谷脊围出中央高台：中路强攻或绕脊包抄，占中者得回复',
+    width, height,
+    center: { x: cx, y: cy },
+    arenaRadius: 400,   // 中央高台徽记
+    blueSpawn: { x: 450, y: cy },
+    redSpawn: { x: width - 450, y: cy },
+    pickupSpawns,
+    superPickupIndex: 4,
+    obstacles,
+  };
+}
+
+/** 按 MapId 统一取地图工厂 (v1.3: 收敛各处三元链, 未来加图只改这里) */
+export function createMapById(mapId: MapId): MapDef {
+  return mapId === 'ring' ? createRingArenaMap() : mapId === 'epoch' ? createEpochRiftMap() : mapId === 'canyon' ? createCanyonMap() : createStandardMap();
 }
 
 /**
