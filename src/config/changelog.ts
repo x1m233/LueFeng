@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '1.3.7';
+export const CURRENT_VERSION = '1.3.8';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,14 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '1.3.8',
+    title: '高清地图 · 岩壁贴图化',
+    items: [
+      '断崖峡谷的岩石掩体、时光裂隙的掩体墙贴图化：岩石纹理覆盖，保留高光描边，更有石材质感（高画质生效）',
+      '岩壁纹理按各图主题/分区 tint 适配，低画质不加载贴图保持流畅',
+    ],
+  },
   {
     version: '1.3.7',
     title: '未进大厅也能登录/注册',

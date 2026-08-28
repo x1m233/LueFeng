@@ -5,14 +5,21 @@
 // 无塔/无水晶/无兵线
 
 import { Container, Graphics, TilingSprite, Assets } from 'pixi.js';
-import type { MapDef } from '@core/MapDef';
+import type { Texture } from 'pixi.js';
+import type { MapDef, ObstacleRect } from '@core/MapDef';
 import type { QualityConfig } from '@core/types';
 import { Theme } from '@ui/theme/Theme';
+
+/** 高清贴图素材 (程序化生成材质底; 后续可替换美术精修贴图) */
+const GROUND_TEX_URL = '/assets/textures/ground-noise.webp';
+const ROCK_TEX_URL = '/assets/textures/rock.webp';
 
 export class MapRenderer {
   readonly container: Container;
   private bg: Graphics;
   private decor: Graphics;
+  /** v1.3.8 高清贴图层: 地面噪纹 + 岩壁岩石纹理 (bg 之上, decor 之下) */
+  private texLayer: Container;
   /** 仅 ring 地图用: 额外的禁区暗化/桥层 */
   private ringLayer?: Graphics;
 
@@ -20,7 +27,9 @@ export class MapRenderer {
     this.container = new Container();
     this.bg = new Graphics();
     this.decor = new Graphics();
+    this.texLayer = new Container();
     this.container.addChild(this.bg);
+    this.container.addChild(this.texLayer);
     this.container.addChild(this.decor);
 
     if (mapDef.id === 'ring' && mapDef.ring) {
@@ -148,19 +157,56 @@ export class MapRenderer {
     return Theme.color.bgSurface.pixi;
   }
 
-  /** 异步加载地面纹理并铺一层 (覆盖纯色底, decor 之下; low 档跳过) */
-  async applyTerrain(textureUrl: string): Promise<void> {
+  /** v1.3.8 epoch 三区障碍色 (与 drawEpochArena 一致): 按 x 分区 */
+  private obsColorFor(x: number): number {
+    return x < 1000 ? 0xffc76b : x < 2000 ? 0xa78bfa : 0x3fd0ff;
+  }
+
+  /** 岩壁 tint: 按地图/分区给岩石上色 (与描边同色系) */
+  private rockTintFor(o: { x: number }): number {
+    if (this.mapDef.id === 'epoch') return this.shade(this.obsColorFor(o.x), 0.72);
+    return 0x8a6d4a;  // canyon/standard 统一暖褐岩色
+  }
+
+  /** 颜色乘亮度 (factor 0..1) */
+  private shade(color: number, f: number): number {
+    const r = Math.round(((color >> 16) & 0xff) * f);
+    const g = Math.round(((color >> 8) & 0xff) * f);
+    const b = Math.round((color & 0xff) * f);
+    return (r << 16) | (g << 8) | b;
+  }
+
+  /** 地面噪纹 TilingSprite (半透明叠加质感, 不遮盖分区/边界细节) */
+  private buildGroundTile(tex: Texture): TilingSprite {
+    const { width, height } = this.mapDef;
+    const t = new TilingSprite({ texture: tex, width, height });
+    t.tint = this.groundTint();
+    t.alpha = 0.5;
+    return t;
+  }
+
+  /** 岩壁 TilingSprite (覆盖单个障碍矩形, 不透明岩石主体) */
+  private buildRockTile(tex: Texture, o: ObstacleRect): TilingSprite {
+    const t = new TilingSprite({ texture: tex, width: o.w, height: o.h });
+    t.x = o.x;
+    t.y = o.y;
+    t.tint = this.rockTintFor(o);
+    return t;
+  }
+
+  /** v1.3.8 高清贴图: 先铺地面噪纹, 再给掩体/岩壁叠岩石纹理.
+   *  串行加载保证 texLayer 内 z 顺序 (岩石在地面之上); low 档跳过; 失败不致命. */
+  async applyHighResTextures(): Promise<void> {
     if (this.quality.tier === 'low') return;
     try {
-      const tex = await Assets.load(textureUrl);
-      const { width, height } = this.mapDef;
-      const t = new TilingSprite({ texture: tex, width, height });
-      t.tint = this.groundTint();
-      t.alpha = 0.5;             // 半透明: 叠加质感, 不遮盖分区/边界细节
-      t.zIndex = 1;
-      // 放在 bg(0) 之上、decor(3?) 之下 → 插到 index 1
-      this.container.addChildAt(t, 1);
-    } catch { /* 贴图加载失败不致命, 保留纯色底 */ }
+      const ground = await Assets.load(GROUND_TEX_URL);
+      this.texLayer.addChild(this.buildGroundTile(ground));
+      const obs = this.mapDef.obstacles;
+      if (obs && obs.length) {
+        const rock = await Assets.load(ROCK_TEX_URL);
+        for (const o of obs) this.texLayer.addChild(this.buildRockTile(rock, o));
+      }
+    } catch { /* 贴图加载失败不致命, 保留纯色底/装饰 */ }
   }
 
   // ============================================================
@@ -326,11 +372,11 @@ export class MapRenderer {
 
     // v0.75.0 掩体: 实心墙 (深色填充 + 三区边框色 + 顶面高光), 不可穿过 + 挡普攻
     // 视觉明显区别于可穿装饰 (图腾柱/楼宇剪影为细线条)
-    const obsColor = (x: number): number => (x < 1000 ? 0xffc76b : x < 2000 ? 0xa78bfa : 0x3fd0ff);
+    // v1.3.8 岩壁主体由贴图(rock.webp)提供, 此处淡填充仅作加载失败兜底; 描边/高光保留在最上
     if (this.mapDef.obstacles) {
       for (const o of this.mapDef.obstacles) {
-        const col = obsColor(o.x);
-        g.rect(o.x, o.y, o.w, o.h).fill({ color: 0x141c2b, alpha: 0.9 }).stroke({ width: 3, color: col, alpha: 0.85 });
+        const col = this.obsColorFor(o.x);
+        g.rect(o.x, o.y, o.w, o.h).fill({ color: 0x141c2b, alpha: 0.35 }).stroke({ width: 3, color: col, alpha: 0.85 });
         g.rect(o.x + 6, o.y + 8, o.w - 12, 10).fill({ color: col, alpha: 0.28 });
         g.moveTo(o.x + 6, o.y + 26).lineTo(o.x + o.w - 6, o.y + 26).stroke({ width: 1, color: col, alpha: 0.18 });
       }
@@ -459,11 +505,11 @@ export class MapRenderer {
     const { x: cx, y: cy } = center;
     const g = this.decor;
 
-    // 1) 掩体岩壁 (深填充 + 褐边框 + 顶面高光) — 与判定一致, 视觉明显
+    // 1) 掩体岩壁 (岩石贴图覆盖, 淡填充兜底 + 褐边框 + 顶面高光) — 与判定一致, 视觉明显
     const ROCK = 0xc19a6b;
     if (this.mapDef.obstacles) {
       for (const o of this.mapDef.obstacles) {
-        g.rect(o.x, o.y, o.w, o.h).fill({ color: 0x241a12, alpha: 0.92 }).stroke({ width: 3, color: ROCK, alpha: 0.8 });
+        g.rect(o.x, o.y, o.w, o.h).fill({ color: 0x241a12, alpha: 0.35 }).stroke({ width: 3, color: ROCK, alpha: 0.8 });
         g.rect(o.x + 6, o.y + 8, o.w - 12, 10).fill({ color: ROCK, alpha: 0.32 });
         g.moveTo(o.x + 6, o.y + 26).lineTo(o.x + o.w - 6, o.y + 26).stroke({ width: 1, color: ROCK, alpha: 0.2 });
       }

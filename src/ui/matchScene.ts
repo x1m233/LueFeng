@@ -34,7 +34,7 @@ export function cleanupMatch(): void {
 export function createMatchScene(mapId: MapId): { mapDef: MapDef; camera: Camera; effectRenderer: EffectRenderer; pickupLayer: Container } {
   const mapDef = createMapById(mapId);
   const mapRenderer = new MapRenderer(mapDef, gameApp.quality);
-  void mapRenderer.applyTerrain('/assets/textures/ground-noise.webp'); // v1.3.5 高清贴图地面 (异步, 不阻塞)
+  void mapRenderer.applyHighResTextures(); // v1.3.8 高清贴图地面+岩壁 (异步, 不阻塞)
   gameApp.world.addChild(mapRenderer.container);
   const camera = new Camera(gameApp.screen, mapDef.width, mapDef.height);
   camera.zoom = Math.min(1, gameApp.screen.width / 1150);
