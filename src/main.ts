@@ -54,6 +54,7 @@ import { createLayoutEditor } from './ui/layoutEditor';
 export { createLayoutEditor };
 import { cleanupMatch } from './ui/matchScene';
 import { createMatchEnv1v1, createMatchEnv2v2 } from './ui/matchSetup';
+import { setupP2pEntry } from './ui/p2p';
 import { createMatchLoop1v1, createMatchLoop2v2 } from './ui/matchLoop';
 
 /** 触屏设备检测 (手机/平板) */
@@ -173,6 +174,7 @@ async function main() {
   initLobbyBg(); // 大厅背景灯明暗闪烁 (lobby-bg demo 实装: 蓝灯呼吸 + 粒子, 只渲染不改判定)
   setupOnlinePanel();
   setupSettings();
+  setupP2pEntry(); // v1.3 局域网对战 (P2P WebRTC): 大厅入口 + 离线补报
   initAccountSection(); // v1.0.0 账号区块: 设置页账号 + 登录/注册面板 + 顶栏角标 (工单 B)
   setupPCenter(); // 个人中心 (v1.2.8 重置): 入口 + 菜单 + 三页仪表盘 + 账号操作
   setupFriends(); // 好友面板 (v1.2.5): tab 绑定

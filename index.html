@@ -659,7 +659,18 @@
         </div>
         <!-- v0.73.0: 游戏标签页 — 缓存清除 (清除后自动重启网站, 设置保留) -->
         <div class="set-page hidden" data-page="game">
-          <div class="set-label">缓存与更新</div>
+          <!-- v1.3: 联机方式 — 官方服务器(默认) / 局域网 P2P (热点/WiFi 均可) -->
+          <div class="set-label">联机方式</div>
+          <div class="set-row" id="net-mode-row">
+            <button class="set-tag active" data-netmode="official">官方服务器</button>
+            <button class="set-tag" data-netmode="lan">局域网联机</button>
+          </div>
+          <div class="set-hint">官方服务器：连接公网对战，可匹配任意玩家；局域网联机：同一热点/WiFi 下与好友面对面 P2P 对战（无需公网）</div>
+          <div class="set-label" style="margin-top:12px">局域网房间</div>
+          <div class="set-row" style="flex-direction:column;align-items:stretch;gap:6px" id="lan-rooms">
+            <div class="set-hint">当前局域网内可加入的房间（需与建房者处于同一网络）</div>
+          </div>
+          <div class="set-label" style="margin-top:16px">缓存与更新</div>
           <div class="set-row">
             <button class="set-btn" id="btn-clear-cache" style="flex:1">清除缓存并重启</button>
           </div>

@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '1.2.22';
+export const CURRENT_VERSION = '1.2.24';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,24 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '1.2.24',
+    title: '局域网联机',
+    items: [
+      '新增局域网联机：同一热点/WiFi 下的好友可面对面 P2P 对战（无需公网），支持 1v1 与 2v2',
+      '设置 → 游戏 可切换联机方式：官方服务器（默认，连接公网匹配任意玩家）/ 局域网联机',
+      '局域网联机时实时展示同网络内的房间列表，一键加入好友对局',
+      '局域网对局结束自动计入战绩与段位（有网时上报；离线缓存，联网后自动补报）',
+    ],
+  },
+  {
+    version: '1.2.23',
+    title: '段位徽章走遍全场',
+    items: [
+      '排行榜与好友列表同步展示段位徽章图标，与个人中心一致：各段位专属图标，S 段按星数分档',
+      '一眼看清榜单与好友的段位，识别更直观',
+    ],
+  },
   {
     version: '1.2.22',
     title: '段位徽章',

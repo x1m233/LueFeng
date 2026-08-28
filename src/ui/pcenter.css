@@ -121,10 +121,12 @@
 #profile .pc-lrank.top { color: var(--score); }
 #profile .pc-lname { font-family: var(--font-heading); font-weight: 700; font-size: 0.74rem; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #profile .pc-luid { color: var(--text-muted); font-size: 0.6rem; }
-#profile .pc-ltier { font-family: var(--font-heading); font-weight: 700; font-size: 0.66rem; color: var(--primary); text-align: right; }
+#profile .pc-ltier { display: flex; align-items: center; justify-content: flex-end; gap: 5px; font-family: var(--font-heading); font-weight: 700; font-size: 0.66rem; color: var(--primary); }
 #profile .pc-ltier.elite { color: var(--score); }
+#profile .pc-ltier-icon { width: 20px; height: 20px; flex: none; }
 #profile .pc-lpts { color: var(--text-muted); font-size: 0.62rem; text-align: right; }
-#profile .pc-leader-me { flex: none; margin-top: 8px; padding: 8px 12px; font-family: var(--font-data); font-size: 0.68rem; color: var(--text-primary); background: rgba(var(--text-muted-rgb), 0.05); border: 1px solid var(--border); }
+#profile .pc-leader-me { flex: none; margin-top: 8px; padding: 8px 12px; display: flex; align-items: center; gap: 6px; font-family: var(--font-data); font-size: 0.68rem; color: var(--text-primary); background: rgba(var(--text-muted-rgb), 0.05); border: 1px solid var(--border); }
+#profile .pc-leader-me-icon { width: 20px; height: 20px; flex: none; }
 
 /* 账号操作 (个人主页页脚) */
 #profile .pc-actions { display: flex; gap: 8px; flex: none; flex-wrap: wrap; }

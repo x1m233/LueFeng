@@ -16,6 +16,7 @@ import {
 } from './bgm';
 import { anchorOldMatchPanel, showOverlay, currentNetMatch } from './lobby';
 import { isLoggedIn, displayName, getAvatar, setAvatar, getToken, getUid, displayUid, getAccount } from '@ui/account';
+import { bindNetModeRow, subscribeLanRooms, readLanRooms, readNetMode, type LanRoomInfo } from './netMode';
 import {
   createLayoutEditor, gameApp, toast, input,
   applyFontSelection, applyGlassSelection, FONT_KEY, GLASS_KEY,
@@ -165,6 +166,50 @@ function applyQualityLive(): void {
   currentEffectRenderer?.setQuality(q);
 }
 
+/** 局域网房间列表渲染 (设置页「游戏」标签) — 实时订阅, 点加入打开 P2P 面板 */
+function setupLanRoomList(): void {
+  const wrap = document.getElementById('lan-rooms');
+  if (!wrap) return;
+  const container = document.createElement('div');
+  container.style.cssText = 'display:flex;flex-direction:column;gap:6px;width:100%;';
+  wrap.appendChild(container);
+  const showList = (rooms: Map<string, LanRoomInfo>): void => {
+    // 官方模式不展示房间列表 (仅局域网联机可见)
+    wrap.classList.toggle('hidden', readNetMode() !== 'lan');
+    container.innerHTML = '';
+    if (readNetMode() !== 'lan') return;
+    if (rooms.size === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'set-hint';
+      empty.textContent = '暂无局域网房间 — 请好友在同一热点/WiFi 下建房';
+      container.appendChild(empty);
+      return;
+    }
+    for (const r of rooms.values()) {
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;background:rgba(255,255,255,0.04);border:1px solid var(--border);';
+      const info = document.createElement('span');
+      info.style.cssText = 'font-size:0.76rem;color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+      info.textContent = `${r.host} · ${r.mode} · ${r.mapId}`;
+      const join = document.createElement('button');
+      join.type = 'button';
+      join.textContent = '加入';
+      join.style.cssText = 'flex:none;padding:4px 12px;font-weight:700;font-size:0.72rem;color:var(--primary);border:1px solid var(--primary);background:transparent;';
+      join.addEventListener('click', () => {
+        // 跳转 P2P 加入流程: 设置页关闭 → 打开局域网面板 (joinWithRoomId)
+        showOverlay('settings', false);
+        void import('./p2p').then((m) => m.joinLanRoom(r.id));
+      });
+      row.append(info, join);
+      container.appendChild(row);
+    }
+  };
+  subscribeLanRooms(showList);
+  // 联机方式切换时刷新可见性
+  const netModeRow = document.getElementById('net-mode-row');
+  netModeRow?.addEventListener('click', () => showList(readLanRooms()));
+}
+
 /** 设置界面: 标签页(画质/主题/声音/按键与HUD) + 各设置项 */
 function setupSettings(): void {
   // 左侧标签页切换右侧内容
@@ -197,6 +242,11 @@ function setupSettings(): void {
   // 版本信息 (游戏标签页)
   const verEl = document.getElementById('set-game-version');
   if (verEl) verEl.textContent = `掠锋 v${CURRENT_VERSION}`;
+
+  // v1.3: 联机方式 — 官方服务器 / 局域网联机 (默认官方)
+  bindNetModeRow();
+  // v1.3: 局域网房间实时列表 (设置页「游戏」标签; 仅局域网模式展示, 官方模式隐藏)
+  setupLanRoomList();
 
   // UI 版本 (v0.68): 新版(联机并入首页) / 旧版(经典布局无在线)
   applyUiVersion(readUiVersion());

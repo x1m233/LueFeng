@@ -55,7 +55,9 @@ function renderLeader(data: LeaderResp | null): void {
     const rank = document.createElement('div'); rank.className = 'pc-lrank' + (row.rank <= 3 ? ' top' : ''); rank.textContent = String(row.rank); tr.appendChild(rank);
     const name = document.createElement('div'); name.className = 'pc-lname'; name.textContent = row.nickname; tr.appendChild(name);
     const uid = document.createElement('div'); uid.className = 'pc-luid'; uid.textContent = row.uid ?? '--------'; tr.appendChild(uid);
-    const tier = document.createElement('div'); tier.className = 'pc-ltier' + (row.elite ? ' elite' : ''); tier.textContent = row.elite ?? row.tier; tr.appendChild(tier);
+    const tier = document.createElement('div'); tier.className = 'pc-ltier' + (row.elite ? ' elite' : '');
+    const tierIc = document.createElement('img'); tierIc.className = 'pc-ltier-icon'; tierIc.src = tierIcon(row); tierIc.alt = row.elite ?? row.tier; tier.appendChild(tierIc);
+    tier.appendChild(document.createTextNode(row.elite ?? row.tier)); tr.appendChild(tier);
     const pts = document.createElement('div'); pts.className = 'pc-lpts'; pts.textContent = String(row.rating); tr.appendChild(pts);
     if (me && me.userId === row.userId) tr.classList.add('is-me');
     box.appendChild(tr);
@@ -65,7 +67,9 @@ function renderLeader(data: LeaderResp | null): void {
     if (!me || me.rank == null) { meBox.classList.add('hidden'); }
     else {
       meBox.classList.remove('hidden');
-      meBox.textContent = `我的排名 #${me.rank} · ${me.rating} 分 · ${me.tier.tier}`;
+      meBox.innerHTML = '';
+      const rankIc = document.createElement('img'); rankIc.className = 'pc-leader-me-icon'; rankIc.src = tierIcon(me.tier); rankIc.alt = me.tier.tier; meBox.appendChild(rankIc);
+      meBox.appendChild(document.createTextNode(`我的排名 #${me.rank} · ${me.rating} 分 · ${me.tier.tier}`));
     }
   }
 }
@@ -159,7 +163,7 @@ function tierText(r: PRating): { name: string; sub: string } {
 }
 
 /** 段位徽章 (v1.2.22): tier+stars → SVG 图标路径; S 段按星数分档 s1-s4 */
-function tierIcon(r: PRating): string {
+export function tierIcon(r: { tier: string; stars: number }): string {
   const base = '/assets/ranks/';
   const t = r.tier;
   if (t === 'S') {

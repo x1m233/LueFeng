@@ -9,7 +9,7 @@ import type { Hero } from '@core/Hero';
 import type { HeroId } from '@core/types';
 import { normalizeMapId, type MapId } from '@core/MapDef';
 import { WsClient } from './WsClient';
-import { serverUrl, PROTOCOL_VERSION, type NetEvent, type NetGameSnap, type NetHeroSnap, type NetRoomPlayer, type NetSnap2v2, type PlayerInfo, type S2C } from './protocol';
+import { serverUrl, PROTOCOL_VERSION, type C2S, type NetEvent, type NetGameSnap, type NetHeroSnap, type NetRoomPlayer, type NetSnap2v2, type PlayerInfo, type S2C } from './protocol';
 import { ensureGuestId, getToken, setToken, clearToken, setSavedNickname, getSavedNickname, setAccount, setAvatar, setUid } from '@ui/account';
 
 /** 对局开始信息 (服务器 MatchStart; 1v1 用 playerHeroId/enemyHeroId, 2v2 用 heroes/me) */
@@ -119,7 +119,8 @@ export class NetMatch {
   /** 身份确认等待 (welcome 到达时 resolve) */
   private welcomeResolvers: ((playerId: number) => void)[] = [];
 
-  private ws: WsClient;
+  /** 传输层 (在线=WsClient / P2P=DataChannel 适配器), 统一 send/connected/close 接口 */
+  private ws: { connected: boolean; send(msg: C2S): void; close(): void; connect?(): Promise<void> };
   private cb: NetMatchCallbacks;
   private destroyed = false;
 
@@ -162,12 +163,30 @@ export class NetMatch {
   }
   /** 设置暂停期间心跳 (防止服务器 6s 无消息判掉线) */
   private heartbeatTimer: number | null = null;
-  private constructor(cb: NetMatchCallbacks, _name: string) {
+  private constructor(cb: NetMatchCallbacks, _name: string, transport?: { connected: boolean; send(msg: C2S): void; close(): void }) {
     this.cb = cb;
+    // P2P 局域网模式: 外部注入 transport (DataChannel 适配器), 不建 WsClient
+    if (transport) {
+      this.ws = transport;
+      return;
+    }
     this.ws = new WsClient(serverUrl(), {
       onMessage: (msg) => this.handleMessage(msg),
       onClose: (ev) => this.handleClose(ev),
     });
+  }
+
+  /** P2P 局域网模式: 用外部 transport 构造 (不连正式服务器; 快照/事件由 P2P 数据通道注入) */
+  static createP2P(name: string, cb: NetMatchCallbacks, transport: { connected: boolean; send(msg: C2S): void; close(): void }): NetMatch {
+    const m = new NetMatch(cb, name, transport);
+    m.playerName = name;
+    return m;
+  }
+
+  /** P2P 数据源注入: 收到对端快照/事件消息时调用 (等效服务器 S2C) */
+  ingestS2C(msg: S2C): void {
+    if (this.destroyed) return;
+    this.handleMessage(msg);
   }
 
   /** 改名: 通知服务器更新玩家列表中的名字 (服务器回广播 players_update) */
@@ -225,7 +244,7 @@ export class NetMatch {
   ): Promise<NetMatch> {
     const m = new NetMatch(cb, name);
     m.playerName = name;
-    await m.ws.connect();
+    await m.ws.connect?.();
     // 账号鉴权: 发 auth (token 或 guestId) → 等 auth_ok/auth_fail (3s 超时兜底, 不阻塞大厅)
     m.ws.send({ type: 'auth', token: getToken(), guestId: ensureGuestId() });
     await m.waitForAuth(3000);

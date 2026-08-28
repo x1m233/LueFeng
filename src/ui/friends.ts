@@ -1,6 +1,7 @@
 // 好友 (v1.2.9 重设计): 顶部添加栏 + 好友卡片网格 + 右侧请求栏 — 数据源 /api/friends
 import { getToken } from '@ui/account';
 import { setNavTab, showOverlay } from './lobby';
+import { tierIcon } from './pcenter';
 
 interface FriendItem {
   userId: number;
@@ -9,6 +10,8 @@ interface FriendItem {
   avatar: string | null;
   rating: number;
   tier: string;
+  stars: number;
+  elite: string | null;
   online: boolean;
 }
 interface FriendReq {
@@ -96,7 +99,10 @@ function renderList(friends: FriendItem[]): void {
     info.appendChild(el('div', 'fr-fname', f.nickname || '玩家'));
     const sub = el('div', 'fr-fsub');
     sub.appendChild(document.createTextNode(`${f.uid ?? ''} `));
-    sub.appendChild(el('span', 'fr-tier-tag', f.tier));
+    const tag = el('span', 'fr-tier-tag');
+    const ic = document.createElement('img'); ic.className = 'fr-tier-icon'; ic.src = tierIcon(f); ic.alt = f.tier; tag.appendChild(ic);
+    tag.appendChild(document.createTextNode(f.elite ?? f.tier));
+    sub.appendChild(tag);
     info.appendChild(sub);
     card.appendChild(info);
     const del = el('button', 'fr-del', '×');
