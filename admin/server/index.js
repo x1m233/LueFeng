@@ -26,6 +26,17 @@ try {
   process.exit(1);
 }
 
+// v1.3.4 道具清单 (发放下拉): 复用游戏英雄配置, 供 /api/items 出可选项
+let HEROES = {};
+let HERO_COST_GOLD = {};
+try {
+  const hm = await import(pathToFileURL(resolve(ROOT, '..', 'src', 'config', 'heroes.ts')).href);
+  HEROES = hm.HEROES ?? {};
+  HERO_COST_GOLD = hm.HERO_COST_GOLD ?? {};
+} catch (e) {
+  console.error('[admin] 加载 heroes.ts 失败:', e.message);
+}
+
 const PORT = Number(process.env.ADMIN_PORT) || 5566;
 // 管理员密码: env ADMIN_PASSWORD 或 server/data/admin.pass (与旧版一致, 不进 git)
 let adminPassword = process.env.ADMIN_PASSWORD ?? '';
@@ -156,6 +167,15 @@ app.post('/api/users/:id/grant', requireAuth, (req, res) => {
   const ownedAdded = !!(itemType && itemId) && db.addOwned(id, itemType, itemId);
   adminAudit('grant_asset', { id, account: user.account, gold: g, diamond: d, itemType, itemId });
   res.json({ ok: true, assets, ownedAdded });
+});
+
+// v1.3.4 可发放道具清单 (下拉选择): 英雄从游戏配置出
+app.get('/api/items', requireAuth, (_req, res) => {
+  const items = [];
+  for (const [id, def] of Object.entries(HEROES)) {
+    items.push({ itemType: 'hero', itemId: id, name: def?.name ?? id, title: def?.title ?? '', free: (HERO_COST_GOLD[id] ?? 0) === 0, cost: HERO_COST_GOLD[id] ?? 0 });
+  }
+  res.json({ items });
 });
 
 app.delete('/api/users/:id', requireAuth, (req, res) => {

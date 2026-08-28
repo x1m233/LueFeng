@@ -154,12 +154,14 @@ function UserDetail({ id, onBack }) {
   const [achDesc, setAchDesc] = useState('管理员授予');
   const [achCustom, setAchCustom] = useState(false);
   const [achMsg, setAchMsg] = useState('');
-  // v1.3.3 发放道具/货币
+  // v1.3.3 发放道具/货币 (v1.3.4 道具下拉选择)
   const [grantGold, setGrantGold] = useState('');
   const [grantDiamond, setGrantDiamond] = useState('');
+  const [grantItems, setGrantItems] = useState([]);
   const [grantItemId, setGrantItemId] = useState('');
   const [grantMsg, setGrantMsg] = useState('');
   const reload = useCallback(() => { api(`/api/users/${id}`).then(setD).catch((e) => setErr(e.message)); }, [id]);
+  useEffect(() => { api('/api/items').then((d) => setGrantItems(d.items || [])).catch(() => {}); }, []);
   useEffect(() => { reload(); }, [reload]);
   if (err) return <div className="err">{err}</div>;
   if (!d) return <div className="muted">加载中…</div>;
@@ -185,8 +187,8 @@ function UserDetail({ id, onBack }) {
     const gold = Math.max(0, Math.floor(Number(grantGold) || 0));
     const diamond = Math.max(0, Math.floor(Number(grantDiamond) || 0));
     const body = { gold, diamond };
-    if (grantItemId.trim()) { body.itemType = 'hero'; body.itemId = grantItemId.trim(); }
-    if (!gold && !diamond && !grantItemId.trim()) { setGrantMsg('请填金币/钻石或道具ID'); return; }
+    if (grantItemId) { body.itemType = 'hero'; body.itemId = grantItemId; }
+    if (!gold && !diamond && !grantItemId) { setGrantMsg('请填金币/钻石或选择道具'); return; }
     try {
       const r = await api(`/api/users/${id}/grant`, { method: 'POST', body: JSON.stringify(body) });
       setGrantMsg(`已发放：${r.assets.gold}金/${r.assets.diamond}钻${r.ownedAdded ? ' +道具' : ''}`);
@@ -260,7 +262,12 @@ function UserDetail({ id, onBack }) {
         <div className="row" style={{ marginTop: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <input className="inp" style={{ width: 90 }} placeholder="金币" value={grantGold} onChange={(e) => setGrantGold(e.target.value)} />
           <input className="inp" style={{ width: 90 }} placeholder="钻石" value={grantDiamond} onChange={(e) => setGrantDiamond(e.target.value)} />
-          <input className="inp" style={{ width: 130 }} placeholder="道具ID(如 huyufan)" value={grantItemId} onChange={(e) => setGrantItemId(e.target.value)} />
+          <select className="inp" style={{ width: 170 }} value={grantItemId} onChange={(e) => setGrantItemId(e.target.value)}>
+            <option value="">（不发放道具）</option>
+            {grantItems.map((it) => (
+              <option key={it.itemId} value={it.itemId}>{it.name}{it.free ? '（免费）' : `（${it.cost}金）`}</option>
+            ))}
+          </select>
           <button className="btn primary" onClick={grantAsset}>发放</button>
           {grantMsg && <span className="muted">{grantMsg}</span>}
         </div>
