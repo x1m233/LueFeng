@@ -15,6 +15,7 @@ import {
   BGM_LOBBY_KEY, LOBBY_BGM_KEY, LOBBY_STREAM_KEY,
 } from './bgm';
 import { anchorOldMatchPanel, showOverlay, currentNetMatch } from './lobby';
+import { NetMatch } from '../net/NetMatch';
 import { isLoggedIn, displayName, getAvatar, setAvatar, getToken, getUid, displayUid, getAccount } from '@ui/account';
 import { bindNetModeRow, subscribeLanRooms, readLanRooms, readNetMode, type LanRoomInfo } from './netMode';
 import {
@@ -586,15 +587,15 @@ async function submitAccount(): Promise<void> {
   if (!password) { showAcctError('请输入密码'); return; }
   // v1.2.1: 密码强度与服务器一致 (服务端 MIN_PASSWORD=6), 前端先行拦截给友好提示
   if (password.length < 6) { showAcctError('密码至少 6 位'); return; }
+  // v1.3.6: 未进大厅也能登录/注册 — 有连接用 currentNetMatch, 否则独立鉴权连接
   const net = currentNetMatch;
-  if (!net) { showAcctError('未连接服务器，请先进入在线大厅'); return; }
-  const res = acctMode === 'register'
-    ? await net.register(account, password, nickname || undefined)
-    : await net.login(account, password);
+  const res = net
+    ? (acctMode === 'register' ? await net.register(account, password, nickname || undefined) : await net.login(account, password))
+    : await NetMatch.authStandalone(acctMode, account, password, nickname || undefined);
   if (res.ok) {
     if (acctMode === 'register') {
       // 注册成功: 账号 ID = uid (auth_ok 已落地)
-      const id = getAccount() ?? '';
+      const id = (res as { account?: string }).account ?? getAccount() ?? '';
       toast(id ? `注册成功！账号 ID：${id}（请牢记）` : '注册成功');
     } else {
       toast('登录成功');

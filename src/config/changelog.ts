@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '1.3.6';
+export const CURRENT_VERSION = '1.3.7';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,14 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '1.3.7',
+    title: '未进大厅也能登录/注册',
+    items: [
+      '新玩家无需先进在线大厅即可注册/登录：登录面板独立连接服务器完成鉴权',
+      '修复此前「未连接服务器，请先进入在线大厅」卡登录的问题',
+    ],
+  },
   {
     version: '1.3.6',
     title: '账号错误提示中文化',

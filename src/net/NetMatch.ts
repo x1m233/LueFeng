@@ -194,6 +194,35 @@ export class NetMatch {
     this.ws.send({ type: 'join', name });
   }
 
+  /**
+   * 独立鉴权连接 (v1.3.6 登录面板用): 未进大厅时建临时 ws 发 register/login, 等 auth_ok 落地凭证
+   * 不 join 大厅, 用完即关; 成功即保存 token/账号/uid/昵称 (与大厅 connect 的 auth_ok 同一套落地)
+   */
+  static authStandalone(type: 'register' | 'login', account: string, password: string, nickname?: string): Promise<{ ok: boolean; nickname?: string; account?: string; reason?: string }> {
+    return new Promise((resolve) => {
+      let settled = false;
+      const done = (r: { ok: boolean; nickname?: string; account?: string; reason?: string }) => { if (!settled) { settled = true; clearTimeout(timer); try { ws.close(); } catch { /* 已关 */ } resolve(r); } };
+      const ws = new WsClient(serverUrl(), {
+        onMessage: (msg) => {
+          const m = msg as { type?: string; token?: string; account?: string; avatar?: string; uid?: string; nickname?: string; reason?: string };
+          if (m.type === 'auth_ok') {
+            setToken(m.token ?? ''); setAccount(m.account ?? null); setAvatar(m.avatar ?? null); setUid(m.uid ?? null);
+            if (m.nickname) setSavedNickname(m.nickname);
+            done({ ok: true, nickname: m.nickname, account: m.account });
+          } else if (m.type === 'auth_fail') {
+            if (m.reason === 'bad_token') clearToken();
+            done({ ok: false, reason: m.reason });
+          }
+        },
+        onClose: () => done({ ok: false, reason: '未连接服务器' }),
+      });
+      const timer = setTimeout(() => done({ ok: false, reason: 'timeout' }), 12000);
+      void ws.connect()
+        .then(() => ws.send({ type, account, password, nickname } as C2S))
+        .catch(() => done({ ok: false, reason: '未连接服务器' }));
+    });
+  }
+
   /** 注册账号 (v1.1.0 账号=uid 合并: account 可空, 缺省系统生成合并 ID; 成功回 auth_ok) */
   register(account: string | undefined, password: string, nickname?: string): Promise<{ ok: boolean; nickname?: string; reason?: string }> {
     return this.authOp(() => this.ws.send({ type: 'register', account, password, nickname }));
