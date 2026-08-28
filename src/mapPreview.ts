@@ -73,6 +73,7 @@ async function init(): Promise<void> {
   document.getElementById('btn-export-standard')!.addEventListener('click', () => exportPNG(views[0]));
   document.getElementById('btn-export-ring')!.addEventListener('click', () => exportPNG(views[1]));
   document.getElementById('btn-export-epoch')!.addEventListener('click', () => exportPNG(views[2]));
+  document.getElementById('btn-export-canyon')?.addEventListener('click', () => exportWebp(views[3]));
 
   window.addEventListener('resize', layout);
   layout();
@@ -133,6 +134,23 @@ function exportPNG(view: MapView): void {
     a.click();
     URL.revokeObjectURL(url);
   }, 'image/png');
+}
+
+/** 导出地图 webp 到 #export-out (供 headless 捕获 base64; 选图预览图用 webp) */
+function exportWebp(view: MapView): void {
+  const pos = view.container.position.clone();
+  const sx = view.container.scale.x;
+  view.container.scale.set(1);
+  view.container.position.set(0, 0);
+  const canvas = (app.renderer as unknown as { extract: { canvas: (o: unknown) => HTMLCanvasElement } }).extract.canvas({
+    target: view.container,
+    frame: new Rectangle(0, 0, view.def.width, view.def.height),
+    resolution: 1,
+  });
+  view.container.scale.set(sx);
+  view.container.position.set(pos.x, pos.y);
+  const out = document.getElementById('export-out') as HTMLDivElement | null;
+  if (out && canvas) { out.textContent = canvas.toDataURL('image/webp', 0.9); out.dataset.ready = '1'; }
 }
 
 void init();
