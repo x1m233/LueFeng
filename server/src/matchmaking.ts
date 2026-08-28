@@ -424,6 +424,7 @@ export class Matchmaking {
       if (rec.userId == null) continue;
       try {
         this.db.recordMatch(rec.userId, { mode: rec.mode, heroId: rec.heroId, result: rec.result, kills: rec.kills, deaths: rec.deaths });
+        this.db.rewardMatch(rec.userId, rec.result, rec.kills); // v1.3.3 对局资产掉落
         this.db.evaluateAchievements(rec.userId);
       } catch (e) {
         console.error(`[战绩] 落库失败 user=${rec.userId}`, e);

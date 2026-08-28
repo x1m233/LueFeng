@@ -12,7 +12,7 @@ interface PSummary { matches: number; wins: number; losses: number; draws: numbe
 interface PHistory { mode: string; heroId: string | null; result: string; kills: number; deaths: number; createdAt: number; }
 interface PAchievement { id: string; title: string; desc: string; icon: string; unlockedAt: number; }
 interface PRating { points: number; tier: string; stars: number; elite: string | null; }
-interface PData { nickname: string | null; uid: string | null; avatar: string | null; summary: PSummary; history: PHistory[]; achievements: PAchievement[]; rating: PRating; season?: { id: string; daysLeft: number; daysTotal: number }; }
+interface PData { nickname: string | null; uid: string | null; avatar: string | null; summary: PSummary; history: PHistory[]; achievements: PAchievement[]; rating: PRating; season?: { id: string; daysLeft: number; daysTotal: number }; assets?: { gold: number; diamond: number; owned: { item_type: string; item_id: string }[] }; }
 
 async function fetchProfile(): Promise<PData | null> {
   const token = getToken();
@@ -240,6 +240,13 @@ function renderIdent(data: PData): void {
 /** 个人主页 */
 function renderOverview(data: PData): void {
   renderIdent(data);
+  // v1.3.3 资产: 金币/钻石/已拥有英雄
+  if (data.assets) {
+    setText('pf-gold', String(data.assets.gold));
+    setText('pf-diamond', String(data.assets.diamond));
+    const heroes = data.assets.owned.filter((o) => o.item_type === 'hero').length;
+    setText('pf-owns', `${heroes + 2}/5`); // +2 = 免费英雄(武小钧/张轩浩)
+  }
   const s = data.summary;
   setRingVal('pc-ring-win-fg', s.winRate, `${(s.winRate * 100).toFixed(0)}%`);
   setRingVal('pc-ring-kills-fg', s.avgKills / 10, s.avgKills.toFixed(1));

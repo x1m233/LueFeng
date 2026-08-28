@@ -19,6 +19,11 @@
     .hs2-item .hs2i-ava { width: 46px; height: 46px; object-fit: cover; display: block; border: 1px solid var(--border-hi); flex-shrink: 0; }
     .hs2-item .hs2i-name { display: block; font-size: 0.98rem; font-weight: bold; color: #ffffff; letter-spacing: 0.06em; }
     .hs2-item .hs2i-role { display: block; font-size: 0.66rem; color: var(--text-secondary); letter-spacing: 0.15em; margin-top: 3px; }
+    /* v1.3.3 未解锁英雄: 卡片锁定态 + 价格角标 */
+    .hs2-item.locked { opacity: 0.82; filter: saturate(0.55); }
+    .hs2-item.locked:hover { transform: none; }
+    .hs2i-lock { display: inline-flex; align-items: center; gap: 3px; margin-top: 3px; font-size: 0.68rem; color: #fbbf24; background: rgba(251, 191, 36, 0.12); border: 1px solid rgba(251, 191, 36, 0.35); border-radius: 4px; padding: 1px 6px; }
+    .hs2i-lock-ic { font-size: 0.7rem; line-height: 1; }
     #hero-select .hs2-stage {
       flex: 1; min-width: 0; display: flex; align-items: stretch; gap: 26px; padding: 22px 30px;
     }

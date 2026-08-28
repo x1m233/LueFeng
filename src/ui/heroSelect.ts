@@ -1,7 +1,11 @@
 // 选人界面 (ADR-0006): 由 AI-1 美术/UI 域独占, 其他域只读
 // 依赖: 只读引用 @config/heroes (AI-3 域英雄数值) 与 @core/types (共享类型)
 import { HEROES } from '@config/heroes';
+import { loadAssets, isHeroUnlocked, heroUnlockCost, buyHero } from '@ui/assets';
 import type { HeroDef, HeroId, SkillDef } from '@core/types';
+
+/** 未解锁英雄金钱格式化 */
+function fmt(n: number): string { return n >= 1000 ? (n / 1000).toFixed(n % 1000 ? 1 : 0) + 'k' : String(n); }
 
 /** 与集成者(main.ts)的交互回调 */
 export interface HeroSelectCallbacks {
@@ -47,11 +51,12 @@ const SKILL_ICONS: Record<string, string> = {
 let callbacks: HeroSelectCallbacks | null = null;
 
 /** 构建选人界面 (v0.55.9): 左侧英雄列表 + 右侧大立绘/技能按钮/属性 (幂等) */
-export function initHeroSelect(cb: HeroSelectCallbacks): void {
+export async function initHeroSelect(cb: HeroSelectCallbacks): Promise<void> {
   callbacks = cb;
   const list = document.getElementById('hs2-list');
   if (!list || list.childElementCount > 0) return;
   bindSkillPopClose();
+  const assets = await loadAssets(); // v1.3.3 资产/解锁 (无 token→null→全解锁)
 
   const heroes = Object.values(HEROES) as HeroDef[];
   const art = document.getElementById('hs2-art');
@@ -105,18 +110,38 @@ export function initHeroSelect(cb: HeroSelectCallbacks): void {
   };
 
   heroes.forEach((hero, i) => {
+    const unlocked = isHeroUnlocked(hero.id as HeroId, assets);
+    const cost = heroUnlockCost(hero.id as HeroId);
     const item = document.createElement('button');
     item.type = 'button';
-    item.className = 'hs2-item' + (i === 0 ? ' active' : '');
+    item.className = 'hs2-item' + (i === 0 ? ' active' : '') + (unlocked ? '' : ' locked');
     item.dataset.heroId = hero.id;
+    const lockBadge = unlocked ? '' : `<span class="hs2i-lock"><span class="hs2i-lock-ic">🔒</span><span class="hs2i-lock-price">${fmt(cost)}金</span></span>`;
     item.innerHTML =
       `<img class="hs2i-ava" src="${hero.avatar.replace(/^\//, '')}" alt="${hero.name}" draggable="false" />` +
-      `<span><span class="hs2i-name">${hero.name}</span><span class="hs2i-role">${ROLE_LABEL[hero.role] ?? ''}</span></span>`;
+      `<span><span class="hs2i-name">${hero.name}</span><span class="hs2i-role">${ROLE_LABEL[hero.role] ?? ''}</span>${lockBadge}</span>`;
     item.addEventListener('click', () => {
       hideSkillPop();
       list.querySelectorAll('.hs2-item').forEach((e) => e.classList.remove('active'));
       item.classList.add('active');
       render(hero);
+      if (!isHeroUnlocked(hero.id as HeroId, assets)) {
+        // 未解锁: 点击尝试购买 (金币足→确认; 不足→提示)
+        void (async () => {
+          const costNow = heroUnlockCost(hero.id as HeroId);
+          const a = await loadAssets(true);
+          if (a && a.gold >= costNow) {
+            if (window.confirm(`解锁「${hero.name}」需 ${costNow} 金币（当前 ${a.gold}），确认购买？`)) {
+              const res = await buyHero(hero.id as HeroId);
+              if (res === 'ok') { callbacks?.toast(`已解锁「${hero.name}」`); item.classList.remove('locked'); item.querySelector('.hs2i-lock')?.remove(); }
+              else if (res === 'insufficient') callbacks?.toast('金币不足');
+              else callbacks?.toast('购买失败');
+            }
+          } else {
+            callbacks?.toast(`解锁「${hero.name}」需 ${costNow} 金币，当前 ${a ? a.gold : 0}`);
+          }
+        })();
+      }
     });
     list.appendChild(item);
   });
@@ -129,14 +154,21 @@ export function initHeroSelect(cb: HeroSelectCallbacks): void {
   if (confirmBtn && !confirmBtn.dataset.bound) {
     confirmBtn.dataset.bound = '1';
     confirmBtn.addEventListener('click', () => {
-      const active = list.querySelector<HTMLElement>('.hs2-item.active');
-      const heroId = active?.dataset.heroId as HeroId | undefined;
-      if (!heroId) {
-        callbacks?.toast('请先选择英雄');
-        return;
-      }
-      hideSkillPop();
-      callbacks?.onConfirm(heroId);
+      void (async () => {
+        const active = list.querySelector<HTMLElement>('.hs2-item.active');
+        const heroId = active?.dataset.heroId as HeroId | undefined;
+        if (!heroId) {
+          callbacks?.toast('请先选择英雄');
+          return;
+        }
+        const a = await loadAssets();
+        if (!isHeroUnlocked(heroId, a)) {
+          callbacks?.toast(`「${HEROES[heroId]?.name ?? '该英雄'}」未解锁，需 ${heroUnlockCost(heroId)} 金币`);
+          return;
+        }
+        hideSkillPop();
+        callbacks?.onConfirm(heroId);
+      })();
     });
   }
 }

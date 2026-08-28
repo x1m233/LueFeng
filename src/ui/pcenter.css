@@ -47,6 +47,12 @@
 #profile .pc-tier-icon { width: 46px; height: 46px; flex: none; }
 #profile .pc-tier-name { font-family: var(--font-heading); font-weight: 800; font-size: 1.1rem; color: var(--primary); }
 #profile .pc-tier-sub { font-family: var(--font-data); font-size: 0.62rem; color: var(--text-secondary); }
+/* v1.3.3 资产条: 金币/钻石/已拥有英雄 */
+#profile .pf-assets { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; flex-wrap: wrap; }
+#profile .pf-asset { display: inline-flex; align-items: center; gap: 3px; font-family: var(--font-data); font-size: 0.78rem; color: #e2e8f0; background: rgba(148, 163, 184, 0.12); border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 6px; padding: 2px 8px; }
+#profile .pf-asset b { color: #ffffff; }
+#profile .pf-coin b { color: #fbbf24; }
+#profile .pf-gem b { color: #7dd3fc; }
 #profile .pc-hero-mini { flex: none; display: flex; align-items: center; gap: 8px; }
 #profile .pc-hero-mini img { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; }
 #profile .pf-hero-ph {

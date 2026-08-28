@@ -138,3 +138,18 @@ export const HEROES: Record<HeroId, HeroDef> = {
     ],
   },
 };
+
+// ============================================================
+//  英雄解锁/资产配置 (v1.3.3): 默认开放两位, 其余金币解锁
+// ============================================================
+/** 默认免费英雄 (选择即玩) */
+export const FREE_HEROES: readonly HeroId[] = ['wuxiaojun', 'zhangxuanhao'];
+/** 英雄金币解锁价 (gold); 免费英雄为 0 */
+export const HERO_COST_GOLD: Record<HeroId, number> = {
+  wuxiaojun: 0, zhangxuanhao: 0,
+  huyufan: 2000, wanghaozhe: 2500, liuzezhong: 3000,
+};
+/** 是否默认免费 */
+export function isFreeHero(id: HeroId): boolean { return FREE_HEROES.includes(id); }
+/** 英雄金币价 (免费=0) */
+export function heroCostGold(id: HeroId): number { return HERO_COST_GOLD[id] ?? 0; }

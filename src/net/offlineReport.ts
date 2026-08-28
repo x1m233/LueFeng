@@ -2,6 +2,7 @@
 // 个人视角: 每玩家只报自己的 result/kills/deaths (ranked 入段位 ELO, 同在线口径)
 // 离线容错: 上报失败 → 存入 localStorage 队列, 有网后自动补报 (每次进大厅 + 定时重试)
 import { getToken } from '@ui/account';
+import { toast } from '@ui/misc';
 
 /** 一场待上报的对局 (个人视角) */
 export interface P2pMatchReport {
@@ -77,6 +78,16 @@ async function post(rep: P2pMatchReport): Promise<boolean> {
       difficulty: '',
     }),
   });
+  // v1.3.3 对局结算掉落反馈 (assets={gold,diamond})
+  try {
+    const j = await resp.json();
+    if (j && j.assets) {
+      const parts: string[] = [];
+      if (j.assets.gold > 0) parts.push(`金币 +${j.assets.gold}`);
+      if (j.assets.diamond > 0) parts.push(`钻石 +${j.assets.diamond}`);
+      if (parts.length) toast(`对局奖励：${parts.join(' · ')}`);
+    }
+  } catch { /* 忽略 */ }
   return resp.ok;
 }
 

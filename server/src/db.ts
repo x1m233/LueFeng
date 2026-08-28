@@ -105,6 +105,21 @@ const MIGRATIONS: string[] = [
     stars      INTEGER NOT NULL DEFAULT 0,
     updated_at INTEGER NOT NULL
   )`,
+  '-- v12: 玩家资产 (货币 + 拥有物; 资产/收集表, 金币常规/钻石荣誉)',
+  `CREATE TABLE IF NOT EXISTS user_assets (
+    user_id    INTEGER PRIMARY KEY REFERENCES users(id),
+    gold       INTEGER NOT NULL DEFAULT 0,
+    diamond    INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS user_owned (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     INTEGER NOT NULL REFERENCES users(id),
+    item_type   TEXT NOT NULL,
+    item_id     TEXT NOT NULL,
+    acquired_at INTEGER NOT NULL,
+    UNIQUE(user_id, item_type, item_id)
+  )`,
 ];
 
 export class AuthDb {
@@ -263,6 +278,9 @@ export class AuthDb {
     this.db.prepare('DELETE FROM user_achievements WHERE user_id = ?').run(userId);
     this.db.prepare('DELETE FROM user_ratings WHERE user_id = ?').run(userId);
     this.db.prepare('DELETE FROM friends WHERE user_id = ? OR friend_id = ?').run(userId, userId);
+    this.db.prepare('DELETE FROM user_owned WHERE user_id = ?').run(userId);
+    // user_assets 仅一行(主键=user_id), 删用户可直接删; 若无行则忽略
+    this.db.prepare('DELETE FROM user_assets WHERE user_id = ?').run(userId);
   }
 
   /** 删除用户档案: 用户 + 全部会话 + v5 战绩/成就; 返回原头像相对路径 (供 admin 清理头像文件) */
@@ -526,6 +544,67 @@ export class AuthDb {
       .prepare('INSERT INTO user_stars (user_id, stars, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET stars = excluded.stars, updated_at = excluded.updated_at')
       .run(userId, next, now);
     return next;
+  }
+
+  // ============================================================
+  //  玩家资产 (v12): 货币(金币/钻石) + 拥有物(英雄/皮肤/装饰)
+  // ============================================================
+
+  /** 读币 (无记录返回 0) */
+  getAssets(userId: number): { gold: number; diamond: number } {
+    const r = this.db.prepare('SELECT gold, diamond FROM user_assets WHERE user_id = ?').get(userId) as { gold: number; diamond: number } | undefined;
+    return { gold: r?.gold ?? 0, diamond: r?.diamond ?? 0 };
+  }
+
+  /** 加币 (goldDelta/diamondDelta 可为负, 但不允许扣到负) — 返回最新余额 */
+  addCurrency(userId: number, goldDelta: number, diamondDelta = 0): { gold: number; diamond: number } {
+    const cur = this.getAssets(userId);
+    const gold = Math.max(0, cur.gold + goldDelta);
+    const diamond = Math.max(0, cur.diamond + diamondDelta);
+    const now = Date.now();
+    this.db.prepare('INSERT INTO user_assets (user_id, gold, diamond, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET gold = excluded.gold, diamond = excluded.diamond, updated_at = excluded.updated_at')
+      .run(userId, gold, diamond, now);
+    return { gold, diamond };
+  }
+
+  /** 用户拥有物列表 (全部 item_type) */
+  listOwned(userId: number): { item_type: string; item_id: string; acquired_at: number }[] {
+    return this.db.prepare('SELECT item_type, item_id, acquired_at FROM user_owned WHERE user_id = ?').all(userId) as { item_type: string; item_id: string; acquired_at: number }[];
+  }
+
+  /** 是否已拥有某物 */
+  ownsItem(userId: number, itemType: string, itemId: string): boolean {
+    const r = this.db.prepare('SELECT 1 FROM user_owned WHERE user_id = ? AND item_type = ? AND item_id = ?').get(userId, itemType, itemId);
+    return !!r;
+  }
+
+  /** 写入拥有物 (幂等: 已拥有跳过; 成功/已存在均返回是否新增) */
+  addOwned(userId: number, itemType: string, itemId: string): boolean {
+    if (this.ownsItem(userId, itemType, itemId)) return false;
+    this.db.prepare('INSERT INTO user_owned (user_id, item_type, item_id, acquired_at) VALUES (?, ?, ?, ?)').run(userId, itemType, itemId, Date.now());
+    return true;
+  }
+
+  /** 对局结算资产掉落 (v1.3.3): 胜负+击杀 → 金币; 胜利/高击杀给少量钻石(荣誉向, 非充值) — 返回新增资产 */
+  rewardMatch(userId: number, result: 'win' | 'lose' | 'draw', kills: number): { gold: number; diamond: number } {
+    const k = Math.max(0, kills);
+    let gold = 0, diamond = 0;
+    if (result === 'win') { gold = 120 + k * 15; diamond = k >= 8 ? 3 : 1; }
+    else if (result === 'draw') { gold = 70 + k * 10; diamond = k >= 5 ? 1 : 0; }
+    else { gold = 50 + k * 8; diamond = 0; }
+    return this.addCurrency(userId, gold, diamond);
+  }
+
+  /** 商城购买 (扣币 + 写拥有物, 事务) — 余额不足返 null, 成功返最新余额 */
+  buyItem(userId: number, itemType: string, itemId: string, goldCost: number, diamondCost: number): { gold: number; diamond: number } | null {
+    const cur = this.getAssets(userId);
+    if (cur.gold < goldCost || cur.diamond < diamondCost) return null;
+    const buy = this.db.transaction(() => {
+      this.addCurrency(userId, -goldCost, -diamondCost);
+      this.addOwned(userId, itemType, itemId);
+    });
+    buy();
+    return this.getAssets(userId);
   }
 
   /** 在线排行榜: 按 ELO 降序取前 limit 名 (仅含必段位用户) + 返回全榜名次映射 */

@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { setupGateway } from './gateway';
 import { getCurrentSeason } from './season';
+import { HERO_COST_GOLD } from '../../src/config/heroes'; // v1.3.3 英雄解锁价 (单一真源, 与客户端一致)
 import { Matchmaking } from './matchmaking';
 import * as p2p from './p2pRelay';
 
@@ -255,6 +256,8 @@ async function handleProfileQuery(req: IncomingMessage, res: ServerResponse): Pr
     const rating = authDb.getRating(sess.userId);
     const tier = authDb.tierOf(rating, authDb.getStar(sess.userId), authDb.placementMatches(sess.userId));
     const season = getCurrentSeason(); // v1.3.2 赛季 (纯计算)
+    const assets = authDb.getAssets(sess.userId); // v1.3.3 资产
+    const owned = authDb.listOwned(sess.userId);
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify({
       nickname: user.nickname,
@@ -264,6 +267,7 @@ async function handleProfileQuery(req: IncomingMessage, res: ServerResponse): Pr
       history,
       achievements,
       season: { id: season.id, daysLeft: season.daysLeft, daysTotal: season.daysTotal },
+      assets: { gold: assets.gold, diamond: assets.diamond, owned },
       rating: { points: rating, tier: tier.tier, stars: tier.stars, elite: tier.elite },
     }));
   } catch (e) {
@@ -413,10 +417,60 @@ async function handleMatchLocal(req: IncomingMessage, res: ServerResponse): Prom
       authDb.evaluateAchievements(userId);
       rating = authDb.applyRatingLocal(userId, result, kills); // v1.3 定级期用击杀表现定级
     }
+    const assets = authDb.rewardMatch(userId, result, kills); // v1.3.3 对局资产掉落
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-    res.end(JSON.stringify({ ok: true, kind, opponent, rating }));
+    res.end(JSON.stringify({ ok: true, kind, opponent, rating, assets }));
   } catch (e) {
     console.error('[match-local] 上报失败', e);
+    res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({ error: 'internal_error' }));
+  }
+}
+
+/** 商城购买 (v1.3.3): POST /api/shop/buy, JSON {token, itemType('hero'), itemId}
+ *  校验: 登录 + 价格(权威表) + 余额足 + 未已拥有 → 扣币 + 写拥有物, 返最新资产 */
+async function handleShopBuy(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  try {
+    let raw = '';
+    req.on('data', (c: Buffer) => { raw += c; if (raw.length > 16 * 1024) req.destroy(); });
+    await new Promise((resolve) => req.on('end', resolve));
+    const body = JSON.parse(raw || '{}') as { token?: string; itemType?: string; itemId?: string };
+    const token = typeof body.token === 'string' ? body.token.slice(0, 128) : '';
+    if (!token) {
+      res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: '未登录' }));
+      return;
+    }
+    const sess = authDb.findSession(token);
+    if (!sess || (sess.expiresAt !== null && sess.expiresAt < Date.now())) {
+      res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: '登录已过期' }));
+      return;
+    }
+    const itemType = typeof body.itemType === 'string' ? body.itemType : '';
+    const itemId = typeof body.itemId === 'string' ? body.itemId : '';
+    if (itemType === 'hero' && (itemId in HERO_COST_GOLD)) {
+      if (authDb.ownsItem(sess.userId, 'hero', itemId)) {
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: false, reason: 'already_owned' }));
+        return;
+      }
+      const gold = HERO_COST_GOLD[itemId as keyof typeof HERO_COST_GOLD];
+      const bal = authDb.buyItem(sess.userId, 'hero', itemId, gold, 0);
+      if (!bal) {
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: false, reason: 'insufficient' }));
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({ ok: true, itemType, itemId, assets: bal }));
+      return;
+    }
+    // 皮肤/装饰暂未上架
+    res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({ ok: false, reason: 'unsupported' }));
+  } catch (e) {
+    console.error('[shop-buy] 购买失败', e);
     res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify({ error: 'internal_error' }));
   }
@@ -554,6 +608,11 @@ for (const cfg of PORTS) {
     // v1.3 人机对局上报 (POST /api/match-local): 匹配(casual)只记录不入统计/ELO; 排位(ranked)入统计+K=16
     if (req.method === 'POST' && (req.url ?? '').startsWith('/api/match-local')) {
       void handleMatchLocal(req, res);
+      return;
+    }
+    // v1.3.3 商城购买 (POST /api/shop/buy)
+    if (req.method === 'POST' && (req.url ?? '').startsWith('/api/shop/buy')) {
+      void handleShopBuy(req, res);
       return;
     }
     // v1.3 局域网联机信令中继 (POST/GET /api/p2p/*): 房间注册 + offer/answer 转发

@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '1.3.2';
+export const CURRENT_VERSION = '1.3.3';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,16 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '1.3.3',
+    title: '玩家资产系统',
+    items: [
+      '资产系统上线：对局结算掉落金币/钻石（胜负+击杀），单局即得先攒后买',
+      '英雄解锁：默认开放武小钧/张轩浩，其余三位可用金币购买解锁',
+      '选英雄页显示锁定/价格，未解锁英雄点即购买；个人中心展示金币/钻石/已拥有英雄',
+      '金币+钻石双货币：金币常规、钻石成就/赛季荣誉向（不充值）',
+    ],
+  },
   {
     version: '1.3.2',
     title: '赛季 S1 上线',
