@@ -318,3 +318,129 @@
 @media (max-height: 480px) {
   .hero-sil, .hero-img, .hero-eye { height: min(88dvh, 900px); }
 }
+
+/* ============================================================
+   v0.74 新开场: 五人黑脸发光阵列 (斜线错落 + 节拍闪烁 + 烟雾前景)
+   — 与老开场(双人对峙)独立, 选择器作用域限定 .new-intro 内
+   ============================================================ */
+.new-intro { position: absolute; inset: 0; overflow: hidden; background: #000; }
+/* 人物阵列容器 */
+.new-row { position: absolute; left: 0; right: 0; top: 0; height: 100%; transform: translateX(-2%); /* 人物整体左移2vw: hero 左2%~78%+宽24vw(最右=102% 溢出右侧), 平移后 [0,100]% 水平居中 */ }
+/* 单英雄: 黑脸底图 + 发光层 两张叠加 (同尺寸同位, 发光层只动 opacity) */
+.nhero {
+  position: absolute; bottom: 4vh;
+  height: 72vh; width: 24vw;
+  opacity: 0;                       /* 入场 opacity 由 animation 控制 */
+}
+.nhero img {
+  display: block; height: 100%; width: 100%;
+  object-fit: cover; object-position: center 30%;
+  position: absolute; left: 0; top: 0;
+}
+.nhero .eye { opacity: 0; transition: opacity .08s linear; }   /* 发光层默认熄灭; 明灭平滑 */
+.nhero img.base { position: static; }                            /* 底图流入布局, 发光层叠其上 */
+.nhero.f-s .eye { opacity: 1; }                                  /* 大鼓全亮 */
+.nhero.f-w .eye { opacity: .6; }                                 /* 小鼓中亮 */
+.nhero.breathe .eye { animation: new-breathe 2.6s ease-in-out infinite; }  /* 收尾后呼吸灯 */
+@keyframes new-breathe { 0%, 100% { opacity: .15; } 50% { opacity: 1; } }
+/* 底部渐隐入黑 (不遮挡发光眼) */
+.nhero::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 22%;
+  background: linear-gradient(180deg, transparent, rgba(0,0,0,.75));
+  pointer-events: none;
+}
+/* 站位: 斜线错落 左→右 王(紫) 刘(蓝) 武(红) 张(绿) 胡(黄); 左下→右上阶梯排 */
+.nhero-l1 { left: 2%;  bottom: 6vh;  z-index: 2; }
+.nhero-l2 { left: 21%; bottom: 10vh; z-index: 3; }
+.nhero-c  { left: 40%; bottom: 14vh; z-index: 5; }
+.nhero-r1 { left: 59%; bottom: 18vh; z-index: 3; }
+.nhero-r2 { left: 78%; bottom: 22vh; z-index: 2; }
+/* 上下穿插入场 (入场后 JS 用 class 控制闪烁, 与 .run 时序一致) */
+#intro .new-intro.play .nhero-l1 { animation: new-drop 1.1s cubic-bezier(.2,.7,.25,1) 0.9s forwards; }
+#intro .new-intro.play .nhero-l2 { animation: new-rise 1.1s cubic-bezier(.2,.7,.25,1) 1.5s forwards; }
+#intro .new-intro.play .nhero-r2 { animation: new-drop 1.1s cubic-bezier(.2,.7,.25,1) 2.0s forwards; }
+#intro .new-intro.play .nhero-r1 { animation: new-rise 1.1s cubic-bezier(.2,.7,.25,1) 2.6s forwards; }
+#intro .new-intro.play .nhero-c  { animation: new-drop 1.4s cubic-bezier(.2,.7,.25,1) 7.7s forwards; }
+@keyframes new-drop { 0% { opacity: 0; transform: translateY(-60vh); } 100% { opacity: 1; transform: translateY(0); } }
+@keyframes new-rise { 0% { opacity: 0; transform: translateY(60vh); } 100% { opacity: 1; transform: translateY(0); } }
+
+/* 烟雾前景层: 放在英雄/发光闪烁之上, screen 混合只增亮不遮; 背景纯黑; 双视频 crossfade */
+.new-smoke {
+  position: absolute; inset: 0; z-index: 40;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: .25;
+}
+/* v0.74 烟雾 = 纯 CSS 渐变雾两层漂移 (无 video 元素 → 无手机原生视频控件"三个小球") */
+.new-smoke::before, .new-smoke::after {
+  content: ''; position: absolute; inset: -12%;
+  background:
+    radial-gradient(58% 46% at 30% 42%, rgba(190,200,212,.30), transparent 72%),
+    radial-gradient(46% 38% at 72% 58%, rgba(160,172,190,.24), transparent 70%);
+  filter: blur(26px);
+  animation: new-fog-drift 9s ease-in-out infinite alternate;
+}
+.new-smoke::after { animation-delay: -4.5s; animation-direction: alternate-reverse; }
+@keyframes new-fog-drift {
+  0%   { transform: translate(-3%, 1%) scale(1); opacity: .55; }
+  50%  { opacity: .85; }
+  100% { transform: translate(3%, -1%) scale(1.06); opacity: .6; }
+}
+/* 大鼓: 烟雾提亮 (背景不动) */
+.new-smoke.boom { opacity: .55; }
+/* 三次高潮爆闪: 转移到烟雾层爆亮 (背景纯黑) */
+#intro .new-intro.play .new-smoke {
+  animation: new-smoke-flash .22s ease 2.62s,
+             new-smoke-flash .22s ease 7.77s,
+             new-smoke-flash .18s ease 8.5s;
+}
+@keyframes new-smoke-flash {
+  0%   { filter: brightness(1); }
+  10%  { filter: brightness(2.6); }
+  30%  { filter: brightness(1.2); }
+  100% { filter: brightness(1); }
+}
+
+/* 主标题 + 开始按钮 (对齐正式 .center 垂直居中) */
+.new-title {
+  position: absolute; inset: 0; z-index: 50;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; pointer-events: none;
+}
+.new-title h1 {
+  font-size: clamp(2.4rem, 9vw, 5.2rem); font-weight: 900;
+  letter-spacing: clamp(8px, 2.2vw, 20px); text-indent: clamp(8px, 2.2vw, 20px); line-height: 1.15;
+  color: #fff;
+  filter: drop-shadow(0 0 18px rgba(255,255,255,.45)) drop-shadow(0 6px 24px rgba(0,0,0,.8));
+  opacity: 0;
+  animation: new-title-reveal 2.8s cubic-bezier(.2,.7,.25,1) 12.95s forwards,
+             new-pulse 3.2s ease-in-out 15.8s infinite;
+}
+.new-title .brand-blue { color: var(--primary); }
+@keyframes new-title-reveal {
+  0%   { opacity: 0; letter-spacing: clamp(14px, 4vw, 36px); filter: blur(10px) drop-shadow(0 0 18px rgba(255,255,255,.45)); }
+  60%  { opacity: 1; filter: blur(0) drop-shadow(0 0 30px rgba(255,255,255,.65)); }
+  100% { opacity: 1; letter-spacing: clamp(8px, 2.2vw, 20px); filter: blur(0) drop-shadow(0 0 18px rgba(255,255,255,.45)); }
+}
+@keyframes new-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.02); } }
+.new-title .intro-start {
+  display: inline-block; margin-top: clamp(24px, 4.5vh, 42px);
+  padding: 13px clamp(46px, 8vw, 78px);
+  border: 1px solid rgba(255,255,255,.6); background: rgba(255,255,255,.03);
+  color: #fff; font-size: clamp(1rem, 2.2vw, 1.2rem); font-weight: 700;
+  letter-spacing: 8px; text-indent: 8px; cursor: pointer;
+  box-shadow: 0 0 24px rgba(255,255,255,.15), inset 0 0 16px rgba(255,255,255,.05);
+  opacity: 0; transform: translateY(12px);
+  animation: new-start-in 1.2s ease 15.0s forwards;
+  transition: box-shadow .25s ease, background .25s ease;
+  pointer-events: auto;
+}
+.new-title .intro-start:hover { box-shadow: 0 0 40px rgba(255,255,255,.35), inset 0 0 22px rgba(255,255,255,.1); background: rgba(255,255,255,.08); }
+.new-title .intro-start:active { transform: translateY(1px) scale(.98); }
+@keyframes new-start-in { to { opacity: 1; transform: translateY(0); } }
+.new-title .intro-sub {
+  margin-top: 14px; font-size: clamp(.72rem, 1.6vw, .88rem);
+  letter-spacing: 4px; color: #fff; opacity: .6;
+  opacity: 0; animation: new-sub-in 1s ease 15.6s forwards;
+}
+@keyframes new-sub-in { to { opacity: 1; } }

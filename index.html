@@ -598,13 +598,20 @@
             <button class="set-tag" data-font="system">系统字体</button>
           </div>
           <div class="set-hint">MiSans：网站内置字体，观感统一（默认）；系统字体：跟随手机/系统默认字体</div>
-          <!-- v0.71.5: 界面质感 — 毛玻璃(测试版) / 标准(默认) -->
+          <!-- v0.71.5: 界面质感 — 毛玻璃 / 标准(默认) -->
           <div class="set-label" style="margin-top:12px">界面质感</div>
           <div class="set-row" id="glass-row">
-            <button class="set-tag" data-glass="on">毛玻璃（测试）</button>
+            <button class="set-tag" data-glass="on">毛玻璃</button>
             <button class="set-tag active" data-glass="off">标准</button>
           </div>
-          <div class="set-hint">标准：实色背景（默认）；毛玻璃：磨砂通透，但较吃性能，测试版</div>
+          <div class="set-hint">标准：实色背景；毛玻璃：磨砂通透，较吃性能</div>
+          <!-- v0.74: 开场动画（测试版）— 新开场(五人黑脸阵列) / 老开场(双人对峙碰撞, 默认) -->
+          <div class="set-label" style="margin-top:12px">开场动画 <b style="color:var(--score)">（测试版）</b></div>
+          <div class="set-row" id="intro-style-row">
+            <button class="set-tag active" data-intro="old">老开场</button>
+            <button class="set-tag" data-intro="new">新开场（测试）</button>
+          </div>
+          <div class="set-hint">老开场（默认）：原双人对峙碰撞戏；新开场：五人黑脸发光阵列（测试版）；切换后重新进入游戏生效</div>
         </div>
         <div class="set-page hidden" data-page="audio">
           <div class="set-label">音量</div>
@@ -637,12 +644,13 @@
             <button class="set-btn" id="btn-lobby-stream" style="flex:1">关</button>
           </div>
           <div class="set-hint">关（默认）：开场曲与大厅曲均为完整版整首循环、听感最佳；开：分段流式，加载快更省流量（测试）</div>
-          <!-- v0.69.3: 大厅专属音乐 (测试版, 默认关) — 开=进大厅播专属音乐(crossfade), 关=开场曲延续 -->
+          <!-- v0.74: 音乐风格 — 风格1(开场动画音乐, 延续到大厅) / 风格2(大厅专属音乐, crossfade); 去测试版, 默认风格1 -->
           <div class="set-row">
-            <span class="set-name">大厅专属音乐 <b style="color:var(--score)">（测试版）</b></span>
-            <button class="set-btn" id="btn-lobby-bgm" style="flex:1">关</button>
+            <span class="set-name">音乐风格</span>
+            <button class="set-tag" data-lobbystyle="1">风格 1</button>
+            <button class="set-tag" data-lobbystyle="2">风格 2</button>
           </div>
-          <div class="set-hint">开：进大厅切换专属音乐（带过渡）；关：开场曲延续到对局</div>
+          <div class="set-hint">风格 1：开场动画音乐（延续到大厅）；风格 2：大厅专属音乐（带过渡）；切换后重新进入游戏生效</div>
         </div>
         <div class="set-page hidden" data-page="hud">
           <div class="set-label">安全区 (按钮向屏幕中心内缩)</div>

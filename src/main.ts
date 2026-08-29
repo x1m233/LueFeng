@@ -27,7 +27,7 @@ import type { NetMatchStart } from '@net/NetMatch';
 import { applyThemeToDOM } from '@ui/theme/Theme';
 import { sound } from '@engine/SoundManager';
 import { HEROES } from '@config/heroes';
-import { mountIntro, initIntro, playIntro, getIntroBgm } from '@ui/intro';
+import { mountIntro, initIntro, playIntro, getIntroBgm, setIntroExitToLobby } from '@ui/intro';
 import { initLobbyBg } from '@ui/lobbyBg';
 import { initHeroSelect, hideSkillPop } from '@ui/heroSelect';
 import { initMapSelect } from '@ui/mapSelect';
@@ -237,6 +237,8 @@ async function main() {
   playIntro(() => {
     enterFullscreen();
     sound.init();
+    getIntroBgm()?.stop(); // 进大厅即停开场音乐
+    setIntroExitToLobby(true); // 抑制随后的 resumeLobbyBgm 重播(否则进大厅音乐又被 fadeToLobby 续播)
     // v1.3 上线全员注册 + v1.2.17 登录/注册并存: 未登录(无账号) → 先过全屏着陆页 (默认登录, 可切注册)
     if (!isLoggedIn()) {
       openAccountDialog('login');

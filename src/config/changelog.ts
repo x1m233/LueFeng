@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '1.3.8';
+export const CURRENT_VERSION = '1.3.10';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,25 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '1.3.10',
+    title: '音乐风格二档 · 测试功能转正',
+    items: [
+      '新增「音乐风格」：风格 1 = 开场动画音乐（延续到大厅），风格 2 = 大厅专属音乐（带过渡），在 设置→声音 里切换',
+      '「大厅专属音乐」「毛玻璃」移除测试版标注，正式可用',
+      '开场动画改为可选：设置→主题 里可切「新开场（测试）/ 老开场」，默认老开场',
+    ],
+  },
+  {
+    version: '1.3.9',
+    title: '新开场动画 · 五英雄阵列',
+    items: [
+      '开场动画全新升级：五名英雄黑脸发光阵列 + 节拍闪烁 + 烟雾特效 + 主标题「掠锋」与开始按钮',
+      '设置里可切换「新开场 / 老开场」，默认新开场，老开场完整保留',
+      '新开场配套背景音乐（单曲循环），进入大厅自动衔接',
+      '修复张轩浩开场立绘的白色残留与眼白细节',
+    ],
+  },
   {
     version: '1.3.8',
     title: '高清地图 · 岩壁贴图化',

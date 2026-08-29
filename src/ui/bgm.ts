@@ -20,7 +20,7 @@ export function readBgmLobby(): string {
 }
 
 export function readLobbyBgm(): string {
-  return localStorage.getItem(LOBBY_BGM_KEY) ?? '0'; // 默认关
+  return localStorage.getItem(LOBBY_BGM_KEY) ?? '0'; // 音乐风格: '0'=风格1(开场曲延续) / '1'=风格2(大厅专属音乐); 默认风格1
 }
 
 export function readLobbyStream(): string {

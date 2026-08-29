@@ -8,7 +8,7 @@ import {
 import type { PaletteKey, PaletteColor } from '@ui/theme/Theme';
 import type { QualityTier } from '@core/types';
 import { sound } from '@engine/SoundManager';
-import { getIntroBgm } from '@ui/intro';
+import { getIntroBgm, readIntroStyle, setIntroStyle } from '@ui/intro';
 import { getQualityConfig, setQualityTier, detectQualityTier } from '@engine/QualityTier';
 import {
   resumeLobbyBgm, readBgmLobby, readLobbyBgm, readLobbyStream, readBgmVolume, applyBgmVolume,
@@ -265,6 +265,20 @@ function setupSettings(): void {
     });
   });
 
+  // 开场动画 (v0.74): 新开场(五人黑脸阵列, 默认) / 老开场(双人对峙碰撞)
+  document.querySelectorAll<HTMLElement>('.set-tag[data-intro]').forEach((el) => {
+    const v = el.dataset.intro as 'new' | 'old' | undefined;
+    el.classList.toggle('active', v === readIntroStyle());
+    el.addEventListener('click', () => {
+      if (!v || v === readIntroStyle()) return;
+      setIntroStyle(v);
+      document.querySelectorAll<HTMLElement>('.set-tag[data-intro]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.intro === v);
+      });
+      toast(v === 'new' ? '已切换新开场（重进游戏生效）' : '已切换老开场（重进游戏生效）');
+    });
+  });
+
   // 画质档位 (v0.61.0-beta23: 预设低/中/高/自定义 + 自定义分辨率/特效, 实时生效)
   const qualityRow = document.getElementById('quality-row');
   applyQualityUi();
@@ -312,7 +326,7 @@ function setupSettings(): void {
     localStorage.setItem(GLASS_KEY, el.dataset.glass ?? 'off');
     applyGlassSelection();
     refreshGlass();
-    toast(el.dataset.glass === 'on' ? '已开启毛玻璃效果（测试版，可能影响流畅度）' : '已切换为标准界面');
+    toast(el.dataset.glass === 'on' ? '已开启毛玻璃效果' : '已切换为标准界面');
   }));
   refreshGlass();
 
@@ -377,28 +391,30 @@ function setupSettings(): void {
   });
   refreshBgmLobbyBtn();
 
-  // v0.69.3: 大厅专属音乐开关 (测试版, 默认关)
-  // 开 → 进大厅 crossfade 到专属音乐; 关 → 开场曲延续(从开场界面一路播到大厅, 进对局才停)
-  const lobbyBgmBtn = document.getElementById('btn-lobby-bgm') as HTMLButtonElement | null;
-  const refreshLobbyBgmBtn = (): void => {
-    if (lobbyBgmBtn) lobbyBgmBtn.textContent = readLobbyBgm() === '1' ? '开' : '关';
+  // v0.74: 音乐风格 — 风格1(开场动画音乐, 延续到大厅) / 风格2(大厅专属音乐, crossfade); 去测试版, 默认风格1
+  // 值映射: localStorage yjh-lobby-bgm '0'=风格1 / '1'=风格2
+  const styleBtns = document.querySelectorAll<HTMLElement>('.set-tag[data-lobbystyle]');
+  const refreshStyleBtns = (): void => {
+    styleBtns.forEach((el) => el.classList.toggle('active', el.dataset.lobbystyle === (readLobbyBgm() === '1' ? '2' : '1')));
   };
-  lobbyBgmBtn?.addEventListener('click', () => {
-    const on = readLobbyBgm() === '1';
-    localStorage.setItem(LOBBY_BGM_KEY, on ? '0' : '1');
-    if (on) {
-      // 关闭: 立即停全部音乐(含专属曲), 从开场曲 0 重播 → 回归开场曲延续 (v0.72.5: stopNow 防叠播)
+  styleBtns.forEach((el) => el.addEventListener('click', () => {
+    const v = el.dataset.lobbystyle;
+    if (v !== '1' && v !== '2') return;
+    const isStyle2 = v === '2';
+    localStorage.setItem(LOBBY_BGM_KEY, isStyle2 ? '1' : '0');
+    if (isStyle2) {
+      // 风格2: 大厅专属音乐 (crossfade)
+      resumeLobbyBgm();
+      toast('已切换音乐风格 2（大厅专属音乐）');
+    } else {
+      // 风格1: 开场动画音乐 (延续到大厅) — 立即停全部音乐, 从开场曲重播
       getIntroBgm()?.stopNow();
       void getIntroBgm()?.start();
-      toast('已切换为开场曲延续');
-    } else {
-      // 开启: 立即切换到大厅专属音乐 (crossfade)
-      resumeLobbyBgm();
-      toast('已开启大厅专属音乐（测试版）');
+      toast('已切换音乐风格 1（开场动画音乐）');
     }
-    refreshLobbyBgmBtn();
-  });
-  refreshLobbyBgmBtn();
+    refreshStyleBtns();
+  }));
+  refreshStyleBtns();
 
   // v0.69.7: 音乐流式传输开关 (默认关=完整版单文件循环; 开=分段流式)
   // v0.72.3: 移除"开流式联动开专属音乐" — 流式仅在大厅专属音乐开启时生效, 未开启时给出提示

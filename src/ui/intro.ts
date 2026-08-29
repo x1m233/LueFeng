@@ -14,6 +14,7 @@ export interface IntroBgmHandle {
   stopNow(): void;
   setVolume(v: number): void;
   fadeToLobby(): void;
+  getTime?(): number; // v0.74: 当前开场曲播放进度 (秒), 供新开场节拍闪烁同步
 }
 
 /** 读取全局 BGM 控制器 (未初始化时返回 undefined, 调用方用 ?. 防护) */
@@ -79,11 +80,70 @@ const INTRO_HTML = `
   </div>
 `;
 
+/** 片头样式键 (localStorage): new=新开场(默认, 五人黑脸发光阵列) / old=老开场(双人对峙碰撞) */
+const INTRO_STYLE_KEY = 'yjh-intro-style';
+/** 读取开场样式 (未设置默认新开场) */
+export function readIntroStyle(): 'new' | 'old' {
+  // v0.74 回归默认老开场; 新开场作为测试版(设置·主题页可切换)
+  return localStorage.getItem(INTRO_STYLE_KEY) === 'new' ? 'new' : 'old';
+}
+/** 写入开场样式 */
+export function setIntroStyle(v: 'new' | 'old'): void {
+  localStorage.setItem(INTRO_STYLE_KEY, v);
+}
+
+/** v0.74 进大厅抑制开场曲续播标志 — 从开场进大厅时置 true, fadeToLobby 据此本次不重播(用户: 进大厅音乐应停) */
+let introExitToLobby = false;
+export function setIntroExitToLobby(v: boolean): void { introExitToLobby = v; }
+
+/** 新开场 HTML (五人黑脸发光阵列): 复用 #intro-entry(全屏入口) / #intro-bg(粒子) 结构,
+    替换 #intro-content 为五英雄斜线错落阵列 + 节拍闪烁 + 烟雾前景 + 主标题 + 开始按钮。
+    v0.74: 五英雄黑脸底图+发光层两张叠加, 斜线错落, 大鼓/爆闪转移烟雾, 背景纯黑, 双视频烟雾 crossfade */
+const INTRO_HTML_NEW = `
+  <div id="intro" class="hidden">
+    <!-- 全屏入口层（打开页面先显示, 复用老开场入口结构） -->
+    <div id="intro-entry">
+      <div class="entry-logo">掠<span class="brand-blue">锋</span></div>
+      <div class="entry-sub">双人对决 · 先击杀 3 次获胜</div>
+      <button class="entry-btn" id="btn-intro-fullscreen">点击全屏开始</button>
+      <div class="entry-spinner"></div>
+    </div>
+
+    <!-- 新开场主体: 五人黑脸发光阵列 -->
+    <div id="intro-content" class="new-intro">
+      <!-- 极淡白色微尘（复用 initParticles） -->
+      <canvas id="intro-bg"></canvas>
+
+      <!-- 五人阵列: 左→右 王(紫) 刘(蓝) 武(红) 张(绿) 胡(黄), 斜线错落, 黑脸+发光两张叠加 -->
+      <div class="new-row">
+        <div class="nhero nhero-l1"><img class="base" src="assets/intro/wanghaozhe-intro-base.webp" alt="王浩哲"><img class="eye" src="assets/intro/wanghaozhe-intro-glow.webp" alt=""></div>
+        <div class="nhero nhero-l2"><img class="base" src="assets/intro/liuzezhong-intro-base.webp" alt="刘泽中"><img class="eye" src="assets/intro/liuzezhong-intro-glow.webp" alt=""></div>
+        <div class="nhero nhero-c"><img class="base" src="assets/intro/wuxiaojun-intro-base.webp" alt="武小钧"><img class="eye" src="assets/intro/wuxiaojun-intro-glow.webp" alt=""></div>
+        <div class="nhero nhero-r1"><img class="base" src="assets/intro/zhangxuanhao-intro-base.webp" alt="张轩浩"><img class="eye" src="assets/intro/zhangxuanhao-intro-glow.webp" alt=""></div>
+        <div class="nhero nhero-r2"><img class="base" src="assets/intro/huyufan-intro-base.webp" alt="胡宇帆"><img class="eye" src="assets/intro/huyufan-intro-glow.webp" alt=""></div>
+      </div>
+
+      <!-- 烟雾前景层: 纯 CSS 渐变雾(无 video 元素, 杜绝手机浏览器原生视频控件"三个小球"); screen 混合只增亮不遮 -->
+      <div class="new-smoke"></div>
+
+      <!-- 主标题 + 开始按钮 (对齐正式 .title 位置: 垂直居中) -->
+      <div class="new-title">
+        <h1>掠<span class="brand-blue">锋</span></h1>
+        <div class="intro-start" id="btn-intro-start">开始游戏</div>
+        <div class="intro-sub">锋起 · 五阵</div>
+      </div>
+      <!-- 新开场不复用老开场 .fade-in 缓冲黑幕(老开场为给 SVG 工作室 Logo 留 6s 全黑,
+           新开场无此 Logo; 复用它会让音乐起播后画面仍黑 6s, 人物入场被盖住 → 两套彻底分开) -->
+    </div>
+  </div>
+`;
+
 /** 注入片头动画 HTML 到 body (#game 之后, 与拆分前位置一致; 仅一次) */
 export function mountIntro(): void {
   if (document.getElementById('intro')) return;
   const host = document.createElement('div');
-  host.innerHTML = INTRO_HTML;
+  const html = readIntroStyle() === 'new' ? INTRO_HTML_NEW : INTRO_HTML;
+  host.innerHTML = html;
   const canvas = document.getElementById('game');
   if (canvas) {
     canvas.after(...Array.from(host.children));
@@ -174,6 +234,8 @@ function initBgm(): void {
   const LOBBY_FULL = 'assets/intro/lobby/lobby-full.mp3';
   // v0.72.4: 完整版开场曲 (单文件无缝循环, 音乐流式传输开关关时使用 — 开场曲/大厅曲两首均受开关控制)
   const BGM_FULL = 'assets/intro/bgm/bgm-full.mp3';
+  // v0.74: 新开场短曲 (五英雄阵列开场用, 单文件循环, 不切分 — 用户拍板原文件小)
+  const BGM_NEW = 'assets/intro/bgm/intro-bgm-new.mp3';
   if (!BGM_SEGMENTS.length || !LOBBY_SEGMENTS.length) return;
 
   // v0.69.4: 段时长清单 — 纯帧流 MP3 在浏览器中 duration=Infinity(不可用于段尾预起播),
@@ -188,6 +250,7 @@ function initBgm(): void {
   let cur: HTMLAudioElement | null = null;
   let nxt: HTMLAudioElement | null = null;
   let bgmFull: HTMLAudioElement | null = null;   // v0.72.4: 开场曲完整版(流式关时使用)
+  let newBgm: HTMLAudioElement | null = null;    // v0.74: 新开场短曲(单文件循环)
   let lobbyCur: HTMLAudioElement | null = null;   // 大厅曲当前段(或完整版单文件)
   let lobbyNext: HTMLAudioElement | null = null;  // 大厅曲下一段(预加载)
   let fadeTimer: ReturnType<typeof setInterval> | null = null; // crossfade 步进器
@@ -333,6 +396,21 @@ function initBgm(): void {
     fadeInStep(bgmFull, bgmVol);
   }
 
+  /** v0.74: 新开场短曲 — 单文件循环 (五英雄阵列开场; 清分段/完整版残留) */
+  function playBgmNew(): void {
+    if (seamClean) { seamClean(); seamClean = null; }
+    if (nxt) { nxt.pause(); nxt = null; }
+    if (cur) { cur.pause(); cur = null; }
+    if (bgmFull) { bgmFull.pause(); bgmFull = null; }
+    if (newBgm) { newBgm.pause(); newBgm = null; }
+    newBgm = new Audio(BGM_NEW);
+    newBgm.preload = 'auto';
+    newBgm.loop = true; // 短曲循环: 同文件 loop 无缝
+    newBgm.volume = 0;
+    newBgm.play().catch(() => { /* 起播被拒: 由后续手势/重试兜底 */ });
+    fadeInStep(newBgm, bgmVol);
+  }
+
   /** 开场曲起播一段 (reuse=复用已预起播的下一段: 不重置音量、不重复 play) */
   function startSeg(i: number, reuse?: HTMLAudioElement): void {
     if (i < 0 || i >= BGM_SEGMENTS.length) return;
@@ -432,9 +510,10 @@ function initBgm(): void {
   function start(): Promise<void> {
     if (started) return Promise.resolve(); // 已在播放: 不重复起播 (回大厅 resume 不双开)
     started = true;
-    // v0.72.4: 开场曲播放方式随流式开关 — 关=完整版单文件无缝循环 / 开=分段流式
+    // v0.74: 新开场短曲 / 否则走老开场 (流式开关: 关=完整版单文件无缝循环 / 开=分段流式)
     try {
-      if (localStorage.getItem('yjh-lobby-stream') === '1') startSeg(0);
+      if (readIntroStyle() === 'new') playBgmNew();
+      else if (localStorage.getItem('yjh-lobby-stream') === '1') startSeg(0);
       else playBgmFull();
     } catch (e) { /* ignore */ }
     // v0.69.3: 大厅专属音乐开关(测试版)开启 → 进场阶段延后预载专属曲素材,
@@ -454,7 +533,7 @@ function initBgm(): void {
     // 返回 Promise: 首段音频可播放(loadeddata)时 resolve;
     // 兜底 4s 超时也放行, 避免弱网下一直卡在加载小圆圈
     return new Promise((resolve) => {
-      const seg = cur ?? bgmFull;
+      const seg = cur ?? bgmFull ?? newBgm; // v0.74: 新开场短曲也参与就绪探测
       if (!seg || seg.readyState >= 3) { resolve(); return; }
       const done = () => resolve();
       seg.addEventListener('loadeddata', done, { once: true });
@@ -478,9 +557,10 @@ function initBgm(): void {
     // v0.69.8: 进对局音乐渐出 — 开场曲/大厅曲同步线性淡出后停止, 避免戛然而止
     // v0.72.4: 开场曲完整版(bgmFull)同样参与渐出; 且立即释放引用(渐出仅操作 targets),
     //          防止 fadeToLobby 的幂等判断误把"渐出中的旧音频"当成仍在播 → 切换流式不生效
-    const targets = [cur, bgmFull, lobbyCur].filter((el): el is HTMLAudioElement => !!el && !el.paused);
+    const targets = [cur, bgmFull, newBgm, lobbyCur].filter((el): el is HTMLAudioElement => !!el && !el.paused);
     cur = null;
     bgmFull = null;
+    newBgm = null;
     lobbyCur = null;
     if (!targets.length) return;
     fadeOutTargets = targets; // v0.72.5: 记录渐出中的旧音频, 新起播前必须停掉 (防双播)
@@ -505,11 +585,12 @@ function initBgm(): void {
     if (seamClean) { seamClean(); seamClean = null; }
     if (lobbySeamClean) { lobbySeamClean(); lobbySeamClean = null; }
     started = false;
-    const all = [cur, nxt, bgmFull, lobbyCur, lobbyNext, ...fadeOutTargets];
+    const all = [cur, nxt, bgmFull, newBgm, lobbyCur, lobbyNext, ...fadeOutTargets];
     all.forEach((el) => { if (el) { el.pause(); el.volume = 0; } });
     cur = null;
     nxt = null;
     bgmFull = null;
+    newBgm = null;
     lobbyCur = null;
     lobbyNext = null;
     fadeOutTargets = [];
@@ -520,13 +601,14 @@ function initBgm(): void {
     if (cur) cur.volume = bgmVol;
     if (nxt) nxt.volume = bgmVol;
     if (bgmFull) bgmFull.volume = bgmVol;   // v0.72.4: 开场曲完整版同步音量
+    if (newBgm) newBgm.volume = bgmVol;     // v0.74: 新开场短曲同步音量
     if (lobbyCur) lobbyCur.volume = bgmVol;   // 大厅曲同步音量
     if (lobbyNext) lobbyNext.volume = bgmVol;
   }
 
-  /** 淡出开场曲 (约 2s, 每 50ms 步进), 完成后停止开场段并允许大厅曲接管 (兼容完整版 bgmFull) */
+  /** 淡出开场曲 (约 2s, 每 50ms 步进), 完成后停止开场段并允许大厅曲接管 (兼容完整版 bgmFull / 新短曲 newBgm) */
   function fadeOutIntro(): void {
-    if (!cur && !bgmFull) return;
+    if (!cur && !bgmFull && !newBgm) return;
     clearFade();
     const steps = 40;
     let s = 0;
@@ -536,12 +618,14 @@ function initBgm(): void {
       if (cur) cur.volume = bgmVol * (1 - p);
       if (nxt) nxt.volume = 0;
       if (bgmFull) bgmFull.volume = bgmVol * (1 - p);
+      if (newBgm) newBgm.volume = bgmVol * (1 - p); // v0.74
       if (s >= steps) {
         clearFade();
         if (seamClean) { seamClean(); seamClean = null; } // 开场曲停止: 停掉段衔接轮询
         if (cur) { cur.pause(); cur = null; }
         if (nxt) { nxt.pause(); nxt = null; }
         if (bgmFull) { bgmFull.pause(); bgmFull = null; } // v0.72.4
+        if (newBgm) { newBgm.pause(); newBgm = null; }     // v0.74
         started = false;
       }
     }, 50);
@@ -559,6 +643,12 @@ function initBgm(): void {
    */
   function fadeToLobby(): void {
     clearFade();
+    // v0.74 首次从开场进大厅: 用户要求进大厅音乐停 → 抑制 resumeLobbyBgm 的"开场曲续播"重播
+    if (introExitToLobby) {
+      introExitToLobby = false;
+      if (cur || bgmFull || newBgm) fadeOutIntro();
+      return;
+    }
     // v0.72.5: 停掉渐出中的旧音频 — 进大厅/切换瞬间若上一个 stop 的 600ms 渐出没完成,
     //          旧曲还在响, 新曲一起播 = "大厅曲播出来两次"
     fadeOutTargets.forEach((el) => { el.pause(); el.volume = 0; });
@@ -566,11 +656,11 @@ function initBgm(): void {
     const gen = bgmGen;
     const lobbyOn = localStorage.getItem('yjh-bgm-lobby') !== '0'; // 大厅播放音乐开关
     const lobbyBgmOn = localStorage.getItem('yjh-lobby-bgm') === '1'; // 大厅专属音乐开关 (v0.69.3 测试版)
-    const introPlaying = started && (cur !== null || bgmFull !== null); // v0.72.4: 含完整版开场曲
+    const introPlaying = started && (cur !== null || bgmFull !== null || newBgm !== null); // v0.72.4: 含完整版开场曲; v0.74: 含新短曲
 
     // ① 大厅播放音乐关: 只淡出开场曲
     if (!lobbyOn) {
-      if (cur || bgmFull) fadeOutIntro();
+      if (cur || bgmFull || newBgm) fadeOutIntro();
       return;
     }
 
@@ -579,7 +669,7 @@ function initBgm(): void {
       const wasStopped = !started; // v0.87.1: 对局结束回结算 — 起播需渐入
       start(); // 幂等: 在播保持, 已停(对局结束回大厅)从头重播
       if (wasStopped) {
-        const seg = cur ?? bgmFull;
+        const seg = cur ?? bgmFull ?? newBgm; // v0.74: 含新开场短曲
         if (seg) { seg.volume = 0; rampTo(seg, bgmVol, 72); } // 72×25ms=1.8s 渐入 (≤2s)
       }
       return;
@@ -616,6 +706,7 @@ function initBgm(): void {
           if (cur) cur.volume = bgmVol * (1 - p);
           if (nxt) nxt.volume = 0;
           if (bgmFull) bgmFull.volume = bgmVol * (1 - p); // v0.72.4: 完整版开场曲同步渐隐
+          if (newBgm) newBgm.volume = bgmVol * (1 - p);   // v0.74: 新开场短曲同步渐隐
           if (lobbyCur) lobbyCur.volume = bgmVol * p;
           if (s >= steps) {
             clearFade();
@@ -623,6 +714,7 @@ function initBgm(): void {
             if (cur) { cur.pause(); cur = null; }
             if (nxt) { nxt.pause(); nxt = null; }
             if (bgmFull) { bgmFull.pause(); bgmFull = null; } // v0.72.4
+            if (newBgm) { newBgm.pause(); newBgm = null; }     // v0.74
             started = false;
           }
         }, 50);
@@ -636,11 +728,120 @@ function initBgm(): void {
   // 注意: 手机浏览器拦截带声音的自动播放, 但按钮点击是用户手势,
   // 点击后调用 start() 可正常播放。
   // 挂载全局 BGM 控制器 (main.ts 经 getIntroBgm() 访问)
-  (window as unknown as { __introBgm?: IntroBgmHandle }).__introBgm = { start, stop, stopNow, setVolume, fadeToLobby };
+  (window as unknown as { __introBgm?: IntroBgmHandle }).__introBgm = {
+    start, stop, stopNow, setVolume, fadeToLobby,
+    // v0.74: 读当前开场曲播放进度 — newBgm(新开场短曲) / bgmFull(完整版) / cur(分段首段)
+    getTime: () => {
+      const el = newBgm ?? bgmFull ?? cur;
+      return el && !el.paused ? el.currentTime : 0;
+    },
+  };
+}
+
+/* ---------- v0.74 新开场: 五人黑脸发光阵列 — 节拍闪烁(发光层opacity) + 烟雾双视频crossfade + 开始按钮
+   时间轴对齐新 BGM intro-bgm-new.mp3 (16.58s): 2.62 第一高潮 / 7.77 二次高潮+低音鼓点 / 12.83 收尾 */
+function initNewIntro(): void {
+  const heroes = Array.from(document.querySelectorAll<HTMLElement>('.nhero'));
+  const smoke = document.querySelector<HTMLElement>('.new-smoke');
+  if (!heroes.length) return;
+
+  // v0.74 资源就绪 gate: 五英雄图(base+glow 共10张)未全部下载完 → 禁用「点击全屏开始」(显示加载中),
+  // 就绪后恢复。确保人物切入时图片已就绪, 避免「只剩个别英雄/空白切入」。8s 兜底放行(个别图失败不卡死)。
+  const gateBtn = document.getElementById('btn-intro-fullscreen') as HTMLButtonElement | null;
+  if (gateBtn) {
+    gateBtn.disabled = true;
+    gateBtn.textContent = '资源加载中…';
+    const imgs = Array.from(document.querySelectorAll<HTMLImageElement>('.nhero img'));
+    const imgReady = (): boolean => {
+      if (!imgs.length) return false;
+      for (const i of imgs) { if (!(i.complete && i.naturalWidth > 0)) return false; }
+      return true;
+    };
+    const t0 = Date.now();
+    const poll = (): void => {
+      if (imgReady() || Date.now() - t0 > 8000) {
+        gateBtn.disabled = false;
+        gateBtn.textContent = '点击全屏开始';
+      } else {
+        setTimeout(poll, 200);
+      }
+    };
+    poll();
+  }
+
+  // 大鼓(强拍) 三次打拍平均 (92 BPM)
+  const STRONG = [0.77,1.39,2.03,2.67,3.33,3.98,4.65,5.27,5.92,6.58,7.23,7.86,8.5,9.12,9.76,10.43,11.07,11.73,12.38,13.02,13.7,14.39,15.09,15.77];
+  // 小鼓(弱拍) 相邻大鼓内 5 等分
+  const WEAK = (() => {
+    const w: number[] = [];
+    for (let i = 0; i < STRONG.length - 1; i++) {
+      const a = STRONG[i], b = STRONG[i + 1], gap = b - a;
+      for (let k = 1; k <= 4; k++) w.push(+(a + gap * k / 5).toFixed(2));
+    }
+    return w;
+  })();
+  const LEAD = 0.06;          // 提前量 (抵消音频输出→人眼感知延迟)
+  const FLASH_START = 2.62;   // 0-2.62s 只闪小鼓, 此点后才允许大鼓闪烁
+  const BREATH_START = 12.83; // 收尾后切呼吸灯, 不再跟拍 (音乐播完继续呼吸灯)
+
+  let flashTimer: ReturnType<typeof setInterval> | null = null;
+  let breathOn = false;
+
+  function hit(t: number, strongOk: boolean): 's' | 'w' | null {
+    const tt = t + LEAD;
+    if (strongOk) {
+      for (let j = 0; j < STRONG.length; j++) {
+        if (tt >= STRONG[j] && tt <= STRONG[j] + 0.11) return 's';
+        if (STRONG[j] > tt) break;
+      }
+    }
+    for (let k = 0; k < WEAK.length; k++) {
+      if (tt >= WEAK[k] && tt <= WEAK[k] + 0.095) return 'w';
+      if (WEAK[k] > tt) break;
+    }
+    return null;
+  }
+
+  // 闪烁用 BGM currentTime 驱动 (经 __introBgm.getTime() 读 newBgm 进度), 与音乐精确同步
+  const getTime = (): number => (getIntroBgm()?.getTime?.() ?? 0);
+
+  function flashLoop(): void {
+    const t = getTime();
+    if (t <= 0) return; // BGM 未起播不闪
+    if (t < BREATH_START) {
+      if (breathOn) breathOn = false;
+      const h = hit(t, t >= FLASH_START);
+      heroes.forEach((el) => {
+        el.classList.remove('f-s', 'f-w', 'breathe');
+        if (h === 's') el.classList.add('f-s');
+        else if (h === 'w') el.classList.add('f-w');
+      });
+      smoke?.classList.toggle('boom', h === 's');
+    } else {
+      if (!breathOn) {
+        heroes.forEach((el) => { el.classList.remove('f-s', 'f-w'); el.classList.add('breathe'); });
+        smoke?.classList.remove('boom');
+        breathOn = true;
+      }
+    }
+  }
+
+  // 入场动画 + 节拍闪烁与音乐同步: 由 initEntry 在 BGM 起播(content 显示)时派发的 intro-ready 触发,
+  // 使 .play(入场) 与 BGM currentTime(闪烁) 从同一时刻对齐 (对齐 Demo J「点击播放」同刻 start)。
+  // 「开始游戏」按钮只进大厅(冒泡到 #intro → playIntro.onEnter), 不再绑定入场/闪烁。
+  const newContent = document.getElementById('intro-content');
+  const beginPlay = (): void => {
+    newContent?.classList.add('play');
+    if (flashTimer) clearInterval(flashTimer);
+    flashTimer = setInterval(flashLoop, 30);
+  };
+  newContent?.addEventListener('intro-ready', beginPlay);
+
+  // v0.74 烟雾已改为纯 CSS 渐变雾(无 video 元素), 不再需要 JS crossfade; 保留 smoke.boom 大鼓提亮(上方 toggle)
 }
 
 /* ---------- ④ 全屏入口: 点击按钮 → 强制全屏横屏 → 起播音乐 → 加载小圆圈 →
-   就绪后入口渐出 → 缓冲黑屏(开场黑幕) → 片头动画 ---------- */
+   就绪后入口渐出 → 缓冲黑幕(开场黑幕) → 片头动画 ---------- */
 function initEntry(): void {
   const entry = document.getElementById('intro-entry');
   const content = document.getElementById('intro-content');
@@ -674,6 +875,8 @@ function initEntry(): void {
       // 先显示片头内容: 其开场黑幕(.fade-in)盖住整个画面 → 纯黑缓冲屏
       content.style.display = 'block';
       void content.offsetWidth; // 强制 reflow, 确保黑幕等 CSS 动画从头播放
+      // v0.74 新开场: 音乐起播即派发 intro-ready → 同步入场动画(.play)+节拍闪烁 (对齐 Demo J)
+      content.dispatchEvent(new Event('intro-ready'));
       // 入口层(小圆圈/LOGO/按钮)渐出, 露出下方黑幕
       entry.classList.add('leaving');
       const hideEntry = () => { entry.style.display = 'none'; };
@@ -688,6 +891,7 @@ export function initIntro(): void {
   initParticles();
   initBgm();
   initEntry();
+  if (readIntroStyle() === 'new') initNewIntro();   // v0.74: 新开场 — 节拍闪烁/烟雾crossfade/开始按钮
 }
 
 /**
@@ -710,6 +914,19 @@ export function playIntro(onEnter: () => void): void {
     if (entryEl && entryEl.style.display !== 'none') return; // 入口阶段不响应
     // 进大厅不停音乐: 背景音乐延续至大厅, 真正进入对局 (startMatch) 时才停止
     intro.classList.add('hidden');
+    stopIntroVideo();               // v0.74 进大厅: 停止并脱离烟雾视频交互, 避免大厅/对局还能滑动/触摸控制视频
     onEnter();
   });
+}
+
+/** v0.74 进大厅时清理开场媒体: 停止开场音乐 + 暂停并彻底隐藏烟雾视频(含原生控件残留) */
+function stopIntroVideo(): void {
+  getIntroBgm()?.stop();   // 进大厅即停开场音乐 (用户: "进大厅音乐应暂停")
+  introExitToLobby = true; // 抑制随后的 resumeLobbyBgm/fadeToLobby 重播(否则进大厅音乐又会响)
+  document.querySelectorAll<HTMLVideoElement>('.new-smoke video').forEach((v) => {
+    v.pause();
+    v.style.display = 'none';            // 视频本身隐藏, 不残留"三个小球"视频控件
+  });
+  const intro = document.getElementById('intro');
+  if (intro) intro.style.display = 'none';  // 双保险: 强制隐藏 intro 宿主, 杜绝任何控件/触摸残留
 }
