@@ -45,19 +45,20 @@ export class Camera {
     this.apply(this.viewport);
   }
 
-  /** 每帧更新 (渲染线程调用) */
-  update(viewport: Rectangle): void {
+  /** 每帧更新 (渲染线程调用; dt=真实帧间隔秒, 默认 1/60 兼容旧调用) */
+  update(viewport: Rectangle, dt: number = 1 / 60): void {
     this.viewport = viewport;
 
-    // 平滑插值朝目标移动
-    this.x += (this.targetX - this.x) * this.smoothing;
-    this.y += (this.targetY - this.y) * this.smoothing;
+    // 平滑插值朝目标移动 (按真实帧间隔换算, 高刷屏上跟随速度与 60Hz 一致)
+    const k = 1 - Math.pow(1 - this.smoothing, dt * 60);
+    this.x += (this.targetX - this.x) * k;
+    this.y += (this.targetY - this.y) * k;
 
     // 震动偏移: 随机抖动, 随剩余时间线性衰减
     let ox = 0;
     let oy = 0;
     if (this.shakeTime > 0) {
-      this.shakeTime -= 1 / 60;
+      this.shakeTime -= dt;
       const k = Math.max(0, this.shakeTime / this.shakeDur);
       ox = (Math.random() * 2 - 1) * this.shakeMag * k;
       oy = (Math.random() * 2 - 1) * this.shakeMag * k;

@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '1.3.41';
+export const CURRENT_VERSION = '1.3.42';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,16 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '1.3.42',
+    title: '对局流畅度修复',
+    items: [
+      '修复对局内移动一卡一顿：去掉渲染帧率的 60 帧硬锁，高刷屏手机上不再出现 11ms/22ms 交替掉帧，对局画面跟随屏幕刷新率',
+      '模拟逻辑仍固定 60Hz 运行，镜头跟随、受击白闪与位移回弹、技能粒子特效改为按真实帧间隔推进，高刷屏上速度不会翻倍',
+      '对局中血条与护盾条只在数值变化时重绘（血量不变时不再每帧重建图形），无粒子时不再每帧重建空特效层',
+      '比分与倒计时文字仅在内容变化时更新，减少对局内主线程与 GPU 的无效开销',
+    ],
+  },
   {
     version: '1.3.41',
     title: '界面统一与商城重做',

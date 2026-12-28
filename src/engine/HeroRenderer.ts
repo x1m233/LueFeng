@@ -38,6 +38,10 @@ export class HeroRenderer {
   private pushY = 0;
   private pushTimer = 0;
   private pushDur = 1;
+  /** 血条/护盾脏检查缓存 — 避免每帧 clear+重绘 Graphics 造成主线程/GPU 缓冲抖动 */
+  private lastHpRatio = -1;
+  private lastHpColor = -1;
+  private lastShieldKey = '';
 
   constructor(hero: Hero, isSelf = false) {
     this.hero = hero;
@@ -145,13 +149,13 @@ export class HeroRenderer {
     }
   }
 
-  /** 渲染更新 (每帧调用) */
-  update(pos: Vec2): void {
+  /** 渲染更新 (每帧调用; dt=真实帧间隔秒, 默认 1/60 兼容旧调用) */
+  update(pos: Vec2, dt: number = 1 / 60): void {
     // 受击位移反馈: 位移先快后慢弹回 (easeOutQuad 衰减), 纯渲染偏移不动逻辑位置
     let ox = 0;
     let oy = 0;
     if (this.pushTimer > 0) {
-      this.pushTimer -= 1 / 60;
+      this.pushTimer -= dt;
       const k = Math.max(0, this.pushTimer / this.pushDur);
       const e = k * k; // easeOutQuad: 受击瞬间位移最大, 随后快速回弹
       ox = this.pushX * e;
@@ -162,30 +166,49 @@ export class HeroRenderer {
 
     // 受击白闪: 闪白后快速淡出
     if (this.flashTimer > 0) {
-      this.flashTimer -= 1 / 60;
+      this.flashTimer -= dt;
       this.flashGfx.visible = true;
       this.flashGfx.alpha = Math.max(0, this.flashTimer / 0.16) * 0.85;
     } else {
       this.flashGfx.visible = false;
     }
 
-    // 血条 (还原 60 版: 每帧重绘)
+    // 血条 (v1.3.42 脏检查: 血量 0.1% 内变化不重绘; 走路时 HP 不变 → 零 Graphics 重建)
     const ratio = this.hero.hpRatio;
-    this.hpBar.clear();
-    if (ratio > 0) {
+    if (Math.abs(ratio - this.lastHpRatio) > 0.001 || this.hpBar.visible !== (ratio > 0)) {
+      this.lastHpRatio = ratio;
+      this.hpBar.clear();
+      if (ratio > 0) {
+        const hpColor = ratio > 0.5 ? Theme.color.hpHigh.pixi : ratio > 0.25 ? Theme.color.hpMid.pixi : Theme.color.hpLow.pixi;
+        this.lastHpColor = hpColor;
+        this.hpBar.roundRect(-25, -38, 50 * ratio, 5, 2).fill(hpColor);
+        this.hpBar.visible = true;
+      } else {
+        this.hpBar.visible = false;
+      }
+    } else if (ratio > 0) {
+      // 颜色跨档但比例变化极小 (0.25/0.5 边界) 时也重绘
       const hpColor = ratio > 0.5 ? Theme.color.hpHigh.pixi : ratio > 0.25 ? Theme.color.hpMid.pixi : Theme.color.hpLow.pixi;
-      this.hpBar.roundRect(-25, -38, 50 * ratio, 5, 2).fill(hpColor);
+      if (hpColor !== this.lastHpColor) {
+        this.lastHpColor = hpColor;
+        this.hpBar.clear();
+        this.hpBar.roundRect(-25, -38, 50 * ratio, 5, 2).fill(hpColor);
+      }
     }
 
-    // v0.51.0: 护盾条 (还原 60 版: 每帧重绘)
+    // v0.51.0: 护盾条 (v1.3.42 脏检查: 无护盾/比例不变不重绘)
     const shieldActive = this.hero.shield > 0 && this.hero.isAlive;
-    this.shieldBar.clear();
-    if (shieldActive) {
-      const shieldRatio = Math.min(1, this.hero.shield / this.hero.shieldMax);
-      // 护盾底色 (暗绿框)
-      this.shieldBar.roundRect(-25, -32, 50, 3, 1).fill({ color: 0x1a3a1a, alpha: 0.8 });
-      // 护盾填充 (亮绿, 与血条同步递减)
-      this.shieldBar.roundRect(-25, -32, 50 * shieldRatio, 3, 1).fill({ color: 0x60e060, alpha: 0.95 });
+    const shieldRatio = shieldActive ? Math.min(1, this.hero.shield / this.hero.shieldMax) : 0;
+    const shieldKey = shieldActive ? shieldRatio.toFixed(3) : '';
+    if (shieldKey !== this.lastShieldKey) {
+      this.lastShieldKey = shieldKey;
+      this.shieldBar.clear();
+      if (shieldActive) {
+        // 护盾底色 (暗绿框)
+        this.shieldBar.roundRect(-25, -32, 50, 3, 1).fill({ color: 0x1a3a1a, alpha: 0.8 });
+        // 护盾填充 (亮绿, 与血条同步递减)
+        this.shieldBar.roundRect(-25, -32, 50 * shieldRatio, 3, 1).fill({ color: 0x60e060, alpha: 0.95 });
+      }
     }
 
     // v0.51.0: 无敌状态环 (复活 2 秒, 金色脉冲闪烁 + 移速加成可视)

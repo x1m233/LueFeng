@@ -84,6 +84,8 @@ export interface MatchEnv1v1 {
   lastCd: number;
   introGoPlayed: boolean;
   frameErrShown: boolean;
+  /** v1.3.42: 倒计时文字低血量红色状态缓存 (避免每 tick 重复写 Text style) */
+  _timerLow?: boolean;
 }
 
 /** 2v2 对局上下文: 原 startMatch2v2 闭包变量的聚合 */

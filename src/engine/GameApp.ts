@@ -30,8 +30,10 @@ export class GameApp {
       antialias: quality.tier !== 'low',
       powerPreference: 'high-performance',
     });
-    // 帧率上限按画质档位设定 (PixiJS v8 用 ticker.maxFPS) — 还原 60 版锁帧机制
-    app.ticker.maxFPS = quality.targetFPS;
+    // 不设 ticker.maxFPS 锁帧: PixiJS v8 的 maxFPS 用 `|0` 截断时间戳做跳帧判断,
+    // 在 90Hz/144Hz 屏上会让回调间隔变成 11/22ms、13.9/20.8ms 交替 → 移动一卡一顿。
+    // 渲染跟随屏幕刷新率, 模拟仍由 FixedTimestepLoop 固定 60Hz + alpha 插值保证一致。
+    app.ticker.maxFPS = 0;
 
     const world = new Container();
     world.sortableChildren = true; // 按 z-index 自动排序

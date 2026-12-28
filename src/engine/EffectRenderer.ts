@@ -449,20 +449,23 @@ export class EffectRenderer {
   /** 每帧更新 (渲染线程调用) */
   update(dt: number): void {
     // 粒子: 更新 + 共享 Graphics 单次重画 (逻辑数组, 不逐粒子建对象)
-    this.particleGfx.clear();
-    for (let i = this.particles.length - 1; i >= 0; i--) {
-      const p = this.particles[i];
-      p.life -= dt;
-      if (p.life <= 0) {
-        this.particles.splice(i, 1);
-        continue;
+    // v1.3.42: 无粒子时不 clear 空 Graphics (走位/空场每帧重建空缓冲毫无意义)
+    if (this.particles.length > 0) {
+      this.particleGfx.clear();
+      for (let i = this.particles.length - 1; i >= 0; i--) {
+        const p = this.particles[i];
+        p.life -= dt;
+        if (p.life <= 0) {
+          this.particles.splice(i, 1);
+          continue;
+        }
+        p.x += p.vx * dt * 60;
+        p.y += p.vy * dt * 60;
+        p.vx *= Math.pow(0.96, dt * 60);
+        p.vy *= Math.pow(0.96, dt * 60);
+        const alpha = Math.min(1, p.life / (p.maxLife * 0.5)); // 后半段淡出
+        this.particleGfx.circle(p.x, p.y, p.size).fill({ color: p.color, alpha });
       }
-      p.x += p.vx * dt * 60;
-      p.y += p.vy * dt * 60;
-      p.vx *= 0.96;
-      p.vy *= 0.96;
-      const alpha = Math.min(1, p.life / (p.maxLife * 0.5)); // 后半段淡出
-      this.particleGfx.circle(p.x, p.y, p.size).fill({ color: p.color, alpha });
     }
 
     for (let i = this.active.length - 1; i >= 0; i--) {

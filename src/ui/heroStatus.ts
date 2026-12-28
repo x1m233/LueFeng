@@ -30,7 +30,7 @@ const SHIELD_R = 21; // 护盾外圈半径
 const SHIELD_W = 2;
 
 /** 顶部英雄状态栏: 头像 + 名字 + 环形血量 + ‖数值 + 护盾 */
-export function createHeroStatus(hero: Hero, isSelf = false): { container: Container; update: () => void } {
+export function createHeroStatus(hero: Hero, isSelf = false): { container: Container; update: (dt?: number) => void } {
   const container = new Container();
   // v1.3.13 英雄专属色替代阵营蓝红 (用户拍板)
   const heroColor = hero.def.color;
@@ -93,7 +93,7 @@ export function createHeroStatus(hero: Hero, isSelf = false): { container: Conta
     g.arc(CX, CY, r, a0, a0 + Math.PI * 2 * ratio).stroke({ width: w, color, alpha });
   };
 
-  const update = (): void => {
+  const update = (dt: number = 1 / 60): void => {
     const ratio = hero.hpRatio;
     const color = hpColor(ratio);
     // 扣血/加血检测 (基于上一帧真实值)
@@ -115,7 +115,7 @@ export function createHeroStatus(hero: Hero, isSelf = false): { container: Conta
     // 白环延迟回填 (脏检查量化 2%)
     if (ghostRatio >= 0) {
       if (ghostTimer > 0) {
-        ghostTimer -= 1 / 60;
+        ghostTimer -= dt;
         const k = Math.max(0, ghostTimer / 0.4);
         ghostRatio = ratio + (ghostRatio - ratio) * k;
         if (ghostRatio <= ratio + 0.001) ghostRatio = -1;

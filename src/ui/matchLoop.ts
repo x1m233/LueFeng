@@ -93,15 +93,21 @@ export function matchTick1v1(env: MatchEnv1v1, dt: number): void {
 
   // 比分与倒计时 (每帧从快照刷新; 对象可能已随 cleanupMatch 销毁, 判空防异常)
   if (!env.scoreText.destroyed) {
-    env.scoreText.text = `${env.sim.playerKills} : ${env.sim.enemyKills}`;
+    const sStr = `${env.sim.playerKills} : ${env.sim.enemyKills}`;
+    if (env.scoreText.text !== sStr) env.scoreText.text = sStr;
   }
   const rem = env.sim.timeLeft;
   if (!env.timerText.destroyed) {
     const m = Math.floor(rem / 60);
     const s = Math.floor(rem % 60);
-    env.timerText.text = `${m}:${s.toString().padStart(2, '0')}`;
+    const tStr = `${m}:${s.toString().padStart(2, '0')}`;
+    if (env.timerText.text !== tStr) env.timerText.text = tStr;
     if (env.timerText.style) {
-      env.timerText.style.fill = rem < 60 ? Theme.color.danger.pixi : Theme.color.textSecondary.pixi;
+      const low = rem < 60;
+      if (env._timerLow !== low) {
+        env._timerLow = low;
+        env.timerText.style.fill = low ? Theme.color.danger.pixi : Theme.color.textSecondary.pixi;
+      }
     }
   }
 
@@ -140,8 +146,8 @@ export function matchTick1v1(env: MatchEnv1v1, dt: number): void {
   input.clearTriggers();
 }
 
-/** 1v1 render: 入场横幅/插值位置/召唤物/特效/血包/状态栏/摄像机 */
-export function matchRender1v1(env: MatchEnv1v1, alpha: number): void {
+/** 1v1 render: 入场横幅/插值位置/召唤物/特效/血包/状态栏/摄像机 (dt=真实帧间隔秒) */
+export function matchRender1v1(env: MatchEnv1v1, alpha: number, dt: number = 1 / 60): void {
   // 入场动画 UI: 对阵横幅淡入淡出 + 3-2-1 倒计时 + 开始!
   if (env.introTimer < env.INTRO_END) {
     env.vsText.x = gameApp.screen.width / 2;
@@ -193,8 +199,8 @@ export function matchRender1v1(env: MatchEnv1v1, alpha: number): void {
   const ex = pe ? pe.x : env.enemyHero.prevPos.x + (env.enemyHero.pos.x - env.enemyHero.prevPos.x) * alpha;
   const ey = pe ? pe.y : env.enemyHero.prevPos.y + (env.enemyHero.pos.y - env.enemyHero.prevPos.y) * alpha;
 
-  env.playerRenderer.update({ x: px, y: py });
-  env.enemyRenderer.update({ x: ex, y: ey });
+  env.playerRenderer.update({ x: px, y: py }, dt);
+  env.enemyRenderer.update({ x: ex, y: ey }, dt);
 
   // 召唤物渲染 (刘泽中幻术 v0.95.0): 单机=sim 召唤物实体 / 在线=net.summonSnaps 快照镜像 (假身半透明)
   if (env.mode === 'online') {
@@ -219,7 +225,7 @@ export function matchRender1v1(env: MatchEnv1v1, alpha: number): void {
         env.summonRenders.set(m, r);
       }
       r.container.alpha = s.kind === 'decoy' ? 0.5 : 1;
-      r.update(m.pos);
+      r.update(m.pos, dt);
     }
     for (const [m, r] of env.summonRenders) {
       if (!env.summonMirrors.includes(m)) {
@@ -238,7 +244,7 @@ export function matchRender1v1(env: MatchEnv1v1, alpha: number): void {
         env.summonRenders.set(s.hero, r);
       }
       r.container.alpha = s.kind === 'decoy' ? 0.5 : 1;
-      r.update(s.hero.pos);
+      r.update(s.hero.pos, dt);
     }
     for (const [h, r] of env.summonRenders) {
       if (!simSummons.some((s) => s.hero === h)) {
@@ -248,8 +254,8 @@ export function matchRender1v1(env: MatchEnv1v1, alpha: number): void {
     }
   }
 
-  // 技能特效更新
-  env.effectRenderer.update(1 / 60);
+  // 技能特效更新 (按真实帧间隔推进)
+  env.effectRenderer.update(dt);
 
   // 血包地面图标同步 (数据源: 驱动快照)
   syncPickupLayer(env.pickupLayer, env.sim.pickups);
@@ -257,10 +263,10 @@ export function matchRender1v1(env: MatchEnv1v1, alpha: number): void {
   // 顶部状态栏 (受全局安全区影响: 靠边元素内移)
   env.playerStatus.container.x = 10 + env.safe;
   env.playerStatus.container.y = 10 + env.safe;
-  env.playerStatus.update();
+  env.playerStatus.update(dt);
   env.enemyStatus.container.x = gameApp.screen.width - 150 - env.safe;
   env.enemyStatus.container.y = 10 + env.safe;
-  env.enemyStatus.update();
+  env.enemyStatus.update(dt);
 
   // 比分保持居中 (安全区使其下移，避开顶部刘海)
   env.scoreText.x = gameApp.screen.width / 2;
@@ -277,7 +283,7 @@ export function matchRender1v1(env: MatchEnv1v1, alpha: number): void {
   // 摄像机跟随玩家 (终结演出期间: 推近锁定击杀者 / 回位)
   if (isFinisherActive()) finisherCamera(env.camera);
   else env.camera.follow({ x: px, y: py });
-  env.camera.update(gameApp.screen);
+  env.camera.update(gameApp.screen, dt);
   env.camera.applyToWorld(gameApp.world);
 }
 
@@ -297,7 +303,7 @@ export function createMatchLoop1v1(env: MatchEnv1v1): FixedTimestepLoop {
     {
       tick: (dt) => matchTick1v1(env, dt),
     },
-    (alpha) => matchRender1v1(env, alpha),
+    (alpha, dt) => matchRender1v1(env, alpha, dt),
     (err) => matchErr1v1(env, err),
   );
   return loop;
@@ -373,14 +379,14 @@ export function matchTick2v2(env: MatchEnv2v2, dt: number): void {
   input.clearTriggers();
 }
 
-/** 2v2 render: 4 英雄插值/召唤物/特效/血包/状态栏/摄像机 */
-export function matchRender2v2(env: MatchEnv2v2, _alpha: number): void {
+/** 2v2 render: 4 英雄插值/召唤物/特效/血包/状态栏/摄像机 (dt=真实帧间隔秒) */
+export function matchRender2v2(env: MatchEnv2v2, _alpha: number, dt: number = 1 / 60): void {
   // 4 英雄渲染 (v0.94.5-fix: 走 NetMatch.renderInterp 快照缓冲插值, 消除走路 PPT)
   let myIp: { x: number; y: number } | null = null;
   env.teamHeroes.forEach((h, i) => {
     const ip = env.net.renderInterp(h);
     if (i === env.net.meIndex) myIp = ip;
-    env.renderers[i].update({ x: ip.x, y: ip.y });
+    env.renderers[i].update({ x: ip.x, y: ip.y }, dt);
   });
   // 召唤物渲染 (刘泽中幻术 v0.95.0): 对齐快照 (镜像位置/血量/状态 + renderer; 假身半透明)
   const snaps = env.net.summonSnaps;
@@ -406,16 +412,16 @@ export function matchRender2v2(env: MatchEnv2v2, _alpha: number): void {
     m.facing = s.facing;
     m.hp = s.hp;
     env.summonRenders[i].container.alpha = s.kind === 'decoy' ? 0.5 : 1;
-    env.summonRenders[i].update(m.pos);
+    env.summonRenders[i].update(m.pos, dt);
   }
-  env.effectRenderer.update(1 / 60);
+  env.effectRenderer.update(dt);
   syncPickupLayer(env.pickupLayer, env.net.pickups);
-  env.hud2.statuses.forEach((st) => st.update());
+  env.hud2.statuses.forEach((st) => st.update(dt));
   env.hudButtons.update();
   if (isFinisherActive()) finisherCamera(env.camera);
   // v0.99.1: 摄像机跟随插值位置 (此前跟硬切镜像 env.myHero.pos → 整屏每 31ms 跳一次 = 两人走路瞬移)
   else env.camera.follow(myIp ?? env.myHero.pos);
-  env.camera.update(gameApp.screen);
+  env.camera.update(gameApp.screen, dt);
   env.camera.applyToWorld(gameApp.world);
   // 击杀 toast + 飘字 + 操作提示 (v0.80.0 共享系统 update)
   env.toasts.update();
@@ -439,7 +445,7 @@ export function createMatchLoop2v2(env: MatchEnv2v2): FixedTimestepLoop {
     {
       tick: (dt) => matchTick2v2(env, dt),
     },
-    (alpha) => matchRender2v2(env, alpha),
+    (alpha, dt) => matchRender2v2(env, alpha, dt),
     (err) => matchErr2v2(env, err),
   );
   return loop;

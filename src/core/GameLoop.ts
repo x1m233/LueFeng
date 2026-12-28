@@ -28,7 +28,7 @@ export class FixedTimestepLoop {
 
   constructor(
     private readonly sim: Simulatable,
-    private readonly onRender: (alpha: number) => void,
+    private readonly onRender: (alpha: number, dt: number) => void,
     private readonly onFrameError?: (err: unknown) => void,
   ) {}
 
@@ -91,8 +91,10 @@ export class FixedTimestepLoop {
     }
 
     // 渲染 (即使 tick 异常也执行, 画面保持更新不冻结; 跟随屏幕刷新率, 不再锁 60fps)
+    // renderDt: 本帧真实间隔(秒, 上限 50ms) — 渲染层动画/特效必须按真实时间推进,
+    // 否则在 90/120/144Hz 屏幕上用固定 1/60 会让特效与镜头速度翻倍
     try {
-      this.onRender(this.alpha);
+      this.onRender(this.alpha, Math.min(0.05, frameTime / 1000));
     } catch (err) {
       console.error('[game-loop] render 异常已跳过 (防卡死):', err);
       this.onFrameError?.(err);

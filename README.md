@@ -6,7 +6,7 @@
 
 **浏览器里打的 2D MOBA —— 1v1 / 2v2，服务端权威模拟，打开网页就能开团。**
 
-<img src="https://img.shields.io/badge/版本-1.3.38-c8102e?style=flat-square" alt="version" />
+<img src="https://img.shields.io/badge/版本-1.3.42-c8102e?style=flat-square" alt="version" />
 <img src="https://img.shields.io/badge/客户端-TypeScript%20%2B%20PixiJS%208-3178c6?style=flat-square" alt="client" />
 <img src="https://img.shields.io/badge/服务端-Node%20%2B%20WebSocket%20%2B%20SQLite-3c873a?style=flat-square" alt="server" />
 <img src="https://img.shields.io/badge/对战-1v1%20%2F%202v2-1f1f1f?style=flat-square" alt="mode" />
@@ -188,12 +188,13 @@ CI：`.github/workflows/ci.yml` 在 push / PR 到 `main` 时用 Node 22 跑 `npm
 
 ## 版本
 
-当前 **1.3.41**。完整玩家向更新记录见 [`src/config/changelog.ts`](src/config/changelog.ts)（230+ 条，从 v0.1.0 起）。
+当前 **1.3.42**。完整玩家向更新记录见 [`src/config/changelog.ts`](src/config/changelog.ts)（230+ 条，从 v0.1.0 起）。
 
 最近几次：
 
 | 版本 | 内容 |
 |---|---|
+| 1.3.42 | 对局流畅度修复：去掉 Pixi `maxFPS=60` 硬锁（90/120/144Hz 高刷屏不再 11/22ms 交替掉帧），渲染层动画改按真实帧间隔推进，血条/护盾/粒子/比分文字加脏检查 |
 | 1.3.41 | 界面统一（`src/ui/unify.css`）：个人中心/商城/好友/设置同款外壳、侧栏、卡片、货币图标；商城重构为左分类 + 余额 + 英雄卡网格 |
 | 1.3.40 | 单机/联机 1v1 编排统一到 `Match1v1`；被动/技能/掩体/断崖峡谷 6 条缺陷修复（1.3.39 一并生效） |
 | 1.3.39 | 英雄被动与战场判定修复（不屈/噬血/破军斩斩杀/敌方幻心/2v2 掩体/联机断崖峡谷） |
