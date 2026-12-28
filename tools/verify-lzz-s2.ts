@@ -7,7 +7,8 @@ import { createStandardMap } from '../src/core/MapDef';
 
 const map = createStandardMap();
 const player = new Hero(HEROES.liuzezhong, 'blue', map.blueSpawn);
-const match = new TSMatch({ playerId: 'liuzezhong', mapId: 'standard', difficulty: 'normal' }, player);
+// trainingDummy: 关掉 AI, 消除随机干扰 (原先偶发: AI 击杀玩家→死亡期间不回充, 第 6 步假红)
+const match = new TSMatch({ playerId: 'liuzezhong', mapId: 'standard', difficulty: 'normal', trainingDummy: true, enemyHeroId: 'wuxiaojun' }, player);
 
 // 1) 先向右移动 (记录最后移动方向=右)
 const x0 = player.pos.x, y0 = player.pos.y;
@@ -57,3 +58,4 @@ console.log('6. 逐格回充(每4s+1):', c4 === c0 + 1 && c8 === c0 + 2 ? `✓(0
 const ok = movedRight && decoy1 && escapedRight && escapedDown && chargesAfter3 < chargesAfter1 && dash3 && !can4 && c4 === c0 + 1 && c8 === c0 + 2;
 console.log(ok ? '✓ 二技能新机制全部正常' : '✗ 异常');
 process.exit(ok ? 0 : 1);
+

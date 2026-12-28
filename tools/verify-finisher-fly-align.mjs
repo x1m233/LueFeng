@@ -2,10 +2,12 @@
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-const ROOT = 'E:\\掠锋\\game-主线';
+// 仓库根 = 本脚本所在 tools/ 的上一级 (不再硬编码旧仓库路径); 依赖 dist/ 已构建
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = 9394;
 const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.json': 'application/json', '.png': 'image/png', '.mp3': 'audio/mpeg' };

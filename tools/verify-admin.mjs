@@ -1,11 +1,12 @@
 // uid 系统 + 管理后台冒烟 (v1.1.0, 集成者): 自拉起临时服 5558/5567, 全流程回归 (本地起服 5558 + 临时 DB + 管理端口 5567)
 import { spawn } from 'node:child_process';
 import { mkdirSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { join, dirname, resolve } from 'node:path';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-const SERVER = 'E:/掠锋/game-主线/server';
+// 仓库根 = 本脚本所在 tools/ 的上一级 (不再硬编码旧仓库路径)
+const SERVER = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'server');
 const TMP = process.env.TEMP + '\\g60-admin-smoke-' + Date.now();
 mkdirSync(TMP, { recursive: true });
 process.env.AUTH_DB_PATH = join(TMP, 'users.db');

@@ -4,10 +4,12 @@
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { readFile, stat, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-const ROOT = 'E:\\\\掠锋\\\\game-主线';
+// 仓库根 = 本脚本所在 tools/ 的上一级 (不再硬编码旧仓库路径); 依赖 dist/ 已构建
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = 9392;
 const CHROME = 'C:\\\\Program Files\\\\Google\\\\Chrome\\\\Application\\\\chrome.exe';
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.json': 'application/json', '.png': 'image/png' };
@@ -70,8 +72,8 @@ sock.onmessage = ((orig) => (e) => {
 
 const shot = async (file) => {
   const s = await send('Page.captureScreenshot', { format: 'png' });
-  await writeFile('E:\\\\掠锋\\\\' + file, Buffer.from(s.result.data, 'base64'));
-  console.log('截图已保存:', 'E:\\\\掠锋\\\\' + file);
+  await writeFile(join(ROOT, 'tools', file), Buffer.from(s.result.data, 'base64'));
+  console.log('截图已保存:', join(ROOT, 'tools', file));
 };
 
 const FAILS = [];

@@ -137,12 +137,31 @@ npm run dev          # tsx watch，游戏 5555 / 后台 5566
 npm run build        # tsc + vite build + 写入 version.json
 ```
 
-赛季结算单测（35 项）：
+## 测试
+
+仓库根目录（或用 `cd server && npm test`）一条命令跑全部单元/特征测试：
 
 ```bash
-cd server
-npx tsx test-season.ts
+npm test          # 7 个套件：赛季结算 / 迁移 / Hero / 技能 / 地图 / TeamSim 2v2 / MatchSim↔TSMatch 对照
+npm run test:all  # 再加上 tools 里 4 个确定性冒烟脚本
 ```
+
+| 套件 | 位置 | 覆盖 |
+|---|---|---|
+| test-season | `server/test-season.ts` | 赛季结算 35 项（含异常回滚） |
+| test-migrate | `server/test-migrate.ts` | 结构化迁移、失败即抛、零 DDL、schema 断言 |
+| test-hero | `server/test-hero.ts` | Hero 属性/移动/普攻/护盾/受伤/治疗/复活/被动 |
+| test-skills | `server/test-skills.ts` | 五英雄技能数值、冷却、充能、召唤物 |
+| test-maps | `server/test-maps.ts` | 四张图、环形边界、掩体推出/LOS、血包刷新 |
+| test-teamsim | `server/test-teamsim.ts` | 2v2 槽位、入场冻结、切换、超时判胜、快照 |
+| test-parity | `server/test-parity.ts` | MatchSim(服务端) 与 TSMatch(单机) 逐帧对照 + 显式差异清单 `DIFFS` |
+
+约定：
+
+- `knownGap` 标记的用例是**已知缺陷**（断言按“正确行为”写，当前故意红并计入已知），修好后会变成 XPASS 提示转正。
+- `test-parity.ts` 里的 `DIFFS` 是两套 1v1 编排的**全部允许差异**（入场冻结、顿帧、血包事件、木桩复位、AI、训练营、敌方幻心、掩体图等）。清单外任何一帧不一致都会红；若要新增差异必须同步写进 `DIFFS`。
+- `tools/verify-*.ts`（respawn / win / summon-hitstop / lzz-s2）是早期端到端冒烟，已挂到 `npm run test:tools`。
+- `tools/verify-auth.mjs`、`verify-admin.mjs`、`verify-profile-tab.mjs` 是 v1.0/v1.1 时代的遗留脚本，断言基于已取消的“游客自动建号”等旧语义，**不在测试入口内**。
 
 ## 部署
 

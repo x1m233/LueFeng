@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "test": "npm --prefix server test",
+    "test:all": "npm --prefix server test && npm --prefix server run test:tools",
     "build": "tsc && vite build && node tools/gen-version.cjs",
     "preview": "vite preview"
   },
@@ -23,3 +25,4 @@
     "vite": "^6.0.7"
   }
 }
+

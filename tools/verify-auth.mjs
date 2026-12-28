@@ -7,15 +7,17 @@ import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const require = createRequire('E:/掠锋/game-主线/server/package.json');
+// 仓库根 = 本脚本所在 tools/ 的上一级 (不再硬编码旧仓库路径)
+const SERVER_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'server');
+const require = createRequire(join(SERVER_DIR, 'package.json'));
 const WebSocket = require('ws');
 const Database = require('better-sqlite3');
 
 const PORT = 5577;
 const URL = `ws://127.0.0.1:${PORT}/ws`;
-const SERVER_DIR = 'E:/掠锋/game-主线/server';
 const DB_PATH = join(mkdtempSync(join(tmpdir(), 'g60-auth-')), 'users.db');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
