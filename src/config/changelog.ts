@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '1.3.39';
+export const CURRENT_VERSION = '1.3.40';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,16 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '1.3.40',
+    title: '1v1 对局逻辑统一',
+    items: [
+      '单机与联机 1v1 改用同一套对局逻辑（此前是两份独立实现）：目标选择、假身/分身骗锁定、技能释放时机两端完全一致',
+      '单机侧：普攻可选中敌方分身/假身（与联机一致），召唤物登场当帧不再被立刻锁定',
+      '单机 AI 对手：释放方向型大招（武小钧大招）改为按住瞄准、松开释放，与玩家操作一致',
+      '训练营、血包、伤害统计等单机玩法保持不变；1.3.39 的英雄被动与技能修复随本版本生效',
+    ],
+  },
   {
     version: '1.3.39',
     title: '被动技能与战场判定修复',

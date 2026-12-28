@@ -104,7 +104,7 @@ flowchart LR
 ```
 game-latest/
 ├── src/                 客户端
-│   ├── core/            对局核心：英雄、匹配、拾取、TS 权威模拟镜像
+│   ├── core/            对局核心：英雄、技能、拾取、召唤物、Match1v1（单机/联机 1v1 共享编排）、TeamSim 2v2、TSMatch 单机适配层
 │   ├── engine/          渲染层：地图、英雄、特效、输入、音效、画质分档
 │   ├── net/             协议 v2、WS 客户端、P2P 主机/加入、断线补报
 │   ├── ui/              44 个界面模块：大厅、选人、HUD、结算、个人中心…
@@ -160,35 +160,37 @@ npm run test:all  # 再加上 tools 里 4 个确定性冒烟脚本
 | test-skills | `server/test-skills.ts` | 五英雄技能数值、冷却、充能、召唤物 |
 | test-maps | `server/test-maps.ts` | 四张图、环形边界、掩体推出/LOS、血包刷新 |
 | test-teamsim | `server/test-teamsim.ts` | 2v2 槽位、入场冻结、切换、超时判胜、快照 |
-| test-parity | `server/test-parity.ts` | MatchSim(服务端) 与 TSMatch(单机) 逐帧对照 + 显式差异清单 `DIFFS` |
+| test-parity | `server/test-parity.ts` | 1v1 编排对照：MatchSim(联机)/TSMatch(单机) 共用 `src/core/Match1v1`，逐帧对照 + 6 条策略差异清单 `DIFFS` + 统一回归 |
 | test-http | `server/test-http.ts` | 真实 http.Server+临时库：8 个 API handler 全链路 + 鉴权错误码 + 静态/gzip/穿越/503 |
 
 约定：
 
 - `knownGap` 标记的用例是**已知缺陷**（断言按“正确行为”写，当前故意红并计入已知），修好后会变成 XPASS 提示转正。
-- `test-parity.ts` 里的 `DIFFS` 是两套 1v1 编排的**全部允许差异**（入场冻结、顿帧、血包事件、木桩复位、AI、训练营、敌方幻心、掩体图等）。清单外任何一帧不一致都会红；若要新增差异必须同步写进 `DIFFS`。
+- `test-parity.ts` 里的 `DIFFS` 是 1v1 两端**全部允许的策略差异**（入场冻结、顿帧、血包事件风格、红方 AI、木桩复位、训练营语义共 6 条）。编排本身只有一份（`src/core/Match1v1.ts`）：`MatchSim` 与 `TSMatch` 只是注入策略的薄适配层；清单外任何一帧不一致都会红；若要新增差异必须同步写进 `DIFFS`。
 - `tools/verify-*.ts`（respawn / win / summon-hitstop / lzz-s2）是早期端到端冒烟，已挂到 `npm run test:tools`。
 - `tools/verify-auth.mjs`、`verify-admin.mjs`、`verify-profile-tab.mjs` 是 v1.0/v1.1 时代的遗留脚本，断言基于已取消的“游客自动建号”等旧语义，**不在测试入口内**。
 
 ## 部署
 
-线上为 Windows + schtasks 守护的 Node 进程，客户端走静态目录：
+线上为 Windows + 单守护进程 + schtasks 的 Node 进程，客户端走静态目录：
 
 1. `npm run build` 产出 `dist/`（含 `version.json`，客户端据此比对版本）
-2. 上传 `dist` → 游戏根目录，`server/src` → 服务端源码
-3. 重启正式服计划任务 `g60restart`，管理后台由 `admin5566` 拉起
+2. 上传 `dist` → 游戏根目录，`server/src` 与 `src/core` → 服务端对应目录（服务端直接 import 共享 core）
+3. 重启 `schtasks /run /tn g60restart`（重启脚本 v2：只杀 5555 监听进程、由唯一守护循环 3s 重拉；`g60check` 每 5 分钟只查不杀），管理后台由 `admin5566` 拉起；运维脚本副本见 `ops/`
 4. 启动时自动执行 DB 迁移（当前 `schema_version=39`）
 
 `tools/ssh-upload/` 提供带完整性校验的上传脚本，scp 失败即中止。
 
 ## 版本
 
-当前 **1.3.38**。完整玩家向更新记录见 [`src/config/changelog.ts`](src/config/changelog.ts)（230+ 条，从 v0.1.0 起）。
+当前 **1.3.40**。完整玩家向更新记录见 [`src/config/changelog.ts`](src/config/changelog.ts)（230+ 条，从 v0.1.0 起）。
 
 最近几次：
 
 | 版本 | 内容 |
 |---|---|
+| 1.3.40 | 单机/联机 1v1 编排统一到 `Match1v1`；被动/技能/掩体/断崖峡谷 6 条缺陷修复（1.3.39 一并生效） |
+| 1.3.39 | 英雄被动与战场判定修复（不屈/噬血/破军斩斩杀/敌方幻心/2v2 掩体/联机断崖峡谷） |
 | 1.3.38 | 赛季结算正式生效：段位重置、钻石奖励、个人中心上季结果 |
 | 1.3.37 | 登录令牌兼容修复 |
 | 1.3.36 | 商城界面风格统一 |

@@ -1,11 +1,12 @@
-// 两套 1v1 编排差异锁定测试 — server/src/sim.ts (MatchSim, 联机权威) vs src/core/TSMatch.ts (单机/训练)
+// 1v1 编排对照测试 — server/src/sim.ts (MatchSim, 联机权威) vs src/core/TSMatch.ts (单机/训练)
 //
-// 背景: 共享内核是 Hero / SkillExecutor / SummonManager / SummonManager / Match / PickupManager, 但 1v1 的"编排"
-// 有两份独立实现 (MatchSim 与 TSMatch)。本文件做两件事:
+// 背景 (2026-12-28 统一): 两套 1v1 编排已合并到共享核心 src/core/Match1v1.ts — MatchSim 与 TSMatch 都只是
+// 策略注入的薄适配层 (introEnd / hitStop / redInput / onPickup / redRespawn / 训练营钩子), 不再有第二份 step 编排。
+// 本文件仍做两件事 (防止后续又改回"一边改一边忘"):
 //   1) 显式差异清单 DIFFS: 每条差异写一条"它确实存在"的测试 — 任何一边被改掉, 这条测试会先红, 逼人更新清单
 //   2) 归一化对照: 对照 harness 只把清单 #1/#2 (入场冻结 / 顿帧) 中和掉, 其余逐帧断言一致:
 //      位置 / 血量 / 护盾 / 冷却 / 增益计时 / 灼烧 / 蓄力 / 击杀 / 胜负 / 血包列表 / 事件序列(语义化)
-//   已知缺陷用 knownGap 标出 (XPASS 即提示转正)。
+//   另有两类用例: "统一回归" (原差异项被单一编排抹平后的行为锁定) 与 "修复登记"。
 //
 // 运行: npx tsx test-parity.ts (cwd = server/)
 import { test, section, finish, approx, assert } from './test-util';
@@ -23,16 +24,17 @@ const DT = 1 / 60;
 const INTRO_FRAMES = 186; // TSMatch 无入场冻结; MatchSim 入场冻结 ~3.1s = 186 帧, 第 187 帧起两者同起点
 const EMPTY_INPUT: WasmInput = { moveX: 0, moveY: 0, skill1: false, skill2: false, skillUlt: false, attack: false };
 
-/** 显式差异清单 (审计基线): 两边行为不同且被接受/记录在案的项 */
+/** 显式差异清单 (审计基线): 两边行为不同且被接受/记录在案的项 — 只剩策略注入导致的行为差异 */
 export const DIFFS = [
-  { id: 'intro-freeze', desc: 'MatchSim 前 3.1s (INTRO_END) 冻结、期间不计时不刷血包; TSMatch 无入场冻结, 第 1 帧即可操作' },
-  { id: 'hitstop', desc: 'MatchSim 命中(≥70: 0.06s / <70: 0.035s)冻结推进; TSMatch 无顿帧' },
-  { id: 'pickup-events', desc: '血包治疗: MatchSim 事件 {popup(heal) + pickup}; TSMatch 事件 {skill(kind=heal) + popup(heal)}' },
-  { id: 'enemy-ai', desc: 'TSMatch 敌方由 TeamAI 驱动(可被假身骗走位); MatchSim 红方输入完全来自网络, 无 AI' },
-  { id: 'respawn-dummy', desc: 'TSMatch trainingDummy 木桩被击杀同帧原地复位(不等待复活计时); MatchSim 红方死亡后等待 respawnTimer 再回出生点' },
-  { id: 'training-camp', desc: 'TSMatch trainingCamp: killToWin=MAX、超时不计负、可选无限冷却/木桩; MatchSim 无训练营语义' },
-  { id: 'summon-target-same-frame', desc: '召唤物入场当帧: MatchSim 先选目标再施法, TSMatch 先施法再选目标 (新假身/分身下一帧才被锁定 vs 同帧)' },
-  { id: 'attack-event-empowered', desc: 'MatchSim 的 attack 事件总带 empowered 布尔; TSMatch 仅强化时带 empowered:true (语义一致, 归一化时抹平)' },
+  { id: 'intro-freeze', desc: '联机(MatchSim)前 3.1s (INTRO_END) 冻结、期间不计时不刷血包; 单机(TSMatch)无入场冻结, 第 1 帧即可操作 (策略 introEnd)' },
+  { id: 'hitstop', desc: '联机命中(≥70: 0.06s / <70: 0.035s)冻结推进; 单机无顿帧 (策略 hitStop)' },
+  { id: 'pickup-events', desc: '血包治疗: 联机事件 {popup(heal) + pickup}; 单机事件 {skill(kind=heal) + popup(heal)} (策略 onPickup)' },
+  { id: 'enemy-ai', desc: '单机红方由 TeamAI/木桩空输入驱动(可被假身骗走位); 联机红方输入完全来自网络 (策略 redInput)' },
+  { id: 'respawn-dummy', desc: '单机 trainingDummy 木桩被击杀同帧原地复位(redRespawn=false + afterMatchTick); 联机红方死亡后等待 respawnTimer 再回出生点' },
+  { id: 'training-camp', desc: '单机 trainingCamp: killToWin=MAX、超时不计负、可选无限冷却/木桩; 联机无训练营语义' },
+  // 2026-12 统一编排 (src/core/Match1v1) 后从清单移除:
+  //   summon-target-same-frame — 目标选择时机统一为先选目标再施法 (新召唤物下一帧才被锁定, 双端一致)
+  //   attack-event-empowered — attack 事件统一始终带 empowered 布尔
   // 2026-12 修复后从清单移除: summon-bonus-red (TSMatch 敌方也吃幻心)、canyon-map (MatchSim 改用 createMapById 支持 4 图)
 ] as const;
 
@@ -408,6 +410,42 @@ test('MatchSim 支持 canyon (断崖峡谷): 出生点/掩体/尺寸与 TSMatch 
   syncSteps(p, 1, EMPTY_INPUT, true, 'canyon 推出');
   assert.equal(p.ts.player.pos.y, 380); // 距上边 40 < 距下边 60 → 推上
   assert.equal(p.ms.blue.pos.y, 380);
+});
+
+// ============================================================
+section('统一回归 (原差异项: 召唤物当帧锁定 / attack 事件 empowered 字段)');
+test('统一回归: 刘泽中诱饵假身 — 施放当帧敌方仍锁定本体, 下一帧才切到假身 (双端一致)', () => {
+  const p = makePair('liuzezhong', 'wuxiaojun');
+  // 施放二技能: 假身留在原地 (400,700), 本体因无摇杆方向按面向反方向位移 140 → x=260
+  syncSteps(p, 1, { ...EMPTY_INPUT, skill2: true }, true, '放诱饵');
+  assert.equal(p.ts.summons.list.length, 1, '应生成 1 个假身');
+  assert.equal(p.ts.summons.list[0].kind, 'decoy');
+  assert.equal(p.ts.player.pos.x, 260, '本体按面向反方向位移 140 (400 → 260)');
+  const s0 = p.ts.summons.list[0].hero;
+  // 选目标发生在施法之前 → 当帧 attackTarget 仍指向本体 (pos 为本体 pos 引用), 不是假身
+  assert.notEqual(p.ts.enemy.attackTarget?.pos, s0.pos, '施放当帧敌方不应锁定新假身');
+  assert.notEqual(p.ms.red.attackTarget?.pos, p.ms.summons.list[0].hero.pos, 'MatchSim 同规则');
+  // 下一帧: 假身距敌方更近 → 两端都切到假身
+  syncSteps(p, 1, EMPTY_INPUT, true, '下一帧锁定');
+  assert.equal(p.ts.enemy.attackTarget?.pos, s0.pos, '下一帧敌方锁定假身');
+  assert.equal(p.ms.red.attackTarget?.pos, p.ms.summons.list[0].hero.pos, 'MatchSim 同规则');
+});
+
+test('统一回归: attack 事件两端都始终带 empowered 布尔字段 (普攻为 false)', () => {
+  const p = makePair('wuxiaojun', 'huyufan');
+  place(p.ms.blue, 600, 700); place(p.ms.red, 660, 700);
+  place(p.ts.player, 600, 700); place(p.ts.enemy, 660, 700);
+  const tsEv: WasmEvent[] = [];
+  p.ts.step(DT, { ...EMPTY_INPUT, attack: true }, (e) => tsEv.push(e));
+  p.ms.step(DT, { ...EMPTY_INPUT, attack: true }, { ...EMPTY_INPUT });
+  const ma = p.ms.events.find((e) => e.type === 'attack') as unknown as { empowered?: unknown } | undefined;
+  const ta = tsEv.find((e) => e.type === 'attack') as unknown as { empowered?: unknown } | undefined;
+  assert.ok(ma, 'MatchSim 应发出 attack 事件');
+  assert.ok(ta, 'TSMatch 应发出 attack 事件');
+  assert.equal(typeof ma!.empowered, 'boolean', 'MatchSim attack 事件带 empowered 布尔');
+  assert.equal(typeof ta!.empowered, 'boolean', 'TSMatch attack 事件带 empowered 布尔');
+  assert.equal(ma!.empowered, false);
+  assert.equal(ta!.empowered, false);
 });
 
 finish('test-parity');
