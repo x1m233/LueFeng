@@ -144,24 +144,4 @@
 #profile .pf-btn-solid { background: var(--primary); color: #fff; border-color: transparent; }
 #profile .pf-btn-danger { color: #ff5c5c; border-color: rgba(255,92,92,0.5); }
 
-/* ---- v1.3.35 商城标签页 — 与个人中心同风格 (红主题 + 右上切角 + 字体语义色) ---- */
-#shop .shop-frame { position: absolute; inset: 0; padding: 58px 16px 14px; min-height: 0; overflow-y: auto; }
-#shop .shop-inner { width: 100%; max-width: 600px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
-#shop .shop-head { display: flex; flex-direction: column; gap: 2px; padding-left: 10px; border-left: 4px solid var(--primary); }
-#shop .shop-title { font-family: var(--font-heading); font-weight: 900; font-size: 1.05rem; letter-spacing: 0.14em; color: var(--text-primary); }
-#shop .shop-sub { font-family: var(--font-data); font-size: 0.62rem; color: var(--text-secondary); }
-#shop .shop-balance { display: flex; gap: 12px; }
-#shop .shop-bal { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 12px 8px; background: rgba(var(--text-muted-rgb), 0.06); border: 1px solid var(--border); clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%); font-family: var(--font-data); }
-#shop .shop-bal b { font-size: 1.3rem; font-weight: 800; }
-#shop .shop-bal.gold b { color: #ffd15c; } #shop .shop-bal.gem b { color: #58c4ff; }
-#shop .shop-bal .cur { font-size: 0.6rem; color: var(--text-secondary); }
-#shop .shop-list { display: flex; flex-direction: column; gap: 8px; }
-#shop .shop-row { display: flex; align-items: center; gap: 12px; padding: 11px 12px; background: rgba(var(--text-muted-rgb), 0.05); border: 1px solid var(--border); clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%); }
-#shop .shop-row img { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; border: 1px solid var(--border); flex: none; }
-#shop .shop-row-info { flex: 1; min-width: 0; }
-#shop .shop-row-name { font-family: var(--font-heading); font-weight: 700; font-size: 0.85rem; color: var(--text-primary); }
-#shop .shop-row-state { font-family: var(--font-data); font-size: 0.62rem; margin-top: 2px; }
-#shop .shop-row-state.owned { color: #4ade80; } #shop .shop-row-state.price { color: #ffd15c; } #shop .shop-row-state.free { color: var(--text-secondary); }
-#shop .shop-buy { padding: 8px 18px; font-family: var(--font-heading); font-weight: 800; font-size: 0.72rem; letter-spacing: 0.08em; color: #fff; background: var(--primary); border: none; cursor: pointer; clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%); }
-#shop .shop-buy:disabled { background: rgba(var(--text-muted-rgb), 0.14); color: var(--text-secondary); cursor: default; }
-#shop .shop-hint { font-family: var(--font-data); font-size: 0.6rem; color: var(--text-secondary); }
+/* ---- 商城标签页 (v1.3.35 引入; v1.3.41 起样式统一收敛到 src/ui/unify.css, 与个人中心同构) ---- */

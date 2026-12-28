@@ -15,6 +15,7 @@ import './ui/training.css';
 import './ui/profile.css'; // 个人中心 (旧个人主页样式, v1.2.8 由 pcenter.css 替代, 保留 base)
 import './ui/pcenter.css'; // 个人中心 (v1.2.8 重置): 左侧菜单 + 仪表盘
 import './ui/friends.css'; // 好友面板 (v1.2.5)
+import './ui/unify.css'; // UI 统一层 (v1.3.41): 页面外壳/侧栏/卡片/语义色 token + 商城重构
 
 import { GameApp } from '@engine/GameApp';
 import { InputManager } from '@engine/Input';

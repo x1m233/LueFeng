@@ -12,7 +12,7 @@ import { resumeLobbyBgm } from './bgm';
 import { playFinisher, showResult2v2, currentMatchCamera, currentTeamHeroes } from './result';
 import { buildThemePicker, refreshThemeSelection, refreshAccountUi } from './settings';
 import { loadAssets, isHeroUnlocked, heroUnlockCost, buyHero } from './assets';
-import { setSavedNickname } from '@ui/account';
+import { setSavedNickname, getToken } from '@ui/account';
 import { clearPendingTraining } from './training';
 import {
   toast, enterFullscreen, currentLoop, startMatch, startMatch2v2,
@@ -99,7 +99,8 @@ export function showOverlay(id: string, visible: boolean): void {
     const profileOn = !document.getElementById('profile')?.classList.contains('hidden');
     const friendsOn = !document.getElementById('friends')?.classList.contains('hidden');
     const shopOn = !document.getElementById('shop')?.classList.contains('hidden');
-    bg.classList.toggle('hidden', !lobbyOn && !profileOn && !friendsOn && !shopOn);
+    const settingsOn = !document.getElementById('settings')?.classList.contains('hidden');
+    bg.classList.toggle('hidden', !lobbyOn && !profileOn && !friendsOn && !shopOn && !settingsOn);
   }
   if (id === 'lobby' && visible) {
     refreshLobby();
@@ -116,47 +117,85 @@ export function setNavTab(active: 'lobby' | 'settings' | 'profile' | 'friends' |
   updateTopbar(active); // 顶部固定状态栏右侧内容跟随界面
 }
 
-/** 商城页 (v1.3.35): 独立标签页 — 余额 + 英雄购买 (复用 /api/shop/buy + heroCostGold) */
+/** 商城页 (v1.3.35 → v1.3.41 重构): 左侧二级菜单(英雄/皮肤/道具) + 右侧余额与英雄卡网格, 与个人中心同构 */
+type ShopTab = 'hero' | 'skin' | 'item';
+let shopTab: ShopTab = 'hero';
+const SHOP_ROLE_NAME: Record<string, string> = { burst: '爆发', sustain: '持续', marksman: '射手', assassin: '刺客', illusion: '魅惑' };
+const SHOP_TAB_META: Record<Exclude<ShopTab, 'hero'>, { icon: string; title: string; desc: string }> = {
+  skin: { icon: '◇', title: '英雄皮肤', desc: '外观上架中，敬请期待' },
+  item: { icon: '▦', title: '道具背包', desc: '道具上架中，敬请期待' },
+};
 function renderShopPage(): void {
   const page = document.getElementById('shop-page');
   if (!page) return;
+  // 侧栏激活态立即同步 (异步拉取资产前)
+  document.querySelectorAll<HTMLElement>('#shop [data-shoptab]').forEach((el) => {
+    el.classList.toggle('on', el.dataset.shoptab === shopTab);
+  });
   void (async () => {
     const assets = await loadAssets(true);
-    const gold = assets?.gold ?? 0;
-    const diamond = assets?.diamond ?? 0;
     const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
-    const rows = Object.values(HEROES).map((h) => {
+    const heroList = Object.values(HEROES);
+    // 余额/解锁统计 (未登录: 余额显示 --, 已解锁只计免费英雄)
+    const ownedCount = heroList.filter((h) => isFreeHero(h.id as HeroId) || (assets ? isHeroUnlocked(h.id as HeroId, assets) : false)).length;
+    const setTxt = (id: string, v: string): void => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    setTxt('shop-gold', assets ? String(assets.gold) : '--');
+    setTxt('shop-diamond', assets ? String(assets.diamond) : '--');
+    setTxt('shop-owned', `${ownedCount} / ${heroList.length}`);
+
+    if (shopTab !== 'hero') {
+      const meta = SHOP_TAB_META[shopTab];
+      page.innerHTML = `
+        <div class="shop-empty">
+          <div class="shop-empty-ic">${meta.icon}</div>
+          <div class="shop-empty-title">${meta.title}</div>
+          <div class="shop-empty-desc">${meta.desc}</div>
+          <div class="shop-empty-sub">当前版本可先在「英雄」中解锁新英雄</div>
+        </div>`;
+      return;
+    }
+
+    const cardHtml = heroList.map((h) => {
       const hid = h.id as HeroId;
       const free = isFreeHero(hid);
-      const owned = free || isHeroUnlocked(hid, assets);
+      // 未登录 (assets=null) 时付费英雄按「未解锁」展示价格, 点击提示先登录 (免费英雄恒解锁)
+      const owned = free || (assets ? isHeroUnlocked(hid, assets) : false);
       const cost = free ? 0 : heroUnlockCost(hid);
-      const stateTxt = free ? '免费' : owned ? '已拥有' : `${cost} 金币`;
-      return { id: hid, name: h.name, free, owned, portrait: h.avatar, stateTxt };
-    });
-    const rowHtml = rows.map((r) => `
-      <div class="shop-row">
-        <img src="${r.portrait.startsWith('/') ? r.portrait : '/' + r.portrait}" alt="">
-        <div class="shop-row-info">
-          <div class="shop-row-name">${esc(r.name)}</div>
-          <div class="shop-row-state ${r.free ? 'free' : r.owned ? 'owned' : 'price'}">${r.stateTxt}</div>
+      const hex = '#' + h.color.toString(16).padStart(6, '0');
+      const avatar = h.avatar.startsWith('/') ? h.avatar : '/' + h.avatar;
+      const role = SHOP_ROLE_NAME[h.role] ?? h.role;
+      const skills = h.skills.slice(0, 3).map((s) => `<span class="shop-skill">${esc(s.name)}</span>`).join('');
+      const priceHtml = free
+        ? '<span class="shop-price is-free">免费解锁</span>'
+        : owned
+          ? '<span class="shop-price is-owned">已拥有</span>'
+          : `<span class="shop-price is-locked"><i class="lf-ic lf-ic-coin"></i><b>${cost.toLocaleString()}</b></span>`;
+      return `
+      <article class="shop-card ${free ? 'is-free' : owned ? 'is-owned' : 'is-locked'}" style="--hero-c:${hex}">
+        <div class="shop-art">
+          <img src="${esc(avatar)}" alt="${esc(h.name)}" draggable="false">
+          <span class="shop-role">${esc(role)}</span>
         </div>
-        <button class="shop-buy" data-hero="${r.id}" ${r.owned ? 'disabled' : ''}>${r.owned ? '已拥有' : '购买'}</button>
-      </div>`).join('');
-    page.innerHTML = `
-      <div class="shop-head">
-        <div class="shop-title">商城</div>
-        <div class="shop-sub">金币购买英雄，免费英雄无条件解锁</div>
-      </div>
-      <div class="shop-balance">
-        <div class="shop-bal gold"><b>${gold}</b><span class="cur">🪙 金币</span></div>
-        <div class="shop-bal gem"><b>${diamond}</b><span class="cur">💠 钻石</span></div>
-      </div>
-      <div class="shop-list">${rowHtml}</div>
-      <div class="shop-hint">皮肤 / 道具上架中，敬请期待</div>
-    `;
-    page.querySelectorAll<HTMLElement>('.shop-buy[data-hero]').forEach((btn) => {
+        <div class="shop-info">
+          <div class="shop-name-row">
+            <span class="shop-name">${esc(h.name)}</span>
+            <span class="shop-title-tag">${esc(h.title)}</span>
+          </div>
+          <div class="shop-desc">${esc(h.counterText)}</div>
+          <div class="shop-skills">${skills}</div>
+          <div class="shop-foot">
+            ${priceHtml}
+            <button class="shop-buy ${owned ? 'is-owned' : ''}" data-hero="${hid}" ${owned ? 'disabled' : ''}>${owned ? '已解锁' : '购买'}</button>
+          </div>
+        </div>
+      </article>`;
+    }).join('');
+    page.innerHTML = `<div class="shop-grid">${cardHtml}</div>`;
+    page.querySelectorAll<HTMLButtonElement>('.shop-buy[data-hero]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const id = btn.dataset.hero as HeroId;
+        if (!getToken()) { toast('请先登录后购买'); return; }
+        btn.disabled = true;
         const res = await buyHero(id);
         if (res === 'ok') toast('购买成功');
         else if (res === 'insufficient') toast('金币不足');
@@ -328,10 +367,14 @@ function setupLobby(): void {
     showOverlay('shop', true);
     renderShopPage();
   });
-  document.getElementById('btn-shop-back')?.addEventListener('click', () => {
-    setNavTab('lobby');
-    showOverlay('shop', false);
-    showOverlay('lobby', true);
+  // 商城左侧二级菜单: 英雄 / 皮肤 / 道具
+  document.querySelectorAll<HTMLElement>('#shop [data-shoptab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const t = btn.dataset.shoptab as ShopTab | undefined;
+      if (!t || t === shopTab) return;
+      shopTab = t;
+      renderShopPage();
+    });
   });
 
   // 大厅"游戏"标签: 设置界面 → backFromSettings; 其余页面型 → 通用互斥收掉回大厅 (1.2.5-fix: 修 data/friends 点游戏tab无反应)

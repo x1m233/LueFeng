@@ -371,7 +371,7 @@
         <button class="pc-side-item on" data-pc="overview"><span class="pc-sicon">◈</span>个人主页</button>
         <button class="pc-side-item" data-pc="stats"><span class="pc-sicon">▤</span>个人数据</button>
         <button class="pc-side-item" data-pc="matches"><span class="pc-sicon">▦</span>比赛记录</button>
-        <button class="pc-side-item" data-pc="leader"><span class="pc-sicon">🏆</span>排行榜</button>
+        <button class="pc-side-item" data-pc="leader"><span class="pc-sicon">♛</span>排行榜</button>
       </nav>
       <!-- 右侧内容区 -->
       <div class="pc-main">
@@ -386,7 +386,7 @@
             </div>
             <div class="pc-ident-right">
               <div class="pc-tier-row">
-                <img id="pc-tier-icon" class="pc-tier-icon" alt="段位" draggable="false">
+                <img id="pc-tier-icon" class="pc-tier-icon" alt="" draggable="false">
                 <div class="pc-tier-name" id="pc-tier">--</div>
               </div>
               <div class="pc-tier-sub" id="pc-tier-sub">--</div>
@@ -402,9 +402,9 @@
           </div>
           <!-- 资产条 (独立一行, 统一徽章) -->
           <div class="pf-assets" id="pf-assets">
-            <span class="pf-asset pf-coin">🪙 <b id="pf-gold">0</b></span>
-            <span class="pf-asset pf-gem">💠 <b id="pf-diamond">0</b></span>
-            <span class="pf-asset pf-owns">英雄 <b id="pf-owns">-</b></span>
+            <span class="pf-asset pf-coin"><i class="lf-ic lf-ic-coin"></i><b id="pf-gold">0</b></span>
+            <span class="pf-asset pf-gem"><i class="lf-ic lf-ic-gem"></i><b id="pf-diamond">0</b></span>
+            <span class="pf-asset pf-owns"><i class="lf-ic lf-ic-hero"></i>英雄 <b id="pf-owns">-</b></span>
           </div>
           <div class="pc-stat-tabs">
             <button class="pc-stat-tab on" data-stat="ranked">排位</button>
@@ -527,9 +527,27 @@
   <!-- 好友 (v1.2.9 重设计): 顶部添加栏 + 好友卡片网格 + 右侧请求栏 — 横屏一屏, 避开顶部导航 -->
   <div id="shop" class="overlay hidden">
     <div class="shop-frame">
-      <div class="shop-inner">
-        <div class="lb-nav" style="margin:0 0 10px"><button class="lb-nav-item" id="btn-shop-back">返回大厅</button></div>
-        <div id="shop-page"></div>
+      <!-- 与个人中心同构: 左侧二级菜单 + 右侧内容区 -->
+      <nav class="shop-side">
+        <div class="pc-side-head">商城</div>
+        <button class="pc-side-item on" data-shoptab="hero"><span class="pc-sicon">◈</span>英雄</button>
+        <button class="pc-side-item" data-shoptab="skin"><span class="pc-sicon">◇</span>皮肤</button>
+        <button class="pc-side-item" data-shoptab="item"><span class="pc-sicon">▦</span>道具</button>
+        <div class="shop-side-foot">金币解锁英雄<br>免费英雄永久开放</div>
+      </nav>
+      <div class="shop-main">
+        <div class="shop-top">
+          <div class="shop-head">
+            <div class="shop-title">商城</div>
+            <div class="shop-sub">STORE · 英雄 / 外观 / 道具</div>
+          </div>
+          <div class="shop-balance">
+            <div class="shop-bal gold"><i class="lf-ic lf-ic-coin"></i><div class="shop-bal-meta"><b id="shop-gold">--</b><span>金币</span></div></div>
+            <div class="shop-bal gem"><i class="lf-ic lf-ic-gem"></i><div class="shop-bal-meta"><b id="shop-diamond">--</b><span>钻石</span></div></div>
+            <div class="shop-bal owns"><i class="lf-ic lf-ic-hero"></i><div class="shop-bal-meta"><b id="shop-owned">-</b><span>已解锁英雄</span></div></div>
+          </div>
+        </div>
+        <div class="shop-content" id="shop-page"></div>
       </div>
     </div>
   </div>
@@ -569,11 +587,12 @@
   <div id="settings" class="overlay hidden">
     <div class="set-layout">
       <div class="set-tabs">
-        <button class="set-tab active" data-tab="quality">画质</button>
-        <button class="set-tab" data-tab="theme">主题</button>
-        <button class="set-tab" data-tab="audio">声音</button>
-        <button class="set-tab" data-tab="hud">按键与HUD</button>
-        <button class="set-tab" data-tab="game">游戏</button>
+        <div class="pc-side-head">设置</div>
+        <button class="set-tab active" data-tab="quality"><span class="pc-sicon">◈</span>画质</button>
+        <button class="set-tab" data-tab="theme"><span class="pc-sicon">◐</span>主题</button>
+        <button class="set-tab" data-tab="audio"><span class="pc-sicon">♪</span>声音</button>
+        <button class="set-tab" data-tab="hud"><span class="pc-sicon">▣</span>按键与HUD</button>
+        <button class="set-tab" data-tab="game"><span class="pc-sicon">✦</span>游戏</button>
       </div>
       <div class="set-body">
         <div class="set-page" data-page="quality">

@@ -1,0 +1,332 @@
+/* 掠锋 — UI 统一层 (v1.3.41)
+ * 最后加载, 在不动各页面原有业务样式的前提下统一"标签页级"界面:
+ *   1) 统一页面外壳: profile / friends / shop / settings 共用 #bg-shared + 同一层半透明深色蒙版 (0.52)
+ *   2) 统一左侧二级菜单: 个人中心 / 商城 / 设置 同宽同高同激活态 (渐变主色 + 斜切)
+ *   3) 统一卡片语言: 半透明底 rgba(text-muted,.05) + 1px var(--border) + 右上 12px 斜切
+ *   4) 统一语义色 token: 金币金 / 钻石蓝 / 成功绿 / 危险红 + 纯 CSS 货币图标 (取代 emoji)
+ *   5) 商城重构: 左菜单(英雄/皮肤/道具) + 右标题/余额/英雄卡网格; 设置页改同款外壳
+ */
+
+:root {
+  --gold: #ffd15c;
+  --gem: #58c4ff;
+  --ok: #4ade80;
+  --page-scrim: rgba(var(--hp-bg-rgb), 0.58);
+}
+
+/* ===== 1. 货币/资源图标 (纯 CSS, 跨界面统一) ===== */
+.lf-ic { display: inline-block; flex: none; width: 12px; height: 12px; vertical-align: middle; }
+.lf-ic-coin {
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 30%, #fff6d5 0%, var(--gold) 46%, #c98a14 100%);
+  box-shadow: inset 0 0 0 1.5px rgba(90, 60, 0, 0.45);
+}
+.lf-ic-gem {
+  background: linear-gradient(135deg, #b8ecff 0%, var(--gem) 52%, #1f6fd9 100%);
+  clip-path: polygon(50% 0, 100% 38%, 50% 100%, 0 38%);
+}
+.lf-ic-hero {
+  width: 9px; height: 11px;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+/* ===== 2. 页面外壳统一: 透明 overlay + 同款蒙版 + 统一内边距 ===== */
+#profile, #friends, #shop, #settings {
+  align-items: stretch; justify-content: flex-start; padding: 0; gap: 0; overflow: hidden;
+  background: transparent !important;
+}
+#profile::before, #friends::before, #shop::before, #settings::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: var(--page-scrim);
+}
+#profile .pc-frame, #friends .fr-frame, #shop .shop-frame {
+  position: absolute; inset: 0; padding: 58px 16px 14px;
+  z-index: 1;
+}
+#friends .fr-frame { gap: 10px; }
+#settings { padding: 58px 16px 14px; }
+
+/* 统一滚动条 (所有页面型滚动区) */
+#profile .pc-page.on, #shop .shop-main, #settings .set-body, #friends .fr-grid,
+.pc-table, .pc-leader-list, #changelog .cl-tabs, #changelog .cl-body, .shop-grid {
+  scrollbar-width: thin; scrollbar-color: var(--border-hi) transparent;
+}
+#profile .pc-page.on::-webkit-scrollbar, #shop .shop-main::-webkit-scrollbar,
+#settings .set-body::-webkit-scrollbar, #friends .fr-grid::-webkit-scrollbar,
+.pc-table::-webkit-scrollbar, .pc-leader-list::-webkit-scrollbar,
+#changelog .cl-tabs::-webkit-scrollbar, #changelog .cl-body::-webkit-scrollbar {
+  width: 6px; height: 6px;
+}
+#profile .pc-page.on::-webkit-scrollbar-thumb, #shop .shop-main::-webkit-scrollbar-thumb,
+#settings .set-body::-webkit-scrollbar-thumb, #friends .fr-grid::-webkit-scrollbar-thumb,
+.pc-table::-webkit-scrollbar-thumb, .pc-leader-list::-webkit-scrollbar-thumb,
+#changelog .cl-tabs::-webkit-scrollbar-thumb, #changelog .cl-body::-webkit-scrollbar-thumb {
+  background: var(--border-hi);
+}
+
+/* ===== 3. 左侧二级菜单统一 (个人中心 / 商城 / 设置) ===== */
+#profile .pc-side, #shop .shop-side, #settings .set-tabs {
+  flex: none; width: 21%; max-width: 210px; min-width: 150px;
+  padding: 3vh 12px; display: flex; flex-direction: column; gap: 6px;
+  background: rgba(var(--text-muted-rgb), 0.05); border-right: 1px solid var(--border);
+}
+#shop .pc-side-head, #settings .pc-side-head {
+  font-family: var(--font-heading); font-weight: 800; font-size: 0.85rem; letter-spacing: 0.18em;
+  color: var(--text-primary); margin-bottom: 8px; padding-left: 10px; border-left: 4px solid var(--primary);
+}
+#shop .pc-side-item, #settings .set-tab {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 11px 12px;
+  font-family: var(--font-heading); font-weight: 700; font-size: 0.8rem; letter-spacing: 0.1em;
+  color: var(--text-muted); background: transparent; border: 1px solid transparent; cursor: pointer;
+  text-align: left; line-height: 1.2;
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%);
+  transition: color 0.15s, background 0.15s;
+}
+#shop .pc-side-item:hover, #settings .set-tab:hover { color: var(--text-primary); background: rgba(var(--text-muted-rgb), 0.08); }
+#shop .pc-side-item.on, #settings .set-tab.active {
+  color: #fff; border-color: transparent;
+  background: linear-gradient(90deg, rgba(var(--primary-rgb, 255, 82, 82), 0.9), rgba(var(--primary-rgb, 255, 82, 82), 0.55));
+}
+#shop .pc-sicon, #shop .pc-side-item .pc-sicon, #settings .pc-sicon { font-size: 0.9rem; line-height: 1; opacity: 0.9; }
+#settings .set-tab::before, #settings .set-tab::after { display: none; }
+#shop .shop-side-foot {
+  margin-top: auto; padding: 10px 4px 0; border-top: 1px solid var(--border);
+  font-family: var(--font-data); font-size: 0.58rem; line-height: 1.75; color: var(--text-muted); letter-spacing: 0.04em;
+}
+
+/* ===== 4. 个人中心细节统一 ===== */
+#profile .pf-assets { gap: 8px; }
+#profile .pf-asset {
+  gap: 6px; padding: 4px 10px; border-radius: 0;
+  color: var(--text-secondary); background: rgba(var(--text-muted-rgb), 0.08); border: 1px solid var(--border);
+  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%);
+}
+#profile .pf-asset .lf-ic { width: 11px; height: 11px; }
+#profile .pf-coin b { color: var(--gold); }
+#profile .pf-gem b { color: var(--gem); }
+
+/* ===== 5. 商城 (v1.3.41 重构): 左侧二级菜单 + 右侧标题/余额/英雄卡网格 ===== */
+#shop .shop-frame { display: flex; min-height: 0; overflow: hidden; }
+#shop .shop-main {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px;
+  padding: 2vh 2.6vw; min-height: 0; overflow-y: auto;
+}
+#shop .shop-top { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; flex: none; }
+#shop .shop-head { display: flex; flex-direction: column; gap: 3px; padding-left: 10px; border-left: 4px solid var(--primary); }
+#shop .shop-title { font-family: var(--font-heading); font-weight: 900; font-size: 1.15rem; letter-spacing: 0.16em; color: var(--text-primary); line-height: 1.2; }
+#shop .shop-sub { font-family: var(--font-data); font-size: 0.58rem; letter-spacing: 0.14em; color: var(--text-secondary); }
+#shop .shop-balance { display: flex; gap: 8px; flex-wrap: wrap; }
+#shop .shop-bal {
+  display: flex; align-items: center; gap: 9px; padding: 7px 14px 7px 12px; white-space: nowrap;
+  background: rgba(var(--text-muted-rgb), 0.05); border: 1px solid var(--border);
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+}
+#shop .shop-bal .lf-ic { width: 14px; height: 14px; }
+#shop .shop-bal.owns .lf-ic { width: 10px; height: 13px; color: var(--text-secondary); }
+#shop .shop-bal-meta { display: flex; flex-direction: column; gap: 1px; line-height: 1.15; white-space: nowrap; }
+#shop .shop-bal-meta b { font-family: var(--font-data); font-weight: 800; font-size: 1.02rem; color: var(--text-primary); white-space: nowrap; }
+#shop .shop-bal.gold b { color: var(--gold); }
+#shop .shop-bal.gem b { color: var(--gem); }
+#shop .shop-bal-meta span { font-family: var(--font-data); font-size: 0.54rem; letter-spacing: 0.1em; color: var(--text-secondary); white-space: nowrap; }
+#shop .shop-content { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#shop .shop-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-content: start; }
+
+#shop .shop-card {
+  position: relative; display: flex; gap: 12px; padding: 10px 12px 10px 14px;
+  background: rgba(var(--text-muted-rgb), 0.05); border: 1px solid var(--border);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+  transition: background 0.15s, border-color 0.15s;
+}
+#shop .shop-card::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+  background: var(--hero-c, var(--primary)); opacity: 0.9;
+}
+#shop .shop-card:hover { background: rgba(var(--text-muted-rgb), 0.085); border-color: var(--border-hi); }
+#shop .shop-art { position: relative; flex: none; width: 78px; align-self: flex-start; }
+#shop .shop-art img {
+  display: block; width: 78px; height: 78px; object-fit: cover; object-position: center top;
+  background: rgba(var(--text-muted-rgb), 0.12); border: 1px solid var(--border-hi);
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%);
+}
+#shop .shop-role {
+  position: absolute; left: 0; bottom: 0; padding: 1px 7px 2px;
+  font-family: var(--font-heading); font-weight: 800; font-size: 0.54rem; letter-spacing: 0.1em;
+  color: #fff; background: rgba(6, 10, 16, 0.86); border-left: 2px solid var(--hero-c, var(--primary));
+}
+#shop .shop-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+#shop .shop-name-row { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+#shop .shop-name { font-family: var(--font-heading); font-weight: 800; font-size: 0.92rem; letter-spacing: 0.06em; color: var(--text-primary); }
+#shop .shop-title-tag {
+  font-family: var(--font-data); font-size: 0.56rem; letter-spacing: 0.08em; color: var(--text-secondary);
+  border: 1px solid var(--border); padding: 1px 6px; white-space: nowrap;
+  clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 0 100%);
+}
+#shop .shop-desc {
+  font-family: var(--font-data); font-size: 0.6rem; line-height: 1.45; color: var(--text-secondary);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#shop .shop-skills { display: flex; flex-wrap: wrap; gap: 4px; }
+#shop .shop-skill {
+  font-family: var(--font-data); font-size: 0.54rem; color: var(--text-muted);
+  background: rgba(var(--text-muted-rgb), 0.1); padding: 1px 6px; white-space: nowrap;
+}
+#shop .shop-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 2px; }
+#shop .shop-price { display: inline-flex; align-items: center; gap: 5px; font-family: var(--font-data); font-weight: 700; font-size: 0.68rem; letter-spacing: 0.04em; white-space: nowrap; }
+#shop .shop-price .lf-ic { width: 11px; height: 11px; }
+#shop .shop-price.is-locked { color: var(--gold); }
+#shop .shop-price.is-owned { color: var(--ok); }
+#shop .shop-price.is-free { color: var(--text-secondary); }
+#shop .shop-buy {
+  padding: 6px 18px; font-family: var(--font-heading); font-weight: 800; font-size: 0.68rem; letter-spacing: 0.1em;
+  color: #fff; background: var(--primary); border: none; cursor: pointer;
+  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%);
+  transition: filter 0.12s, transform 0.12s;
+}
+#shop .shop-buy:hover { filter: brightness(1.12); }
+#shop .shop-buy:active { transform: translateY(1px); }
+#shop .shop-buy:disabled, #shop .shop-buy.is-owned {
+  background: rgba(var(--text-muted-rgb), 0.12); color: var(--text-muted); cursor: default;
+  border: 1px solid var(--border); filter: none; transform: none;
+}
+#shop .shop-empty {
+  flex: 1; min-height: 200px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  padding: 28px; text-align: center; background: rgba(var(--text-muted-rgb), 0.04); border: 1px solid var(--border);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+}
+#shop .shop-empty-ic { font-size: 2rem; line-height: 1; color: var(--primary); opacity: 0.85; }
+#shop .shop-empty-title { font-family: var(--font-heading); font-weight: 800; font-size: 0.95rem; letter-spacing: 0.12em; color: var(--text-primary); }
+#shop .shop-empty-desc { font-family: var(--font-data); font-size: 0.66rem; color: var(--text-secondary); }
+#shop .shop-empty-sub { font-family: var(--font-data); font-size: 0.56rem; color: var(--text-muted); }
+
+/* ===== 6. 设置页统一为空壳样式 (左菜单 + 右内容, 不再是整块实色底) ===== */
+#settings .set-layout {
+  position: relative; z-index: 1; flex: 1; min-height: 0; width: 100%; margin-top: 0;
+  display: flex; background: transparent; overflow: hidden;
+}
+#settings .set-tabs { overflow-y: auto; }
+#settings .set-body { flex: 1; min-width: 0; padding: 2vh 2.6vw; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
+#settings .set-page { display: flex; flex-direction: column; gap: 14px; }
+#settings .set-label {
+  display: flex; align-items: center; gap: 6px; margin-bottom: 8px; padding-left: 8px;
+  border-left: 3px solid var(--primary);
+  font-family: var(--font-heading); font-weight: 800; font-size: 0.72rem; letter-spacing: 0.12em; color: var(--text-primary);
+}
+#settings .set-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+#settings .set-row .set-name { font-family: var(--font-label); font-size: 0.82rem; color: var(--text-primary); flex: 1; }
+#settings .set-hint { font-family: var(--font-data); font-size: 0.6rem; line-height: 1.55; color: var(--text-secondary); padding-left: 2px; }
+#settings .set-tag, #settings .set-btn {
+  padding: 7px 14px; border-radius: 0; border: 1px solid var(--border);
+  font-family: var(--font-heading); font-weight: 700; font-size: 0.72rem; letter-spacing: 0.08em;
+  color: var(--text-secondary); background: rgba(var(--text-muted-rgb), 0.08); cursor: pointer;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+  transition: color 0.15s, background 0.15s, border-color 0.15s;
+}
+#settings .set-tag::before, #settings .set-tag::after, #settings .set-btn::before, #settings .set-btn::after { display: none; }
+#settings .set-tag:hover, #settings .set-btn:hover { color: var(--text-primary); border-color: var(--border-hi); }
+#settings .set-tag.active { color: #fff; background: rgba(var(--primary-rgb), 0.22); border-color: var(--primary); }
+#settings .set-btn { width: auto; padding: 8px 14px; color: var(--text-primary); text-align: center; }
+#settings .set-btn:active { background: rgba(var(--text-muted-rgb), 0.16); }
+#settings #theme-row .set-tag { display: inline-flex; align-items: center; gap: 6px; }
+#settings input[type="range"] { accent-color: var(--primary); height: 4px; }
+#settings .acct-line {
+  background: rgba(var(--text-muted-rgb), 0.05); border: 1px solid var(--border);
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+}
+
+/* ===== 7. 好友页统一 ===== */
+#friends .fr-title {
+  font-family: var(--font-heading); font-weight: 800; font-size: 0.9rem; letter-spacing: 0.18em;
+  color: var(--text-primary); border-left: 4px solid var(--primary); padding-left: 10px;
+}
+#friends .fr-input {
+  border-radius: 0; padding: 8px 12px; background: rgba(var(--text-muted-rgb), 0.08); border: 1px solid var(--border);
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+  font-family: var(--font-data); font-size: 0.72rem; color: var(--text-primary);
+}
+#friends .fr-input:focus { border-color: var(--primary); background: rgba(var(--text-muted-rgb), 0.12); }
+#friends .fr-input::placeholder { color: var(--text-muted); }
+#friends .fr-add-btn {
+  padding: 8px 18px; font-family: var(--font-heading); font-weight: 800; font-size: 0.72rem; letter-spacing: 0.1em;
+  color: #fff; background: var(--primary); border: none; cursor: pointer;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+}
+#friends .fr-add-btn:hover { filter: brightness(1.1); }
+#friends .fr-count {
+  padding: 3px 9px; font-family: var(--font-data); font-size: 0.6rem; letter-spacing: 0.06em; color: var(--text-secondary);
+  border: 1px solid var(--border); background: rgba(var(--text-muted-rgb), 0.05);
+  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%);
+}
+#friends .fr-msg { min-height: 0; }
+#friends .fr-msg:empty { display: none; }
+#friends .fr-msg-error {
+  display: inline-flex; align-items: center; gap: 6px; align-self: flex-start;
+  padding: 5px 12px; font-family: var(--font-data); font-size: 0.64rem; letter-spacing: 0.04em;
+  color: #ff8a8a; background: rgba(255, 92, 92, 0.12); border: 1px solid rgba(255, 92, 92, 0.45);
+  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%);
+}
+#friends .fr-msg-error::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: #ff5c5c; flex: none; }
+#friends .fr-sec-tag {
+  padding: 2px 8px; font-family: var(--font-data); font-size: 0.58rem; color: var(--text-secondary);
+  border: 1px solid var(--border);
+  clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 0 100%);
+}
+
+/* ===== 8. 版本更新日志: 同款蒙层/侧栏视觉 ===== */
+#changelog { background: transparent !important; }
+#changelog::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: var(--page-scrim); }
+#changelog .cl-main { position: relative; z-index: 1; min-height: 0; height: 100%; }
+#changelog .cl-tabs { background: rgba(var(--text-muted-rgb), 0.05); width: 21%; max-width: 210px; min-width: 150px; padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; border-right: 1px solid var(--border); }
+#changelog .cl-tab {
+  padding: 9px 12px; border: none; background: transparent; text-align: left; cursor: pointer;
+  font-family: var(--font-heading); font-weight: 700; font-size: 0.74rem; letter-spacing: 0.04em; line-height: 1.4;
+  color: var(--text-secondary); clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+}
+#changelog .cl-tab::before { display: none; }
+#changelog .cl-tab:hover { color: var(--text-primary); background: rgba(var(--text-muted-rgb), 0.08); }
+#changelog .cl-tab.active { color: #fff; background: linear-gradient(90deg, rgba(var(--primary-rgb), 0.85), rgba(var(--primary-rgb), 0.5)); }
+#changelog .cl-body { padding: 20px 2.6vw; }
+#changelog .cl-body-title { font-size: 1.05rem; letter-spacing: 0.06em; }
+#changelog .cl-body-item { font-size: 0.8rem; color: var(--text-primary); }
+#changelog .cl-tab.latest .cl-tab-ver { color: var(--score); }
+
+/* ===== 9. 竖屏贴手兜底 (设置/商城侧栏转横向标签条) ===== */
+@media (orientation: portrait) and (pointer: coarse) {
+  #settings { padding: 58px 10px 12px; }
+  #settings .set-layout { flex-direction: column; }
+  #settings .set-tabs, #shop .shop-side {
+    width: 100%; max-width: none; min-width: 0; flex-direction: row; flex-wrap: nowrap; overflow-x: auto;
+    padding: 8px; gap: 6px; border-right: 0; border-bottom: 1px solid var(--border); align-items: center;
+  }
+  #settings .pc-side-head, #shop .shop-side .pc-side-head, #shop .shop-side-foot { display: none; }
+  #settings .set-tab, #shop .pc-side-item { width: auto; flex: 1 0 auto; justify-content: center; padding: 9px 12px; }
+  #shop .shop-frame { flex-direction: column; padding: 58px 10px 12px; }
+  #shop .shop-main { padding: 10px; }
+}
+
+/* ===== 10. 手机横屏 (贴手) 紧凑统一 ===== */
+@media (orientation: landscape) and (pointer: coarse) {
+  #profile .pc-frame, #friends .fr-frame, #shop .shop-frame { padding: 46px 12px 10px; }
+  #settings { padding: 46px 12px 10px; }
+  #profile .pc-side, #shop .shop-side, #settings .set-tabs { padding: 10px 8px; min-width: 118px; }
+  #shop .pc-side-item, #settings .set-tab, #profile .pc-side-item { padding: 8px 9px; font-size: 0.72rem; }
+  #shop .shop-main, #settings .set-body { padding: 8px 12px; gap: 8px; }
+  #shop .shop-top { gap: 8px; }
+  #shop .shop-title { font-size: 1rem; }
+  #shop .shop-bal { padding: 5px 10px; gap: 6px; }
+  #shop .shop-bal-meta b { font-size: 0.86rem; }
+  #shop .shop-grid { gap: 8px; }
+  #shop .shop-card { padding: 8px 10px 8px 12px; gap: 9px; }
+  #shop .shop-art, #shop .shop-art img { width: 62px; }
+  #shop .shop-art img { height: 62px; }
+  #shop .shop-desc { display: none; }
+  #shop .shop-name { font-size: 0.82rem; }
+  #shop .shop-skill { font-size: 0.5rem; padding: 0 5px; }
+  #shop .shop-buy { padding: 5px 14px; font-size: 0.64rem; }
+  #settings .set-label { font-size: 0.68rem; margin-bottom: 5px; }
+  #settings .set-tag, #settings .set-btn { padding: 5px 10px; font-size: 0.68rem; }
+  #settings .set-hint { font-size: 0.56rem; }
+}
+@media (max-width: 760px) {
+  #shop .shop-grid { grid-template-columns: 1fr; }
+}

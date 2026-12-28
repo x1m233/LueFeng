@@ -227,7 +227,7 @@ function renderIdent(data: PData): void {
   }
   setText('pc-tier', tier.name); setText('pc-tier-sub', subText);
   const tierIconEl = document.getElementById('pc-tier-icon') as HTMLImageElement | null;
-  if (tierIconEl) { tierIconEl.src = tierIcon(data.rating); }
+  if (tierIconEl) { tierIconEl.src = tierIcon(data.rating); tierIconEl.alt = tier.name; }
   const th = topHero(data.history);
   const img = document.getElementById('pf-hero-portrait') as HTMLImageElement | null;
   const ph = document.getElementById('pf-hero-ph') as HTMLDivElement | null;
@@ -579,6 +579,9 @@ function bindAvatarUpload(): void {
 
 /** 个人中心初始化 (main.ts 调用): 入口 + 菜单 + 子tab + 账号操作 */
 export function setupPCenter(): void {
+  // 默认段位徽章 (未拉取到档案前也不出现裂图)
+  const defTierIc = document.getElementById('pc-tier-icon') as HTMLImageElement | null;
+  if (defTierIc && !defTierIc.getAttribute('src')) defTierIc.src = tierIcon({ tier: 'unranked', stars: 0 });
   document.getElementById('nav-profile')?.addEventListener('click', openPCenter);
   document.querySelectorAll<HTMLElement>('#profile .pc-side-item').forEach((el) => el.addEventListener('click', () => switchPage(el.dataset.pc ?? 'overview')));
   document.querySelectorAll<HTMLElement>('#profile .pc-subtab').forEach((el) => el.addEventListener('click', () => switchStatsMode(el.dataset.st ?? 'all')));
