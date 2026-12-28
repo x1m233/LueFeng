@@ -1,6 +1,7 @@
 // 画质分档检测 — 手机端优先，自动识别设备能力，选择最佳画质档位
 // ADR-0002: 性能第一，帧率稳定优先于画质
 // 手机端为主：主流手机命中 high，分辨率随设备像素比提升，避免画面模糊
+// (还原 60 版: 移除 custom 自定义档)
 
 import type { QualityTier, QualityConfig } from '@core/types';
 import { QUALITY_PRESETS } from '@core/types';
@@ -8,7 +9,8 @@ import { QUALITY_PRESETS } from '@core/types';
 /** 检测设备能力，返回推荐画质档位 (移动端优先) */
 export function detectQualityTier(): QualityTier {
   const cores = navigator.hardwareConcurrency || 4;
-  const memory = (navigator as any).deviceMemory || 4; // GB，仅 Chrome/部分浏览器
+  // deviceMemory 为非标准属性 (仅 Chrome/部分浏览器), 用类型扩展代替 as any
+  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory || 4; // GB
   const dpr = window.devicePixelRatio || 1;
   // 物理像素尺寸 (CSS 像素 × 像素比) — 判断屏幕是否高清屏
   const screen = Math.max(window.screen.width, window.screen.height) * dpr;

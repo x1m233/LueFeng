@@ -1,0 +1,167 @@
+/* 个人中心 (v1.2.8 重置): 左侧二级菜单 + 右侧仪表盘 — 横屏沉浸一屏, 跟随主题, 无滚动兜底 */
+#profile .pc-frame {
+  position: absolute; inset: 0; padding: 58px 16px 14px; /* 顶部 58px 避开顶部导航条(对齐 settings/profile) */
+  display: flex; min-height: 0; overflow: hidden;
+}
+
+/* ---- 左侧二级菜单 ---- */
+#profile .pc-side {
+  flex: none; width: 21%; max-width: 210px; min-width: 150px;
+  padding: 3vh 12px; display: flex; flex-direction: column; gap: 6px;
+  background: rgba(var(--text-muted-rgb), 0.05); border-right: 1px solid var(--border);
+}
+#profile .pc-side-head {
+  font-family: var(--font-heading); font-weight: 800; font-size: 0.85rem; letter-spacing: 0.18em;
+  color: var(--text-primary); margin-bottom: 8px; padding-left: 10px; border-left: 4px solid var(--primary);
+}
+#profile .pc-side-item {
+  display: flex; align-items: center; gap: 8px; padding: 11px 12px;
+  font-family: var(--font-heading); font-weight: 700; font-size: 0.8rem; letter-spacing: 0.1em;
+  color: var(--text-muted); background: transparent; border: 1px solid transparent; cursor: pointer;
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%);
+}
+#profile .pc-side-item:hover { color: var(--text-primary); background: rgba(var(--text-muted-rgb), 0.08); }
+#profile .pc-side-item.on {
+  color: #fff; background: linear-gradient(90deg, rgba(var(--primary-rgb, 255,82,82), 0.9), rgba(var(--primary-rgb, 255,82,82), 0.55));
+  border-color: transparent;
+}
+#profile .pc-sicon { font-size: 0.9rem; line-height: 1; }
+
+/* ---- 右侧内容区 ---- */
+#profile .pc-main { flex: 1; min-width: 0; padding: 2vh 2.6vw 2vh; display: flex; min-height: 0; }
+#profile .pc-page { flex: 1; min-width: 0; display: none; flex-direction: column; gap: 10px; min-height: 0; }
+#profile .pc-page.on { display: flex; overflow-y: auto; }
+
+/* 身份牌 */
+#profile .pc-ident {
+  display: flex; align-items: center; gap: 12px; padding: 8px 12px; flex: none; flex-wrap: wrap;
+  background: rgba(var(--text-muted-rgb), 0.05); border: 1px solid var(--border);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+}
+#profile .pc-ident .pf-avatar { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; border: 1px solid var(--border); }
+#profile .pc-ident-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+#profile .pc-ident-info .pf-name { font-family: var(--font-heading); font-weight: 800; font-size: 1.05rem; color: var(--text-primary); }
+#profile .pc-ident-info .pf-uid { font-family: var(--font-data); font-size: 0.66rem; color: var(--text-secondary); letter-spacing: 0.08em; }
+#profile .pc-ident-right { flex: none; text-align: right; }
+#profile .pc-tier-row { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+#profile .pc-tier-icon { width: 46px; height: 46px; flex: none; }
+#profile .pc-tier-name { font-family: var(--font-heading); font-weight: 800; font-size: 1.1rem; color: var(--primary); }
+#profile .pc-tier-sub { font-family: var(--font-data); font-size: 0.62rem; color: var(--text-secondary); }
+/* v1.3.3 资产条: 金币/钻石/已拥有英雄 (独立一行, 统一徽章) */
+#profile .pf-assets { display: flex; gap: 10px; justify-content: flex-start; flex: none; }
+#profile .pf-asset { display: inline-flex; align-items: center; gap: 4px; font-family: var(--font-data); font-size: 0.78rem; color: #e2e8f0; background: rgba(148, 163, 184, 0.12); border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 6px; padding: 3px 10px; }
+#profile .pf-asset b { color: #ffffff; }
+#profile .pf-coin b { color: #fbbf24; }
+#profile .pf-gem b { color: #7dd3fc; }
+#profile .pc-hero-mini { flex: none; display: flex; align-items: center; gap: 8px; }
+#profile .pc-hero-mini img { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; }
+#profile .pf-hero-ph {
+  width: 40px; height: 40px; flex: none; border-radius: 8px;
+  background: rgba(var(--text-muted-rgb), 0.14); border: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-data); font-size: 0.66rem; color: var(--text-muted);
+}
+#profile .pc-hero-meta { display: flex; flex-direction: column; }
+#profile .pc-hero-name { font-family: var(--font-heading); font-weight: 700; font-size: 0.8rem; color: var(--text-primary); }
+#profile .pc-hero-sub { font-family: var(--font-data); font-size: 0.58rem; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+#profile .pc-tag { font-family: var(--font-data); font-size: 0.58rem; letter-spacing: 0.08em; color: var(--text-secondary); border: 1px solid var(--border); padding: 2px 7px; clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%); }
+
+/* 圆环 + 数值卡 */
+#profile .pc-cards { display: flex; align-items: center; gap: 18px; flex: none; }
+#profile .pc-ring { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; flex: none; }
+/* 指标标签 (圆环上方, 独立一行, 不与圆环重叠) */
+#profile .pc-ring-k {
+  font-size: 0.66rem; color: var(--text-secondary); letter-spacing: 0.06em;
+  font-family: var(--font-data); white-space: nowrap;
+}
+/* 圆环盘: 浅灰大圆底 + 细弧线 + 数字居中 */
+#profile .pc-ring-dial { position: relative; width: 78px; height: 78px; }
+#profile .pc-ring-svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+#profile .pc-ring-bg { fill: none; stroke: rgba(var(--text-muted-rgb), 0.22); stroke-width: 6; }
+#profile .pc-ring-fg { fill: none; stroke-width: 6; stroke-linecap: round; }
+#profile .pc-ring-fg-win { stroke: var(--score); }
+#profile .pc-ring-fg-kill { stroke: var(--primary); }
+#profile .pc-ring-val { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: var(--font-data); font-weight: 700; font-size: 1.18rem; color: var(--text-primary); }
+#profile .pc-nums { flex: 1; display: flex; flex-wrap: wrap; gap: 8px 14px; }
+#profile .pc-num { min-width: 56px; }
+#profile .pc-num-v { font-family: var(--font-data); font-weight: 700; font-size: 1.2rem; color: var(--text-primary); }
+#profile .pc-num-v.gold { color: #ffd15c; } #profile .pc-num-v.blue { color: #58c4ff; } /* v1.3.28 砍红杂色: 只留 金(胜场)/蓝(KD)/白(通用) */
+#profile .pc-num-k { font-size: 0.6rem; color: var(--text-secondary); font-family: var(--font-data); }
+
+/* 走势 + 成就 */
+#profile .pc-bottom { flex: 1; display: flex; gap: 12px; min-height: 0; }
+#profile .pc-chart, #profile .pc-ach { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; background: rgba(var(--text-muted-rgb), 0.04); border: 1px solid var(--border); padding: 10px; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%); }
+#profile .pc-sec-head { display: flex; align-items: center; justify-content: space-between; }
+#profile .pc-sec-label { font-family: var(--font-heading); font-weight: 800; font-size: 0.72rem; letter-spacing: 0.14em; color: var(--text-primary); }
+#profile .pc-chart canvas { flex: 1; min-height: 64px; width: 100%; }
+#profile .pc-badges { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; align-content: start; }
+#profile .pc-badge { border: 1px solid var(--border); padding: 6px 4px; text-align: center; font-size: 0.62rem; color: var(--text-muted); font-family: var(--font-data); }
+#profile .pc-badge.on { color: var(--primary); border-color: var(--primary); background: rgba(255,82,82,0.08); }
+
+/* 个人数据页: 模式子tab + 英雄分布 */
+#profile .pc-subtabs { display: flex; gap: 8px; flex: none; }
+#profile .pc-subtab { padding: 6px 16px; font-family: var(--font-heading); font-weight: 700; font-size: 0.72rem; letter-spacing: 0.1em; color: var(--text-muted); background: transparent; border: 1px solid var(--border); cursor: pointer; clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%); }
+#profile .pc-subtab.on { color: #fff; background: var(--primary); border-color: transparent; }
+/* v1.3.33 核心数据视图 排位/匹配 切换 (与 pc-subtab 同风格) */
+#profile .pc-stat-tabs { display: flex; gap: 8px; flex: none; margin-bottom: 2px; }
+#profile .pc-stat-tab { padding: 5px 14px; font-family: var(--font-heading); font-weight: 700; font-size: 0.7rem; letter-spacing: 0.1em; color: var(--text-muted); background: transparent; border: 1px solid var(--border); cursor: pointer; clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%); }
+#profile .pc-stat-tab.on { color: #fff; background: var(--primary); border-color: transparent; }
+#profile .pc-herostat { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; background: rgba(var(--text-muted-rgb), 0.04); border: 1px solid var(--border); padding: 10px; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%); }
+#profile .pc-hero-bars { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+#profile .pc-hbar { display: grid; grid-template-columns: 30px 1fr 70px; gap: 10px; align-items: center; }
+#profile .pc-hbar-ic { width: 26px; height: 26px; border-radius: 6px; object-fit: cover; }
+#profile .pc-hbar-track { height: 13px; background: rgba(var(--text-muted-rgb), 0.14); border-radius: 3px; overflow: hidden; }
+#profile .pc-hbar-fill { height: 100%; background: linear-gradient(90deg, var(--primary), var(--score)); border-radius: 3px; }
+#profile .pc-hbar-num { font-family: var(--font-data); font-size: 0.66rem; color: var(--text-muted); text-align: right; }
+
+/* 比赛记录页: 折线 + 表格 */
+#profile .pc-match-canvas { flex: none; height: 90px; width: 100%; }
+#profile .pc-table { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+#profile .pc-trow { display: grid; grid-template-columns: 82px 46px 52px 1fr 1fr 60px; gap: 6px; padding: 6px 10px; align-items: center; font-family: var(--font-data); font-size: 0.66rem; color: var(--text-primary); background: rgba(var(--text-muted-rgb), 0.05); border: 1px solid var(--border); }
+#profile .pc-trow.pchead { color: var(--text-muted); font-size: 0.6rem; background: transparent; border: none; }
+#profile .pc-twin { color: var(--score); } #profile .pc-tlose { color: var(--primary); }
+#profile .pc-empty { text-align: center; color: var(--text-muted); font-family: var(--font-data); font-size: 0.72rem; padding: 16px 0; }
+
+/* 排行榜页 (v1.2.11): 榜单 + 自己排名 */
+#profile .pc-leader-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+#profile .pc-lrow { display: grid; grid-template-columns: 38px 1fr 90px 70px 54px; gap: 8px; padding: 6px 12px; align-items: center; font-family: var(--font-data); font-size: 0.66rem; color: var(--text-primary); background: rgba(var(--text-muted-rgb), 0.05); border: 1px solid var(--border); }
+#profile .pc-lrow.top { background: rgba(var(--score-rgb), 0.1); border-color: var(--score); }
+#profile .pc-lrow.is-me { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+#profile .pc-lrank { font-family: var(--font-heading); font-weight: 800; font-size: 0.78rem; color: var(--text-muted); text-align: center; }
+#profile .pc-lrank.top { color: var(--score); }
+#profile .pc-lname { font-family: var(--font-heading); font-weight: 700; font-size: 0.74rem; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#profile .pc-luid { color: var(--text-muted); font-size: 0.6rem; }
+#profile .pc-ltier { display: flex; align-items: center; justify-content: flex-end; gap: 5px; font-family: var(--font-heading); font-weight: 700; font-size: 0.66rem; color: var(--primary); }
+#profile .pc-ltier.elite { color: var(--score); }
+#profile .pc-ltier-icon { width: 20px; height: 20px; flex: none; }
+#profile .pc-lpts { color: var(--text-muted); font-size: 0.62rem; text-align: right; }
+#profile .pc-leader-me { flex: none; margin-top: 8px; padding: 8px 12px; display: flex; align-items: center; gap: 6px; font-family: var(--font-data); font-size: 0.68rem; color: var(--text-primary); background: rgba(var(--text-muted-rgb), 0.05); border: 1px solid var(--border); }
+#profile .pc-leader-me-icon { width: 20px; height: 20px; flex: none; }
+
+/* 账号操作 (个人主页页脚) */
+#profile .pc-actions { display: flex; gap: 8px; flex: none; flex-wrap: wrap; }
+#profile .pf-btn { padding: 7px 14px; font-family: var(--font-heading); font-weight: 700; font-size: 0.72rem; letter-spacing: 0.08em; color: var(--text-primary); background: rgba(var(--text-muted-rgb), 0.1); border: 1px solid var(--border); cursor: pointer; clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%); }
+#profile .pf-btn-solid { background: var(--primary); color: #fff; border-color: transparent; }
+#profile .pf-btn-danger { color: #ff5c5c; border-color: rgba(255,92,92,0.5); }
+
+/* ---- v1.3.35 商城标签页 — 与个人中心同风格 (红主题 + 右上切角 + 字体语义色) ---- */
+#shop .shop-frame { position: absolute; inset: 0; padding: 58px 16px 14px; min-height: 0; overflow-y: auto; }
+#shop .shop-inner { width: 100%; max-width: 600px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+#shop .shop-head { display: flex; flex-direction: column; gap: 2px; padding-left: 10px; border-left: 4px solid var(--primary); }
+#shop .shop-title { font-family: var(--font-heading); font-weight: 900; font-size: 1.05rem; letter-spacing: 0.14em; color: var(--text-primary); }
+#shop .shop-sub { font-family: var(--font-data); font-size: 0.62rem; color: var(--text-secondary); }
+#shop .shop-balance { display: flex; gap: 12px; }
+#shop .shop-bal { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 12px 8px; background: rgba(var(--text-muted-rgb), 0.06); border: 1px solid var(--border); clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%); font-family: var(--font-data); }
+#shop .shop-bal b { font-size: 1.3rem; font-weight: 800; }
+#shop .shop-bal.gold b { color: #ffd15c; } #shop .shop-bal.gem b { color: #58c4ff; }
+#shop .shop-bal .cur { font-size: 0.6rem; color: var(--text-secondary); }
+#shop .shop-list { display: flex; flex-direction: column; gap: 8px; }
+#shop .shop-row { display: flex; align-items: center; gap: 12px; padding: 11px 12px; background: rgba(var(--text-muted-rgb), 0.05); border: 1px solid var(--border); clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%); }
+#shop .shop-row img { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; border: 1px solid var(--border); flex: none; }
+#shop .shop-row-info { flex: 1; min-width: 0; }
+#shop .shop-row-name { font-family: var(--font-heading); font-weight: 700; font-size: 0.85rem; color: var(--text-primary); }
+#shop .shop-row-state { font-family: var(--font-data); font-size: 0.62rem; margin-top: 2px; }
+#shop .shop-row-state.owned { color: #4ade80; } #shop .shop-row-state.price { color: #ffd15c; } #shop .shop-row-state.free { color: var(--text-secondary); }
+#shop .shop-buy { padding: 8px 18px; font-family: var(--font-heading); font-weight: 800; font-size: 0.72rem; letter-spacing: 0.08em; color: #fff; background: var(--primary); border: none; cursor: pointer; clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%); }
+#shop .shop-buy:disabled { background: rgba(var(--text-muted-rgb), 0.14); color: var(--text-secondary); cursor: default; }
+#shop .shop-hint { font-family: var(--font-data); font-size: 0.6rem; color: var(--text-secondary); }

@@ -1,5 +1,7 @@
 // 英雄渲染 — 头像圆形 + 血条 + 队伍颜色
 // 扁平极简: 无阴影/发光，干净的几何形状
+// (还原 60 版渲染路径: 头像 Graphics mask、血条/护盾每帧重绘、指示器每帧重绘;
+//  保留 60 后纯功能: 隐身渲染 v0.65.1、受击位移 hitPush v0.63)
 
 import { Container, Graphics, Sprite, Assets } from 'pixi.js';
 import type { Hero } from '@core/Hero';
@@ -12,9 +14,13 @@ export class HeroRenderer {
   private avatarSprite: Sprite | null = null;
   private hpBar: Graphics;
   private hpBarBg: Graphics;
+  private shieldBar: Graphics;       // v0.51.0: 护盾条 (与血条同步显示损耗)
+  private invincibleGfx: Graphics;   // v0.51.0: 无敌状态环 (复活 2 秒)
   private deadOverlay: Graphics;
   private hero: Hero;
-  private teamColor: number;
+  private heroColor: number;
+  /** 是否是我方英雄 (v0.65.1: 隐身时自己半透明可见, 敌方完全不可见=真隐身) */
+  private isSelf: boolean;
 
   // 普攻方向指示器 (按住攻击键时显示)
   private attackRangeGfx: Graphics;
@@ -27,16 +33,22 @@ export class HeroRenderer {
   // 受击白闪遮罩 (打击感)
   private flashGfx: Graphics;
   private flashTimer = 0;
+  // 受击位移反馈 (v0.63 打击特效: 命中瞬间沿攻击方向微推后弹回, 纯渲染偏移不动逻辑位置)
+  private pushX = 0;
+  private pushY = 0;
+  private pushTimer = 0;
+  private pushDur = 1;
 
-  constructor(hero: Hero) {
+  constructor(hero: Hero, isSelf = false) {
     this.hero = hero;
+    this.isSelf = isSelf;
     this.container = new Container();
-    this.teamColor = hero.team === 'blue' ? Theme.color.ally.pixi : Theme.color.enemy.pixi;
+    this.heroColor = hero.def.color; // v1.3.13 英雄专属色 (用户拍板: 每位英雄独立配色, 不再用阵营蓝红)
 
     // 身体: 圆形底座
     this.body = new Graphics();
     this.body.circle(0, 0, 22).fill(0x1a1a1a);
-    this.body.circle(0, 0, 22).stroke({ width: 3, color: this.teamColor });
+    this.body.circle(0, 0, 22).stroke({ width: 3, color: this.heroColor });
     this.container.addChild(this.body);
 
     // 头像 (异步加载)
@@ -50,6 +62,15 @@ export class HeroRenderer {
     // 血条
     this.hpBar = new Graphics();
     this.container.addChild(this.hpBar);
+
+    // v0.51.0: 护盾条 (血条下方, 与血条同步损耗可视化)
+    this.shieldBar = new Graphics();
+    this.container.addChild(this.shieldBar);
+
+    // v0.51.0: 无敌状态环 (复活 2 秒, 金色脉冲)
+    this.invincibleGfx = new Graphics();
+    this.invincibleGfx.visible = false;
+    this.container.addChild(this.invincibleGfx);
 
     // 死亡遮罩
     this.deadOverlay = new Graphics();
@@ -88,16 +109,25 @@ export class HeroRenderer {
     this.container.addChild(this.flashGfx);
   }
 
-  /** 受击白闪 (打击感: 受击瞬间闪白, 0.12s 内淡出) */
+  /** 受击白闪 (打击感: 受击瞬间闪白, 0.16s 内淡出) */
   flash(): void {
-    this.flashTimer = 0.12;
+    this.flashTimer = 0.16;
+  }
+
+  /** 受击位移反馈 (v0.63 打击特效: 沿攻击方向微推后弹回; dir 为攻击方向单位向量) */
+  hitPush(dirX: number, dirY: number, big: boolean): void {
+    const mag = big ? 9 : 6;
+    this.pushX = dirX * mag;
+    this.pushY = dirY * mag;
+    this.pushDur = big ? 0.2 : 0.15;
+    this.pushTimer = this.pushDur;
   }
 
   private async loadAvatar(): Promise<void> {
     try {
       const texture = await Assets.load(this.hero.def.avatar);
       this.avatarSprite = new Sprite(texture);
-      // 裁剪为圆形 (用 mask)
+      // 裁剪为圆形 (Graphics mask, 还原 60 版方式)
       const mask = new Graphics();
       mask.circle(0, 0, 19).fill(0xffffff);
       this.avatarSprite.mask = mask;
@@ -107,9 +137,6 @@ export class HeroRenderer {
       const scale = size / Math.max(texture.width, texture.height);
       this.avatarSprite.scale.set(scale);
       this.avatarSprite.anchor.set(0.5);
-      this.avatarSprite.x = -texture.width * scale / 2 + size / 2;
-      this.avatarSprite.y = -texture.height * scale / 2 + size / 2;
-      // 调整偏移使头像居中
       this.avatarSprite.x = 0;
       this.avatarSprite.y = 0;
       this.container.addChildAt(this.avatarSprite, 1);
@@ -120,42 +147,82 @@ export class HeroRenderer {
 
   /** 渲染更新 (每帧调用) */
   update(pos: Vec2): void {
-    this.container.x = pos.x;
-    this.container.y = pos.y;
+    // 受击位移反馈: 位移先快后慢弹回 (easeOutQuad 衰减), 纯渲染偏移不动逻辑位置
+    let ox = 0;
+    let oy = 0;
+    if (this.pushTimer > 0) {
+      this.pushTimer -= 1 / 60;
+      const k = Math.max(0, this.pushTimer / this.pushDur);
+      const e = k * k; // easeOutQuad: 受击瞬间位移最大, 随后快速回弹
+      ox = this.pushX * e;
+      oy = this.pushY * e;
+    }
+    this.container.x = pos.x + ox;
+    this.container.y = pos.y + oy;
 
     // 受击白闪: 闪白后快速淡出
     if (this.flashTimer > 0) {
       this.flashTimer -= 1 / 60;
       this.flashGfx.visible = true;
-      this.flashGfx.alpha = Math.max(0, this.flashTimer / 0.12) * 0.75;
+      this.flashGfx.alpha = Math.max(0, this.flashTimer / 0.16) * 0.85;
     } else {
       this.flashGfx.visible = false;
     }
 
-    // 血条
+    // 血条 (还原 60 版: 每帧重绘)
     const ratio = this.hero.hpRatio;
     this.hpBar.clear();
     if (ratio > 0) {
-      const color = ratio > 0.5 ? Theme.color.hpHigh.pixi : ratio > 0.25 ? Theme.color.hpMid.pixi : Theme.color.hpLow.pixi;
-      this.hpBar.roundRect(-25, -38, 50 * ratio, 5, 2).fill(color);
+      const hpColor = ratio > 0.5 ? Theme.color.hpHigh.pixi : ratio > 0.25 ? Theme.color.hpMid.pixi : Theme.color.hpLow.pixi;
+      this.hpBar.roundRect(-25, -38, 50 * ratio, 5, 2).fill(hpColor);
+    }
+
+    // v0.51.0: 护盾条 (还原 60 版: 每帧重绘)
+    const shieldActive = this.hero.shield > 0 && this.hero.isAlive;
+    this.shieldBar.clear();
+    if (shieldActive) {
+      const shieldRatio = Math.min(1, this.hero.shield / this.hero.shieldMax);
+      // 护盾底色 (暗绿框)
+      this.shieldBar.roundRect(-25, -32, 50, 3, 1).fill({ color: 0x1a3a1a, alpha: 0.8 });
+      // 护盾填充 (亮绿, 与血条同步递减)
+      this.shieldBar.roundRect(-25, -32, 50 * shieldRatio, 3, 1).fill({ color: 0x60e060, alpha: 0.95 });
+    }
+
+    // v0.51.0: 无敌状态环 (复活 2 秒, 金色脉冲闪烁 + 移速加成可视)
+    if (this.hero.invincible && this.hero.isAlive) {
+      const t = Date.now() / 1000;
+      const pulse = 0.6 + 0.4 * Math.sin(t * 8); // 高频脉冲
+      const radius = 26 + Math.sin(t * 6) * 2;    // 呼吸半径
+      this.invincibleGfx.clear();
+      this.invincibleGfx.circle(0, 0, radius).stroke({ width: 3, color: 0xffe066, alpha: pulse });
+      this.invincibleGfx.circle(0, 0, radius + 4).stroke({ width: 1, color: 0xffe066, alpha: pulse * 0.4 });
+      this.invincibleGfx.visible = true;
+    } else {
+      this.invincibleGfx.visible = false;
     }
 
     // 死亡状态
     this.deadOverlay.visible = !this.hero.isAlive;
-    this.container.alpha = this.hero.isAlive ? 1 : 0.5;
+    // v0.65.1: 隐身 (王浩哲绝影: 3s 完全无敌) — 自己半透明闪烁 (知道自己隐身),
+    //          敌方完全不可见 (真隐身, 压制性拉满)
+    if (this.hero.invisible && this.hero.isAlive) {
+      this.container.alpha = this.isSelf ? 0.25 + 0.1 * Math.sin(Date.now() / 120) : 0;
+    } else {
+      this.container.alpha = this.hero.isAlive ? 1 : 0.5;
+    }
 
-    // 普攻方向指示器 (按住攻击键 + 存活 + 有目标)
+    // 普攻方向指示器 (按住攻击键 + 存活 + 有目标; 还原 60 版: 每帧重绘)
     const attacking = this.hero.attackIntent && this.hero.isAlive && !!this.hero.attackTarget;
     if (attacking) {
       const range = this.hero.stats.attackRange;
-
-      // 射程圈
       this.attackRangeGfx.clear();
       this.attackRangeGfx.circle(0, 0, range).fill({ color: 0xffffff, alpha: 0.05 });
       this.attackRangeGfx.circle(0, 0, range).stroke({ width: 1, color: 0xffffff, alpha: 0.22 });
+      this.attackRangeGfx.visible = true;
 
-      // 方向线: 从英雄中心指向目标 (截断到射程)
+      // 方向线
       const target = this.hero.attackTarget!;
+      this.attackDirGfx.clear();
       const dx = target.pos.x - this.container.x;
       const dy = target.pos.y - this.container.y;
       const dist = Math.hypot(dx, dy);
@@ -165,17 +232,14 @@ export class HeroRenderer {
         const tip = Math.min(dist, range);
         const tx = ux * tip;
         const ty = uy * tip;
-
-        this.attackDirGfx.clear();
         this.attackDirGfx.moveTo(0, 0).lineTo(tx, ty);
         // 箭头
         const ang = Math.atan2(uy, ux);
         const al = 9;
         this.attackDirGfx.moveTo(tx, ty).lineTo(tx + Math.cos(ang + 2.5) * al, ty + Math.sin(ang + 2.5) * al);
         this.attackDirGfx.moveTo(tx, ty).lineTo(tx + Math.cos(ang - 2.5) * al, ty + Math.sin(ang - 2.5) * al);
-        this.attackDirGfx.stroke({ width: 2, color: this.teamColor, alpha: 0.7 });
+        this.attackDirGfx.stroke({ width: 2, color: this.heroColor, alpha: 0.7 });
       }
-      this.attackRangeGfx.visible = true;
       this.attackDirGfx.visible = true;
     } else {
       this.attackRangeGfx.visible = false;

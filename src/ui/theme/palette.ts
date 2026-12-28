@@ -6,7 +6,13 @@
 //   DOM: applyThemeToDOM() 重新注入 CSS 变量立即生效
 //   Canvas: 重进对局生效 (与画质切换一致)
 
-export type PaletteKey = 'A' | 'B' | 'C';
+export type PaletteKey = 'A' | 'D';
+
+/** 主题显示名 (设置页 + 大厅主题弹窗共用) */
+export const PALETTE_NAMES: Record<PaletteKey, string> = {
+  A: '电竞蓝',
+  D: '无畏红',
+};
 
 /** 单个颜色的三态表示: PixiJS number / CSS hex / RGB 串(供 rgba()) */
 export interface ColorValue {
@@ -89,30 +95,36 @@ const A: PaletteColor = {
   enemyTint: c('#4a1818'),
 };
 
-// Palette B: 换 Cyan vs Orange (色盲最佳对比对)
-const B: PaletteColor = {
-  ...A,
-  ally: c('#06b6d4'),
-  enemy: c('#f97316'),
-  danger: c('#f97316'),
-  allyTint: c('#0e3a4a'),
-  enemyTint: c('#4a2410'),
+// Palette D: 无畏红 (原创) 品牌色调 — 米白 vs 品牌红 + 深蓝黑底
+const D: PaletteColor = {
+  ally: c('#ece8e1'),
+  enemy: c('#ff4655'),
+  score: c('#ffd166'),
+  danger: c('#ff4655'),
+  success: c('#22c55e'),
+  hpHigh: c('#22c55e'),
+  hpMid: c('#facc15'),
+  hpLow: c('#ef4444'),
+  hpBg: c('#0a0f14'),
+  bgBase: c('#0f1923'),
+  bgSurface: c('#1c2733'),
+  bgElevated: c('#26333f'),
+  textPrimary: c('#ece8e1'),
+  textSecondary: c('#a8b3bd'),
+  textMuted: c('#6b7a86'),
+  border: c('#2e3a45'),
+  borderHi: c('#3d4a56'),
+  neutral: c('#2e3a45'),
+  neutralHi: c('#3d4a56'),
+  primary: c('#ff4655'),
+  allyTint: c('#2a3036'),
+  enemyTint: c('#4a1a20'),
 };
 
-// Palette C: 换 Cyan vs Magenta (赛博风克制)
-const C: PaletteColor = {
-  ...A,
-  ally: c('#06b6d4'),
-  enemy: c('#d946ef'),
-  danger: c('#d946ef'),
-  allyTint: c('#0e3a4a'),
-  enemyTint: c('#4a184a'),
-};
-
-export const PALETTES: Record<PaletteKey, PaletteColor> = { A, B, C };
+export const PALETTES: Record<PaletteKey, PaletteColor> = { A, D };
 
 const STORAGE_KEY = 'yjh-palette';
-const isValid = (k: string): k is PaletteKey => k === 'A' || k === 'B' || k === 'C';
+const isValid = (k: string): k is PaletteKey => k === 'A' || k === 'D';
 
 /** 初始 key: localStorage > VITE_PALETTE > 'A' */
 function resolveInitialKey(): PaletteKey {

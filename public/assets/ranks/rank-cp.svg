@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <linearGradient id="cpMain" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2E7D32"/> <stop offset="50%" stop-color="#1B5E20"/> <stop offset="100%" stop-color="#0F3D13"/>
+    </linearGradient>
+    <linearGradient id="cpEdge" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#66BB6A"/> <stop offset="50%" stop-color="#388E3C"/> <stop offset="100%" stop-color="#2E7D32"/>
+    </linearGradient>
+    <filter id="cpGlow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="4"/>
+    </filter>
+  </defs>
+  <g transform="translate(100,100)">
+    <polygon points="0,-78 55,-55 78,0 55,55 0,78 -55,55 -78,0 -55,-55" fill="none" stroke="#388E3C" stroke-width="2.5" opacity="0.45" filter="url(#cpGlow)"/>
+    <polygon points="0,-72 51,-51 72,0 51,51 0,72 -51,51 -72,0 -51,-51" fill="none" stroke="url(#cpEdge)" stroke-width="3"/>
+    <polygon points="0,-65 46,-46 65,0 46,46 0,65 -46,46 -65,0 -46,-46" fill="url(#cpMain)"/>
+    <polygon points="0,-55 39,-39 55,0 39,39 0,55 -39,39 -55,0 -39,-39" fill="none" stroke="#388E3C" stroke-width="1.5" opacity="0.55"/>
+  </g>
+  <text x="85" y="100" text-anchor="middle" dominant-baseline="central"
+          font-family="'MiSans','Noto Sans SC','Microsoft YaHei','PingFang SC',sans-serif"
+          font-size="82" font-weight="900" fill="#81C784" letter-spacing="-2">C</text>
+  <text x="120" y="72" text-anchor="middle" dominant-baseline="central"
+          font-family="'MiSans','Noto Sans SC','Microsoft YaHei','PingFang SC',sans-serif"
+          font-size="42" font-weight="900" fill="#81C784" letter-spacing="-2">+</text>
+</svg>

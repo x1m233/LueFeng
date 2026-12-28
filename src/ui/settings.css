@@ -1,0 +1,154 @@
+/* 掠锋 — 设置界面 + 主题 + 更新日志 (AI-01 工单: index.html 内联 CSS 拆分 20260813)
+/* 纯搬移自 index.html <style>, 行为零变化 — 禁止顺手改样式值 */
+
+/* ===== 竖屏兜底 (settings 部分, 原顺序在基础前) ===== */
+@media (orientation: portrait) and (pointer: coarse) {
+      /* 设置界面竖屏: 保留导航条(返回按钮必需), 卡片改纵向堆叠 */
+      #settings { padding-top: 58px; }
+      #settings .set-layout { margin-top: 0; flex-direction: column; }
+      #settings .set-tabs { flex-direction: row; width: 100%; border-right: 0; border-bottom: 1px solid var(--border); }
+      #settings .set-tab { flex: 1; }
+      #settings .set-tab::before { top: auto; bottom: 0; transform: none; width: 100%; height: 3px; }
+      #settings .set-body { overflow-y: auto; }
+    }
+
+/* ===== 小按钮 (画质档位标签) 切角收窄 ===== */
+    /* 小按钮 (画质档位标签) 切角收窄, 已有边框不再重复内框线 */
+    .set-tag { clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 100%, 10px 100%); }
+    .set-tag::after { display: none; }
+
+/* ===== 设置界面 ===== */
+    /* 设置界面: 与大厅同款 — 顶部导航条 + 通栏硬边卡片 (左标签 + 右内容) */
+    #settings { align-items: stretch; justify-content: flex-start; padding: 0; gap: 0; overflow: hidden; background: var(--bg-base); }
+    #settings .set-layout {
+      display: flex; flex: 1; min-height: 0; width: 100%;
+      margin-top: 58px; /* 位于顶部导航条之下 */
+      background: var(--bg-surface); overflow: hidden;
+    }
+    #settings .set-tabs {
+      display: flex; flex-direction: column; width: 108px; flex-shrink: 0;
+      background: rgba(0, 0, 0, 0.22); padding: 10px 0; border-right: 1px solid var(--border);
+    }
+    #settings .set-tab {
+      padding: 15px 10px; border: none; background: transparent; color: var(--text-secondary);
+      font-size: 1rem; font-weight: bold; cursor: pointer; text-align: center; letter-spacing: 3px;
+      position: relative; transition: color 0.2s, background 0.2s;
+    }
+    #settings .set-tab::before {
+      content: ''; position: absolute; left: 0; top: 50%;
+      width: 4px; height: 60%; background: var(--primary);
+      transform: translateY(-50%) scaleY(0); transform-origin: center top;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #settings .set-tab.active { color: #ffffff; background: rgba(var(--primary-rgb), 0.12); }
+    #settings .set-tab.active::before { transform: translateY(-50%) scaleY(1); }
+    #settings .set-body {
+      flex: 1; padding: 18px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;
+    }
+    #settings .set-page { display: flex; flex-direction: column; gap: 14px; animation: pageIn 0.24s cubic-bezier(0.22, 1, 0.36, 1); }
+    #settings .set-page.hidden { display: none; }
+    .set-label { font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 8px; }
+    .set-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .set-row .set-name { font-size: 0.95rem; color: var(--text-primary); flex: 1; }
+    .set-row input[type="range"] { flex: 1; accent-color: var(--primary); min-width: 120px; }
+    .set-tag {
+      padding: 6px 18px; border: 2px solid var(--border); background: transparent;
+      color: var(--text-secondary); font-size: 0.95rem; font-weight: bold; cursor: pointer;
+    }
+    .set-tag.active { border-color: var(--primary); color: #ffffff; background: rgba(var(--primary-rgb), 0.15); }
+    /* 主题配色预览色块 */
+    #theme-row .set-tag { display: inline-flex; align-items: center; gap: 6px; }
+    #theme-row .swatch { width: 14px; height: 14px; display: inline-block; border: 1px solid var(--border-hi); }
+    /* 大厅主题弹窗 (v0.55.8) */
+    #theme-picker { gap: 18px; }
+    #theme-picker .tp-title { font-size: 1.6rem; font-weight: bold; letter-spacing: 4px; color: #ffffff; }
+    #theme-picker .tp-sub { font-size: 0.85rem; color: var(--text-secondary); margin-top: -14px; letter-spacing: 1px; }
+    #theme-picker .tp-list { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; width: min(460px, 90vw); }
+    .tp-item {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--bg-surface); border: 1px solid var(--border); color: var(--text-primary);
+      padding: 11px 18px; cursor: pointer; font-size: 0.9rem; font-weight: bold; letter-spacing: 2px;
+      clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+      transition: border-color 0.12s, background 0.12s, transform 0.12s;
+    }
+    .tp-item:hover { border-color: var(--primary); background: rgba(var(--primary-rgb), 0.08); }
+    .tp-item:active { transform: scale(0.97); }
+    .tp-item.active { border-color: var(--primary); color: #ffffff; background: rgba(var(--primary-rgb), 0.14); }
+    .tp-item .swatch { width: 14px; height: 14px; display: inline-block; border: 1px solid var(--border-hi); flex-shrink: 0; }
+    .set-btn {
+      padding: 10px 0; border: none; background: var(--neutral);
+      color: var(--text-primary); font-size: 0.95rem; font-weight: bold; cursor: pointer; letter-spacing: 2px;
+    }
+    .set-btn:active { background: var(--bg-elevated); }
+    .set-hint { font-size: 0.72rem; color: var(--text-muted); }
+
+/* ===== 版本更新日志 ===== */
+    /* 版本更新日志 v0.55.12: 原创硬边竞技风 — 顶部导航 + 左版本标签 + 右详细内容 */
+    #changelog { align-items: stretch; justify-content: flex-start; padding: 0; gap: 0; overflow: hidden; background: var(--bg-base); }
+    #changelog .cl-main {
+      flex: 1; min-height: 0; display: flex; padding-top: 58px; /* 避开顶部导航 */
+    }
+    #changelog .cl-tabs {
+      display: flex; flex-direction: column; width: 160px; flex-shrink: 0;
+      background: rgba(0, 0, 0, 0.22); border-right: 1px solid var(--border); overflow-y: auto; padding: 12px 0;
+    }
+    #changelog .cl-tab {
+      padding: 12px 14px; border: none; background: transparent; color: var(--text-secondary);
+      font-size: 0.82rem; font-weight: bold; cursor: pointer; text-align: left;
+      position: relative; transition: color 0.2s, background 0.2s; line-height: 1.4;
+      clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+    }
+    #changelog .cl-tab .cl-tab-ver {
+      color: var(--primary); margin-right: 5px; font-family: var(--font-data);
+    }
+    #changelog .cl-tab.active { color: #ffffff; background: rgba(var(--primary-rgb), 0.14); }
+    #changelog .cl-tab::before {
+      content: ''; position: absolute; left: 0; top: 50%;
+      width: 4px; height: 60%; background: var(--primary);
+      transform: translateY(-50%) scaleY(0); transform-origin: center top;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #changelog .cl-tab.active::before { transform: translateY(-50%) scaleY(1); }
+    #changelog .cl-tab.latest .cl-tab-ver { color: var(--score); }
+    #changelog .cl-body {
+      flex: 1; min-width: 0; padding: 20px 22px; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 12px;
+      animation: pageIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #changelog .cl-body-title { font-size: 1.2rem; font-weight: bold; color: #ffffff; letter-spacing: 1px; font-family: var(--font-heading); }
+    #changelog .cl-body-title .cl-ver-tag {
+      color: var(--score); margin-right: 8px; font-family: var(--font-data);
+      border: 1px solid var(--score); padding: 2px 8px; font-size: 0.76rem;
+      clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%);
+    }
+    #changelog .cl-body-list { display: flex; flex-direction: column; gap: 10px; }
+    #changelog .cl-body-item {
+      color: var(--text-primary); font-size: 0.92rem; line-height: 1.55;
+      padding-left: 16px; position: relative;
+    }
+    #changelog .cl-body-item::before {
+      content: ''; position: absolute; left: 2px; top: 9px;
+      width: 6px; height: 6px; background: var(--primary); transform: rotate(45deg);
+    }
+
+/* ===== 手机横屏全屏 (settings + changelog 部分) ===== */
+@media (orientation: landscape) and (pointer: coarse) {
+      /* 设置界面内容区下移量与压扁后的顶栏同步 */
+      #settings .set-layout { margin-top: 40px; }
+      /* 设置页新增控件横屏紧凑 (画质自定义/帧率上限/性能侦测/移动预测) */
+      #settings .set-body { padding: 10px 12px; gap: 9px; }
+      #settings .set-page { gap: 9px; }
+      #settings .set-label { font-size: 0.76rem; margin-bottom: 5px; }
+      #settings .set-tag { padding: 4px 10px; font-size: 0.82rem; }
+      #settings .set-hint { font-size: 0.62rem; }
+      #settings .set-btn { padding: 8px 0; font-size: 0.84rem; }
+      #settings .set-row { gap: 6px; }
+      /* 更新日志横屏: 标签列收窄, 内容紧凑 */
+      #changelog .cl-main { padding-top: 40px; }
+      #changelog .cl-tabs { width: 108px; padding: 8px 0; }
+      #changelog .cl-tab { padding: 9px 10px; font-size: 0.74rem; }
+      #changelog .cl-body { padding: 12px 14px; gap: 8px; }
+      #changelog .cl-body-item { font-size: 0.82rem; line-height: 1.45; }
+      #changelog .cl-body-title { font-size: 1.02rem; }
+    }
+

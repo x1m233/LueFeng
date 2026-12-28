@@ -30,7 +30,7 @@ export class GameApp {
       antialias: quality.tier !== 'low',
       powerPreference: 'high-performance',
     });
-    // 帧率上限按画质档位设定 (PixiJS v8 用 ticker.maxFPS)
+    // 帧率上限按画质档位设定 (PixiJS v8 用 ticker.maxFPS) — 还原 60 版锁帧机制
     app.ticker.maxFPS = quality.targetFPS;
 
     const world = new Container();

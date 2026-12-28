@@ -5,9 +5,12 @@
 export type Team = 'blue' | 'red';
 
 /** 英雄 ID */
-export type HeroId = 'wuxiaojun' | 'zhangxuanhao';
+export type HeroId = 'wuxiaojun' | 'zhangxuanhao' | 'huyufan' | 'wanghaozhe' | 'liuzezhong';
 
-/** 画质档位 */
+/** 全部英雄 ID (v0.79.0 收敛: 取代 matchmaking/AI 各自维护的数组) */
+export const ALL_HERO_IDS: readonly HeroId[] = ['wuxiaojun', 'zhangxuanhao', 'huyufan', 'wanghaozhe', 'liuzezhong'];
+
+/** 画质档位 (还原 60 版: 无 custom 自定义档) */
 export type QualityTier = 'low' | 'medium' | 'high';
 
 /** 二维向量 */
@@ -16,7 +19,7 @@ export interface Vec2 {
   y: number;
 }
 
-/** 画质档位配置 — 帧率目标、分辨率缩放、特效预算 */
+/** 画质档位配置 — 帧率目标、分辨率缩放、特效预算 (还原 60 版) */
 export interface QualityConfig {
   tier: QualityTier;
   /** 渲染分辨率缩放 (相对于 canvas CSS 尺寸) */
@@ -32,7 +35,7 @@ export interface QualityConfig {
 /** 设备像素比 (core 层需兼容 Node 环境) */
 const DPR = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
 
-/** 画质档位参数表 */
+/** 画质档位参数表 (还原 60 版: low 1.0/30, medium 1.5/60, high 2.0/60) */
 export const QUALITY_PRESETS: Record<QualityTier, QualityConfig> = {
   low: {
     tier: 'low',
@@ -86,7 +89,7 @@ export interface SkillDef {
 
 /** 英雄定义 */
 export interface HeroDef {
-  id: HeroId;
+  id: string;              // 英雄 id (正式英雄=HeroId)
   name: string;
   title: string;         // 称号
   portrait: string;      // 立绘路径
@@ -94,7 +97,9 @@ export interface HeroDef {
   stats: HeroStats;
   skills: SkillDef[];
   /** 定位标签 */
-  role: 'burst' | 'sustain';
+  role: 'burst' | 'sustain' | 'marksman' | 'assassin' | 'illusion';
   /** 克制说明 */
   counterText: string;
+  /** 英雄专属色 (对局形象/头像/状态栏辨识色; v1.3.13 用户拍板: 每位英雄独立配色) */
+  color: number;
 }

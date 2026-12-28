@@ -1,7 +1,9 @@
 node_modules
 dist
+dist-single
 build
 apk
+deploy
 *.log
 .env
 .env.local
@@ -16,3 +18,10 @@ temp
 *.7z
 *.zip
 *.rar
+
+# 构建副本 / 临时
+/deploy-g60/
+chi_sim.traineddata
+
+# 运行时数据 (SQLite DB, 不进版本库)
+server/data/

@@ -1,0 +1,111 @@
+/* 掠锋 — 选地图界面 (AI-01 工单: index.html 内联 CSS 拆分 20260813)
+/* 纯搬移自 index.html <style>, 行为零变化 — 禁止顺手改样式值 */
+
+    /* ===== 选地图界面 v0.55.9: 原创硬边竞技风 — 左侧地图列表 + 右侧大地图预览 ===== */
+    #map-select { align-items: stretch; justify-content: flex-start; padding: 0; gap: 0; overflow: hidden; background: var(--bg-base); }
+    #map-select .ms2-main { flex: 1; min-height: 0; display: flex; padding-top: 58px; }
+    #map-select .ms2-list {
+      width: 230px; flex-shrink: 0; display: flex; flex-direction: column; gap: 10px;
+      background: rgba(0, 0, 0, 0.22); border-right: 1px solid var(--border); padding: 18px 14px; overflow-y: auto;
+    }
+    .ms2-item {
+      display: flex; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer; text-align: left;
+      background: var(--bg-surface); border: 1px solid var(--border);
+      clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+      transition: border-color 0.12s, background 0.12s, transform 0.12s;
+    }
+    .ms2-item:hover { border-color: var(--primary); transform: translateY(-2px); }
+    .ms2-item.active { border-color: var(--primary); background: rgba(var(--primary-rgb), 0.14); }
+    .ms2-item .ms2i-name { display: block; font-size: 0.98rem; font-weight: bold; color: #ffffff; letter-spacing: 0.06em; }
+    .ms2-item .ms2i-tag { display: block; font-size: 0.66rem; color: var(--text-secondary); letter-spacing: 0.15em; margin-top: 3px; }
+    #map-select .ms2-stage {
+      flex: 1; min-width: 0; display: flex; align-items: stretch; gap: 26px; padding: 22px 30px;
+    }
+    #map-select .ms2-preview {
+      flex: 1 1 55%; max-width: 560px; min-height: 0; position: relative; overflow: hidden;
+      background: var(--bg-surface); border: 1px solid var(--border);
+      clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 0 100%);
+    }
+    #map-select .ms2-info {
+      flex: 1 1 45%; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 16px;
+    }
+    #map-select .ms2-sub { font-size: 0.78rem; color: var(--text-secondary); letter-spacing: 0.22em; }
+    #map-select .ms2-name { font-size: clamp(28px, 3.6vw, 46px); font-weight: 900; color: #ffffff; letter-spacing: 0.04em; line-height: 1.1; font-family: var(--font-heading); }
+    #map-select .ms2-desc { font-size: 0.85rem; color: var(--text-secondary); line-height: 1.6; }
+    #map-select .ms2-tags { display: flex; gap: 8px; flex-wrap: wrap; }
+    .ms2-tag {
+      font-size: 0.7rem; letter-spacing: 0.12em; color: var(--primary);
+      border: 1px solid var(--primary); padding: 4px 10px;
+      clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+    }
+    #map-select .ms2-actions { width: min(340px, 90%); margin-top: 6px; display: flex; gap: 12px; align-self: center; }
+    #map-select .ms2-actions .lb-play-btn { margin-top: 0; flex: 1; padding: 14px 0; font-size: 1rem; }
+    #map-select .ms2-actions .lb-play-btn.ghost {
+      flex: 0 0 116px; background: transparent; color: var(--primary);
+      border: 2px solid var(--primary);
+    }
+    #map-select .ms2-actions .lb-play-btn.ghost:active { background: rgba(var(--primary-rgb), 0.15); }
+    /* 大地图预览: 实拍高清缩影图 (素材交付) — object-fit cover 填满, 随斜切/溢出裁切 */
+    .ms2-preview img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* ===== 新版 UI 确认按钮右下角 (mapSelect 部分) ===== */
+    html:not(.ui-old) #map-select .ms2-actions { width: auto; align-self: auto; display: flex; gap: 10px; }
+    html:not(.ui-old) #map-select .ms2-actions .lb-play-btn.ghost { flex: 0 0 auto; min-width: 78px; padding: 12px 14px; }
+
+/* ===== 竖屏兜底 (mapSelect 部分) ===== */
+@media (orientation: portrait) and (pointer: coarse) {
+      #map-select .ms2-main { flex-direction: column; overflow-y: auto; }
+      #map-select .ms2-list { width: 100%; border-right: 0; border-bottom: 1px solid var(--border); flex-direction: row; flex-wrap: wrap; }
+      #map-select .ms2-stage { flex-direction: column; overflow-y: auto; }
+      #map-select .ms2-preview { flex: none; width: 100%; max-width: none; height: 36vh; }
+    }
+
+/* ===== 手机横屏全屏 (mapSelect 部分) ===== */
+@media (orientation: landscape) and (pointer: coarse) {
+      /* ===== 选地图界面: 左列表窄卡 + 中大地图预览(撑满) + 右信息 + 底部按钮行 ===== */
+      #map-select .ms2-main { padding-top: 40px; }
+      #map-select .ms2-list { width: 88px; padding: 10px 8px; gap: 8px; }
+      .ms2-item { padding: 10px 8px; }
+      .ms2-item .ms2i-name { font-size: 0.84rem; letter-spacing: 0; }
+      .ms2-item .ms2i-tag { display: none; }
+      #map-select .ms2-stage { gap: 0; padding: 0; }
+      #map-select .ms2-preview {
+        flex: 1 1 0; max-width: none; border: 0; border-right: 1px solid var(--border);
+        clip-path: none; min-width: 0;
+      }
+      #map-select .ms2-info {
+        flex: 0 0 34%; max-width: 300px; min-height: 0; overflow-y: auto;
+        padding: 4px 2px 0; gap: 8px; justify-content: space-between;
+      }
+      #map-select .ms2-sub { font-size: 0.7rem; letter-spacing: 0.16em; }
+      #map-select .ms2-name { font-size: clamp(21px, 3.4vh, 30px); }
+      #map-select .ms2-desc { font-size: 0.76rem; line-height: 1.5; }
+      #map-select .ms2-tags { gap: 6px; }
+      .ms2-tag { font-size: 0.64rem; padding: 3px 9px; }
+      #map-select .ms2-actions {
+        position: sticky; bottom: 0; margin-top: 6px; width: 100%;
+        padding: 8px 2px 6px; background: var(--bg-base); display: flex; gap: 10px;
+      }
+      #map-select .ms2-actions .lb-play-btn { margin-top: 0; padding: 13px 0; font-size: 1rem; flex: 1; }
+      #map-select .ms2-actions .lb-play-btn.ghost {
+        flex: 0 0 92px; background: transparent; color: var(--primary); border: 2px solid var(--primary);
+      }
+      #map-select .ms2-actions .lb-play-btn.ghost:active { background: rgba(var(--primary-rgb), 0.15); }
+    }
+
+/* ===== 选地图矮屏分档 ===== */
+    /* 选地图矮屏分档: 压缩信息区, 保证信息+操作按钮一屏完整 */
+    @media (max-height: 400px) {
+      #map-select .ms2-sub { display: none; }
+      #map-select .ms2-name { font-size: clamp(18px, 2.8vh, 26px); }
+      #map-select .ms2-desc { font-size: 0.72rem; line-height: 1.45; }
+      #map-select .ms2-info { gap: 6px; }
+      #map-select .ms2-tags { gap: 5px; }
+    }
+    @media (max-height: 340px) {
+      #map-select .ms2-desc { font-size: 0.66rem; }
+      #map-select .ms2-actions { padding: 5px 2px 4px; }
+      #map-select .ms2-actions .lb-play-btn { padding: 10px 0; font-size: 0.9rem; }
+      #map-select .ms2-actions .lb-play-btn.ghost { flex: 0 0 76px; }
+    }
+

@@ -1,0 +1,176 @@
+/* 掠锋 — 选人界面 (AI-01 工单: index.html 内联 CSS 拆分 20260813)
+/* 纯搬移自 index.html <style>, 行为零变化 — 禁止顺手改样式值 */
+
+    /* ===== 选人界面 v0.55.9: 原创选人 — 左侧英雄列表 + 右侧大立绘/信息 ===== */
+    #hero-select { align-items: stretch; justify-content: flex-start; padding: 0; gap: 0; overflow: hidden; background: var(--bg-base); }
+    #hero-select .hs2-main { flex: 1; min-height: 0; display: flex; padding-top: 58px; }
+    #hero-select .hs2-list {
+      width: 200px; flex-shrink: 0; display: flex; flex-direction: column; gap: 10px;
+      background: rgba(0, 0, 0, 0.22); border-right: 1px solid var(--border); padding: 18px 14px; overflow-y: auto;
+    }
+    .hs2-item {
+      display: flex; align-items: center; gap: 12px; padding: 10px 12px; cursor: pointer; text-align: left;
+      background: var(--bg-surface); border: 1px solid var(--border);
+      clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+      transition: border-color 0.12s, background 0.12s, transform 0.12s;
+    }
+    .hs2-item:hover { border-color: var(--primary); transform: translateY(-2px); }
+    .hs2-item.active { border-color: var(--primary); background: rgba(var(--primary-rgb), 0.14); }
+    .hs2-item .hs2i-ava { width: 46px; height: 46px; object-fit: cover; display: block; border: 1px solid var(--border-hi); flex-shrink: 0; }
+    .hs2-item .hs2i-name { display: block; font-size: 0.98rem; font-weight: bold; color: #ffffff; letter-spacing: 0.06em; }
+    .hs2-item .hs2i-role { display: block; font-size: 0.66rem; color: var(--text-secondary); letter-spacing: 0.15em; margin-top: 3px; }
+    /* v1.3.3 未解锁英雄: 卡片锁定态 + 价格角标 */
+    .hs2-item.locked { opacity: 0.82; filter: saturate(0.55); }
+    .hs2-item.locked:hover { transform: none; }
+    .hs2i-lock { display: inline-flex; align-items: center; gap: 3px; margin-top: 3px; font-size: 0.68rem; color: #fbbf24; background: rgba(251, 191, 36, 0.12); border: 1px solid rgba(251, 191, 36, 0.35); border-radius: 4px; padding: 1px 6px; }
+    .hs2i-lock-ic { font-size: 0.7rem; line-height: 1; }
+    #hero-select .hs2-stage {
+      flex: 1; min-width: 0; display: flex; align-items: stretch; gap: 26px; padding: 22px 30px;
+    }
+    #hero-select .hs2-art {
+      flex: 0 0 32%; max-width: 320px; min-height: 0; position: relative; overflow: hidden;
+      background: var(--bg-surface); border: 1px solid var(--border);
+      clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 0 100%);
+      display: flex; align-items: flex-end; justify-content: center;
+    }
+    #hero-select .hs2-art img { width: 100%; height: 100%; object-fit: cover; object-position: center top; display: block; }
+    #hero-select .hs2-info {
+      flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 14px;
+    }
+    #hero-select .hs2-sub { font-size: 0.78rem; color: var(--text-secondary); letter-spacing: 0.22em; }
+    #hero-select .hs2-name { font-size: clamp(32px, 4vw, 54px); font-weight: 900; color: #ffffff; letter-spacing: 0.04em; line-height: 1; font-family: var(--font-heading); }
+    #hero-select .hs2-title { font-size: 0.82rem; color: var(--primary); letter-spacing: 0.3em; }
+    .hs2-role {
+      align-self: flex-start; font-size: 0.72rem; letter-spacing: 0.2em; color: var(--primary);
+      border: 1px solid var(--primary); padding: 4px 12px;
+      clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+    }
+    #hero-select .hs2-skills { display: flex; flex-wrap: wrap; gap: 8px; }
+    .hs2-skill-btn {
+      display: flex; align-items: center; gap: 10px; padding: 8px 12px; cursor: pointer; text-align: left;
+      background: var(--bg-surface); border: 1px solid var(--border);
+      clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+      transition: border-color 0.12s, background 0.12s, transform 0.12s;
+    }
+    .hs2-skill-btn:hover { border-color: var(--primary); transform: translateY(-2px); }
+    .hs2-skill-btn:active { border-color: var(--primary); background: rgba(var(--primary-rgb), 0.14); transform: none; }
+    .hs2-skill-btn .hs2s-icon { width: 26px; height: 26px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+    .hs2-skill-btn .hs2s-icon svg { width: 100%; height: 100%; display: block; }
+    .hs2-skill-btn .hs2s-key {
+      width: 28px; height: 28px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+      background: var(--bg-elevated); color: var(--text-primary); font-weight: bold; font-size: 0.72rem;
+      border: 1px solid var(--border-hi);
+    }
+    .hs2-skill-btn .hs2s-name { font-size: 0.84rem; font-weight: bold; color: #ffffff; letter-spacing: 0.05em; }
+    /* 技能详情弹窗 (v0.57.5): 点击技能按钮从按钮处弹出, 任意分辨率下完整显示 */
+    #skill-pop {
+      position: fixed; inset: 0; z-index: 400; pointer-events: none;
+    }
+    #skill-pop .sp-card {
+      pointer-events: auto; position: absolute; width: min(320px, 84vw); max-height: 76vh; overflow-y: auto;
+      background: var(--bg-surface); border: 1px solid var(--border-hi);
+      clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
+      padding: 14px 16px; display: flex; flex-direction: column; gap: 8px;
+      box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.35);
+    }
+    #skill-pop .sp-head { display: flex; align-items: center; gap: 8px; }
+    #skill-pop .sp-key {
+      font-size: 0.66rem; letter-spacing: 0.2em; color: var(--primary);
+      border: 1px solid var(--primary); padding: 2px 10px;
+      clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%);
+    }
+    #skill-pop .sp-cd { font-size: 0.7rem; color: var(--text-secondary); font-family: var(--font-data); letter-spacing: 0.08em; }
+    #skill-pop .sp-close {
+      margin-left: auto; width: 28px; height: 28px; flex-shrink: 0; cursor: pointer;
+      background: var(--bg-elevated); color: var(--text-primary); border: 1px solid var(--border-hi);
+      font-size: 1rem; line-height: 1;
+    }
+    #skill-pop .sp-close:active { background: var(--danger); }
+    #skill-pop .sp-name { font-size: 1.15rem; font-weight: 900; color: #ffffff; letter-spacing: 0.06em; font-family: var(--font-heading); }
+    #skill-pop .sp-desc { font-size: 0.84rem; color: var(--text-secondary); line-height: 1.6; }
+    #hero-select .hs2-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 20px; }
+    /* v0.70.3: 英雄选择信息区右对齐 (名称/称号/角色/技能; 新版 UI 专属, 旧版保持原样) */
+    html:not(.ui-old) #hero-select .hs2-name,
+    html:not(.ui-old) #hero-select .hs2-title { text-align: right; }
+    html:not(.ui-old) #hero-select .hs2-role { align-self: flex-end; }
+    html:not(.ui-old) #hero-select .hs2-skills { justify-content: flex-end; }
+    /* v0.70.3: 技能按钮平铺等宽, 占满右侧宽度 */
+    html:not(.ui-old) #hero-select .hs2-skills .hs2-skill-btn { flex: 1; }
+    /* v0.70.3: 技能按钮等高统一 — 名称单行(过长省略), 各英雄技能区宽度/高度一致 */
+    html:not(.ui-old) #hero-select .hs2-skill-btn { min-height: 52px; }
+    html:not(.ui-old) #hero-select .hs2-skill-btn .hs2s-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hs2-stat .hs2st-k { font-size: 0.68rem; color: var(--text-muted); letter-spacing: 0.15em; }
+    .hs2-stat .hs2st-bar { height: 5px; background: rgba(255, 255, 255, 0.07); position: relative; margin-top: 4px; }
+    .hs2-stat .hs2st-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--primary); }
+    #hero-select .hs2-actions { width: min(320px, 90%); margin-top: 2px; }
+
+/* ===== 字重微调 (heroSelect 部分: hs2-skill-btn 名称) ===== */
+    .hs2-skill-btn .hs2s-name { font-weight: 500; }
+
+/* ===== 竖屏兜底 (heroSelect 部分) ===== */
+@media (orientation: portrait) and (pointer: coarse) {
+      /* 选人/房间竖屏: 保留导航, 内容纵向堆叠 */
+      #hero-select .hs2-main { flex-direction: column; overflow-y: auto; }
+      #hero-select .hs2-list { width: 100%; border-right: 0; border-bottom: 1px solid var(--border); flex-direction: row; flex-wrap: wrap; }
+      #hero-select .hs2-stage { flex-direction: column; overflow-y: auto; }
+      #hero-select .hs2-art { flex: none; width: 100%; max-width: none; height: 42vh; }
+    }
+
+/* ===== 手机横屏全屏 (heroSelect 部分) ===== */
+@media (orientation: landscape) and (pointer: coarse) {
+      /* ===== 选人界面: 左列表窄卡(素材小) + 中立绘(缩小) + 右信息(加宽) ===== */
+      #hero-select .hs2-main { padding-top: 40px; }
+      #hero-select .hs2-list { width: 72px; padding: 10px 6px; gap: 8px; overflow-y: auto; }
+      .hs2-item { flex-direction: column; gap: 4px; padding: 6px 3px; text-align: center; }
+      .hs2-item .hs2i-ava { width: 100%; height: 38px; }
+      .hs2-item .hs2i-name { font-size: 0.66rem; letter-spacing: 0; }
+      .hs2-item .hs2i-role { display: none; }
+      #hero-select .hs2-stage { gap: 14px; padding: 12px 16px; }
+      #hero-select .hs2-art {
+        flex: 0 0 38%; max-width: 300px; border: 1px solid var(--border);
+        clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
+      }
+      #hero-select .hs2-info {
+        flex: 1 1 0; min-width: 0; min-height: 0; overflow-y: auto;
+        padding: 4px 2px 0; gap: 7px; justify-content: space-between;
+      }
+      #hero-select .hs2-sub { font-size: 0.64rem; letter-spacing: 0.16em; }
+      #hero-select .hs2-name { font-size: clamp(18px, 3.2vh, 28px); letter-spacing: 0.02em; }
+      #hero-select .hs2-title { font-size: 0.64rem; letter-spacing: 0.2em; }
+      .hs2-role { font-size: 0.58rem; padding: 2px 8px; margin-top: 0; }
+      #hero-select .hs2-skills { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; min-width: 0; }
+      .hs2-skill-btn { flex-direction: row; gap: 6px; padding: 5px 8px; min-width: 0; }
+      .hs2-skill-btn .hs2s-icon { width: 20px; height: 20px; }
+      .hs2-skill-btn .hs2s-key { width: 20px; height: 20px; font-size: 0.58rem; }
+      .hs2-skill-btn .hs2s-name { font-size: 0.7rem; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      #hero-select .hs2-stats { grid-template-columns: 1fr 1fr; gap: 3px 10px; }
+      .hs2-stat .hs2st-k { font-size: 0.56rem; letter-spacing: 0.06em; }
+      #hero-select .hs2-actions {
+        position: sticky; bottom: 0; margin-top: 4px; width: 100%;
+        padding-top: 6px; background: var(--bg-base);
+      }
+      #hero-select .hs2-actions .lb-play-btn { margin-top: 0; padding: 11px 0; font-size: 0.92rem; }
+    }
+
+/* ===== 选人界面矮屏分档 ===== */
+    /* 选人界面矮屏分档 (v0.57.5): 技能按钮化后逐档压缩次要信息, 保证任意小屏横屏一屏完整 */
+    @media (max-height: 400px) {
+      #hero-select .hs2-sub, #hero-select .hs2-title { display: none; }
+      #hero-select .hs2-info { gap: 5px; }
+      #hero-select .hs2-stage { gap: 10px; padding: 8px 12px; }
+    }
+    @media (max-height: 340px) {
+      #hero-select .hs2-art { flex-basis: 32%; }
+      #hero-select .hs2-name { font-size: clamp(16px, 3vh, 24px); }
+      .hs2-skill-btn { padding: 4px 6px; }
+      .hs2-skill-btn .hs2s-icon { width: 18px; height: 18px; }
+      .hs2-skill-btn .hs2s-key { width: 18px; height: 18px; font-size: 0.54rem; }
+      .hs2-skill-btn .hs2s-name { font-size: 0.64rem; }
+      #hero-select .hs2-stats { gap: 2px 8px; }
+      .hs2-stat .hs2st-bar { height: 3px; margin-top: 2px; }
+      #hero-select .hs2-actions .lb-play-btn { padding: 9px 0; font-size: 0.84rem; }
+      #skill-pop .sp-card { padding: 10px 12px; gap: 6px; max-height: 80vh; }
+      #skill-pop .sp-name { font-size: 1rem; }
+      #skill-pop .sp-desc { font-size: 0.78rem; line-height: 1.5; }
+    }
+

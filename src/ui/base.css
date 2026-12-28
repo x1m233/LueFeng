@@ -1,0 +1,67 @@
+/* 掠锋 — 全局基础/通用工具类 (AI-01 工单: index.html 内联 CSS 拆分 20260813)
+/* 纯搬移自 index.html <style> (85-1521), 行为零变化 — 禁止顺手改样式值 */
+
+/* ===== 通用隐藏 (v0.57.3): 非 overlay 元素 hidden 控制统一生效 ===== */
+    /* 通用隐藏 (v0.57.3 修复): 非 overlay 元素(工作台面板/输入行/槽位等)的 hidden 控制统一生效 */
+    .hidden { display: none !important; }
+
+/* ===== 跨域共用: 新版 UI 确认按钮固定右下角 (heroSelect + mapSelect) ===== */
+    /* v0.70.1: 新版 UI — 「确认出战 / 确认开战」固定到视口右下角 (大概位置与大厅 PLAY 一致,
+       一路右下角点下去即可进游戏); 旧版 UI 不受影响; 信息区底部预留按钮高度防遮挡 */
+    html:not(.ui-old) #hero-select .hs2-actions,
+    html:not(.ui-old) #map-select .ms2-actions {
+      position: fixed; right: 12px; bottom: 12px; margin: 0; z-index: 2;
+    }
+    html:not(.ui-old) #hero-select .hs2-info,
+    html:not(.ui-old) #map-select .ms2-info { padding-bottom: 96px; }
+    html:not(.ui-old) #hero-select .hs2-actions { width: auto; }
+    html:not(.ui-old) #hero-select .hs2-actions .lb-play-btn,
+    html:not(.ui-old) #map-select .ms2-actions .lb-play-btn {
+      margin-top: 0; min-width: clamp(132px, 20vw, 168px); padding: 12px 0; font-size: 0.95rem;
+    }
+
+/* ===== 通用按钮 .ov-btn (弹窗/遮罩共用, 与竞技按钮基底同族) ===== */
+    .ov-btn {
+      margin-top: 6px; padding: 12px 44px; border: none;
+      background: var(--primary); color: #ffffff; font-size: 1.05rem; font-weight: bold;
+      cursor: pointer; letter-spacing: 2px;
+    }
+    .ov-btn:active { background: var(--primary); }
+
+/* ===== 全局字体合成 (MiSans 粗细分层 v0.71.1) ===== */
+    /* v0.71.1: MiSans 粗细分层 — 小按钮细/大按钮粗; font-synthesis 平滑中间字重 (500-600 在 400/700 间合成) */
+    * { font-synthesis: weight; }
+
+/* ===== 竞技按钮统一基底 (跨域共用: 7 类按钮的切角/色条/按压) ===== */
+    /* 竞技按钮统一基底: 斜切切角 + 左侧竞技色条 + 内框细线 + 按压缩放 */
+    .fullscreen-btn, .ov-btn, .set-btn, .set-tag, .lobby-btn, .lb-play-btn, .lb-id-btn {
+      position: relative; border-radius: 0;
+      clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 100%, 18px 100%);
+      transition: filter 0.12s, transform 0.12s;
+    }
+    .fullscreen-btn::before, .ov-btn::before, .set-btn::before, .set-tag::before, .lobby-btn::before,
+    .lb-play-btn::before, .lb-id-btn::before {
+      content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--primary);
+    }
+    .fullscreen-btn::after, .ov-btn::after, .set-btn::after, .set-tag::after, .lobby-btn::after,
+    .lb-play-btn::after, .lb-id-btn::after {
+      content: ''; position: absolute; inset: 3px; pointer-events: none;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 100%, 16px 100%);
+    }
+    .fullscreen-btn:active, .ov-btn:active, .set-btn:active, .set-tag:active, .lobby-btn:active,
+    .lb-play-btn:active, .lb-id-btn:active {
+      transform: translateY(1px); filter: brightness(1.25);
+    }
+    .fullscreen-btn::before { background: var(--score); }
+    .fullscreen-btn:disabled::before { background: var(--border-hi); }
+
+/* ===== 跨域共用: 手机横屏顶栏/导航/ID 压缩 (topbar + 各界面 .lb-top) ===== */
+@media (orientation: landscape) and (pointer: coarse) {
+      /* 顶部导航压扁, 让位给内容 (主大厅/在线工作台一并纳入) */
+      #topbar, #hero-select .lb-top, #map-select .lb-top, #settings .lb-top,
+      #room-menu .lb-top, #room-waiting .lb-top, #changelog .lb-top { height: 40px; padding: 0 12px; }
+      #lobby .lb-nav-item, #hero-select .lb-nav-item, #map-select .lb-nav-item, #settings .lb-nav-item, #changelog .lb-nav-item { padding: 10px 0; }
+      #lobby .lb-id, #hero-select .lb-id, #map-select .lb-id { font-size: 12px; padding: 4px 9px; }
+    }
+
