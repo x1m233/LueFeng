@@ -109,9 +109,15 @@ game-latest/
 │   ├── net/             协议 v2、WS 客户端、P2P 主机/加入、断线补报
 │   ├── ui/              44 个界面模块：大厅、选人、HUD、结算、个人中心…
 │   └── config/          英雄数值、地图定义、版本更新日志
-├── server/src/          服务端：index / gateway / room / sim / matchmaking
+├── server/src/          服务端
+│   ├── index.ts         启动引导：DB/鉴权/匹配池初始化 + 定时清理 + 装配 HTTP/WS
+│   ├── api.ts           8 个 HTTP handler（头像/个人中心/他人主页/排行榜/好友/P2P/人机上报/商城）
+│   ├── static.ts        dist 静态托管（gzip 缓存 / immutable / avatars）
+│   ├── gateway.ts / room.ts / sim.ts / matchmaking.ts   WS 网关、房间、权威模拟、匹配
 │   ├── db.ts            账号、资产、战绩、评分、赛季（迁移 v14）
 │   ├── season.ts        赛季周期、段位重置、奖励、结算计划
+│   ├── seasonSettle.ts  赛季惰性结算（单事务：重置+清星+记录+发奖）
+│   ├── auth.ts / p2pRelay.ts
 │   └── admin/           管理后台（独立端口 5566）
 ├── public/              静态资源：立绘、地图、段位徽章、音效
 ├── tools/               构建版本号、素材处理、11 个端到端验证脚本
@@ -142,19 +148,20 @@ npm run build        # tsc + vite build + 写入 version.json
 仓库根目录（或用 `cd server && npm test`）一条命令跑全部单元/特征测试：
 
 ```bash
-npm test          # 7 个套件：赛季结算 / 迁移 / Hero / 技能 / 地图 / TeamSim 2v2 / MatchSim↔TSMatch 对照
+npm test          # 8 个套件：赛季结算 / 迁移 / Hero / 技能 / 地图 / TeamSim 2v2 / MatchSim↔TSMatch 对照 / HTTP 层
 npm run test:all  # 再加上 tools 里 4 个确定性冒烟脚本
 ```
 
 | 套件 | 位置 | 覆盖 |
 |---|---|---|
-| test-season | `server/test-season.ts` | 赛季结算 35 项（含异常回滚） |
+| test-season | `server/test-season.ts` | 赛季结算 42 项（含事务中途失败整体回滚） |
 | test-migrate | `server/test-migrate.ts` | 结构化迁移、失败即抛、零 DDL、schema 断言 |
 | test-hero | `server/test-hero.ts` | Hero 属性/移动/普攻/护盾/受伤/治疗/复活/被动 |
 | test-skills | `server/test-skills.ts` | 五英雄技能数值、冷却、充能、召唤物 |
 | test-maps | `server/test-maps.ts` | 四张图、环形边界、掩体推出/LOS、血包刷新 |
 | test-teamsim | `server/test-teamsim.ts` | 2v2 槽位、入场冻结、切换、超时判胜、快照 |
 | test-parity | `server/test-parity.ts` | MatchSim(服务端) 与 TSMatch(单机) 逐帧对照 + 显式差异清单 `DIFFS` |
+| test-http | `server/test-http.ts` | 真实 http.Server+临时库：8 个 API handler 全链路 + 鉴权错误码 + 静态/gzip/穿越/503 |
 
 约定：
 
@@ -192,3 +199,4 @@ npm run test:all  # 再加上 tools 里 4 个确定性冒烟脚本
 - 本项目为个人独立开发，英雄命名取自现实同侪，与商业产品无关
 - 仓库不含构建产物、依赖目录与线上数据库（`dist/`、`node_modules/`、`server/data/` 已忽略）
 - 历史开发线（v0.73.1 → v1.3.10，156 次提交）保留在 `legacy-1.3.10` 分支
+

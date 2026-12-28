@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { AuthDb } from './src/db';
+import { settleSeasonIfNeeded } from './src/seasonSettle';
 import { getCurrentSeason, nextSeasonTier, seasonResetPlan, seasonRewardDiamond, TIER_MIN } from './src/season';
 
 let pass = 0;
@@ -88,6 +89,37 @@ raw3.close();
 const s4 = db.settleSeasonIfNeeded(u3.id);
 ok('本季已开打不重置', s4 === null && db.getRating(u3.id) === 2600);
 ok('本季已开打补标记', db.getSeasonOf(u3.id) === getCurrentSeason().id);
+
+// ---------- 事务原子性 (P2 抽出 seasonSettle 后补): 中途失败必须整体回滚 ----------
+// 注入在事务最后一步 (发钻石) 抛错的 addCurrency, 断言 rating/星/结算记录/钻石 全部保持原状
+{
+  const u4 = db.createUser({ nickname: 'rollback' });
+  for (let i = 0; i < 5; i++) db.recordMatch(u4.id, { mode: '1v1', heroId: 'wuxiaojun', result: 'win', kills: 3, deaths: 1, opponent: 'ai-ranked' });
+  db.setRating(u4.id, 2600);
+  for (let i = 0; i < 10; i++) db.applyStar(u4.id, 'win');
+  const raw4 = new Database(dbPath);
+  raw4.prepare("UPDATE user_ratings SET season_id = 'S3' WHERE user_id = ?").run(u4.id);
+  const origErr = console.error;
+  console.error = () => { /* 静音预期日志 */ };
+  const res = settleSeasonIfNeeded({
+    db: raw4,
+    getStar: (id) => db.getStar(id),
+    placementMatches: (id) => db.placementMatches(id),
+    tierOf: (r, s, p) => db.tierOf(r, s, p),
+    addCurrency: () => { throw new Error('boom: 注入的资产写入失败'); },
+  }, u4.id);
+  console.error = origErr;
+  raw4.close();
+  ok('注入失败 → 返回 null 不抛到调用方', res === null);
+  ok('回滚: rating 仍 2600', db.getRating(u4.id) === 2600);
+  ok('回滚: 星仍 10', db.getStar(u4.id) === 10);
+  ok('回滚: season_id 仍 S3', db.getSeasonOf(u4.id) === 'S3');
+  ok('回滚: 无 season_results 记录', db.getLastSeasonResult(u4.id) === null);
+  ok('回滚: 钻石仍 0', db.getAssets(u4.id).diamond === 0);
+  // 失败之后再用正常路径结算 → 应能正常成功 (证明事务没有留下脏状态)
+  const ok2 = db.settleSeasonIfNeeded(u4.id);
+  ok('失败后可重新结算成功', ok2?.finalTier === 'S' && ok2?.nextTier === 'A' && db.getAssets(u4.id).diamond === 60, JSON.stringify(ok2));
+}
 
 db.close();
 rmSync(dir, { recursive: true, force: true });

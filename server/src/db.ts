@@ -5,7 +5,9 @@
 import Database from 'better-sqlite3';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { getCurrentSeason, seasonResetPlan, TIER_MIN } from './season';
+import { getCurrentSeason, TIER_MIN } from './season';
+import { settleSeasonIfNeeded as settleSeasonImpl } from './seasonSettle';
+import type { SeasonSettlement } from './seasonSettle';
 
 export interface UserRow {
   id: number;
@@ -28,13 +30,8 @@ export interface SessionRow {
   expiresAt: number | null;
 }
 
-/** 赛季结算结果 (惰性结算一次; 个人中心展示「上赛季结算」) */
-export interface SeasonSettlement {
-  seasonId: string;
-  finalTier: string;
-  nextTier: string;
-  rewardDiamond: number;
-}
+// 赛季结算结果类型与实现在 ./seasonSettle (P2 抽出); 此处再导出保持既有 import 路径不变
+export type { SeasonSettlement } from './seasonSettle';
 
 /** 单条迁移: 纯注释条目只有 note; 要执行的条目带 sql; 建表/加列在条目上声明 tables / addsColumn
  *  (迁移后断言 + ADD COLUMN 守卫都读这份声明, 不从 SQL 字符串里反解表名/列名) */
@@ -729,38 +726,15 @@ export class AuthDb {
     return r?.season_id ?? null;
   }
 
-  /** 惰性赛季结算 (每人每赛季一次): 新赛季首次触达时按缓冲规则重置段位 + 发荣誉奖励
-   *  规则: D~S 统一退 2 档 (S→A、A→B、…、C→D, D/D+ 退到底 D); 未定级保留不动
-   *  幂等: 已是当前赛季 / 无评分记录 → 返回 null, 不重复发奖 */
+  /** 惰性赛季结算 (实现已抽到 ./seasonSettle; 详见该文件)。每人每赛季一次, 幂等 */
   settleSeasonIfNeeded(userId: number): SeasonSettlement | null {
-    const season = getCurrentSeason();
-    const seasonId = season.id;
-    const row = this.db.prepare('SELECT rating, season_id, updated_at FROM user_ratings WHERE user_id = ?').get(userId) as { rating: number; season_id: string | null; updated_at: number } | undefined;
-    if (!row) return null;                        // 未打过排位: 无评分可结算
-    if (row.season_id === seasonId) return null;  // 本赛季已结算
-    // 存量数据 (season_id 为空): 若评分在本赛季内更新过, 说明玩家本季已开打 → 只补标记, 不重置不惩罚
-    if (row.season_id == null && row.updated_at >= season.start) {
-      this.db.prepare('UPDATE user_ratings SET season_id = ? WHERE user_id = ?').run(seasonId, userId);
-      return null;
-    }
-    const stars = this.getStar(userId);
-    const placement = this.placementMatches(userId);
-    const finalTier = this.tierOf(row.rating, stars, placement).tier;
-    const plan = seasonResetPlan(finalTier); // 纯逻辑: 目标段位 / 落点分数 / 钻石奖励
-    const nextTier = plan.nextTier;
-    const reward = plan.reward;
-    const nextRating = plan.nextRating == null ? row.rating : plan.nextRating;
-    const now = Date.now();
-    const tx = this.db.transaction(() => {
-      this.db.prepare('UPDATE user_ratings SET rating = ?, season_id = ?, updated_at = ? WHERE user_id = ?').run(nextRating, seasonId, now, userId);
-      this.db.prepare('UPDATE user_stars SET stars = 0, updated_at = ? WHERE user_id = ?').run(now, userId);
-      this.db.prepare(
-        'INSERT OR REPLACE INTO season_results (user_id, season_id, final_rating, final_tier, next_tier, reward_diamond, settled_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
-      ).run(userId, seasonId, row.rating, finalTier, nextTier, reward, now);
-      if (reward > 0) this.addCurrency(userId, 0, reward);
-    });
-    try { tx(); } catch { return null; }
-    return { seasonId, finalTier, nextTier, rewardDiamond: reward };
+    return settleSeasonImpl({
+      db: this.db,
+      getStar: (id) => this.getStar(id),
+      placementMatches: (id) => this.placementMatches(id),
+      tierOf: (rating, stars, placementCount) => this.tierOf(rating, stars, placementCount),
+      addCurrency: (id, gold, diamond) => this.addCurrency(id, gold, diamond),
+    }, userId);
   }
 
   /** 最近一次赛季结算结果 (个人中心展示; 无记录返回 null) */
@@ -916,3 +890,4 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'matches_100', title: '百战老兵', desc: '累计完成 100 场对局', icon: '⚔️' },
   { id: 'streak_5', title: '五连胜', desc: '连续赢得 5 场对局', icon: '🔥' },
 ];
+
