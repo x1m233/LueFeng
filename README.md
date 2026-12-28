@@ -1,0 +1,175 @@
+<div align="center">
+
+<img src="docs/assets/banner.jpg" alt="掠锋 LUE FENG" width="100%" />
+
+# 掠锋 · LUE FENG
+
+**浏览器里打的 2D MOBA —— 1v1 / 2v2，服务端权威模拟，打开网页就能开团。**
+
+<img src="https://img.shields.io/badge/版本-1.3.38-c8102e?style=flat-square" alt="version" />
+<img src="https://img.shields.io/badge/客户端-TypeScript%20%2B%20PixiJS%208-3178c6?style=flat-square" alt="client" />
+<img src="https://img.shields.io/badge/服务端-Node%20%2B%20WebSocket%20%2B%20SQLite-3c873a?style=flat-square" alt="server" />
+<img src="https://img.shields.io/badge/对战-1v1%20%2F%202v2-1f1f1f?style=flat-square" alt="mode" />
+<img src="https://img.shields.io/badge/英雄-5%20位-d97706?style=flat-square" alt="heroes" />
+<img src="https://img.shields.io/badge/战场-4%20张-6b7280?style=flat-square" alt="maps" />
+
+[在线试玩](http://124.221.0.97:5555/) · [管理后台](http://124.221.0.97:5566/) · [交付工单](docs/交付工单-赛季结算修复-20261129.md)
+
+</div>
+
+---
+
+## 这是什么
+
+掠锋是一款跑在浏览器里的 2D 即时对战 MOBA。没有下载、没有安装，进网页 → 登录 → 选英雄 → 开局。战斗结算、匹配、段位、赛季全部由服务端权威模拟决定，客户端只负责输入与渲染，改本地内存不会改战绩。
+
+- **1v1 单挑 / 2v2 组队**，房间与匹配双入口，另有局域网直连与训练营单机模式
+- **5 位英雄**，每人 2 主动 + 1 终极 + 1 被动，定位覆盖爆发、持续、射手、刺客、幻术
+- **4 张战场**，含三时代交错的「时光裂隙」与上下峡谷结构的「断崖峡谷」
+- **完整长线系统**：账号体系、ELO 天梯与段位、30 天赛季与季末结算奖励、好友与在线状态、全网排行榜、战绩与成就墙、金币钻石与英雄收集
+
+<table>
+<tr>
+<td width="50%"><img src="docs/assets/shot-personal-center.png" alt="个人中心" /></td>
+<td width="50%"><img src="docs/assets/shot-leaderboard.png" alt="排行榜" /></td>
+</tr>
+<tr>
+<td><em>个人中心 · 段位 / 胜率 / 场均击杀 / 近 20 场走势</em></td>
+<td><em>排行榜 · 全网天梯 + 当前赛季标注</em></td>
+</tr>
+<tr>
+<td><img src="docs/assets/shot-result.png" alt="2v2 结算" /></td>
+<td><img src="docs/assets/shot-record.png" alt="战绩" /></td>
+</tr>
+<tr>
+<td><em>对局结算 · 胜负 / 击杀 / 金币钻石掉落</em></td>
+<td><em>战绩 · 比赛记录与上季结算结果</em></td>
+</tr>
+</table>
+
+<img src="docs/assets/shot-map.png" alt="时光裂隙地图" width="100%" />
+
+<p align="center"><em>时光裂隙 Epoch Rift · 三时代交错战场，固定血包点位</em></p>
+
+## 英雄
+
+| 英雄 | 称号 | 定位 | 核心机制 |
+|---|---|---|---|
+| 武小钧 | 嗜血狂戈 | 爆发 | 血量越低攻击力越高，烈焰灼烧减速 |
+| 张轩浩 | 磐石之盾 | 持续 | 护盾与持续回血，受击减少冷却 |
+| 胡宇帆 | 追猎之瞳 | 射手 | 击退打断突进，攻速移速爆发 |
+| 王浩哲 | 绝命猎手 | 刺客 | 四段穿插，低血斩杀 |
+| 刘泽中 | 魅影幻术 | 幻术 | 分身召唤与魅惑控制，克制爆发 |
+
+免费英雄 2 位，其余用金币解锁（2000 / 2500 / 3000）。
+
+## 技术架构
+
+```mermaid
+flowchart LR
+    subgraph C["客户端 · src/"]
+        UI["ui/ 界面与 HUD"]
+        EN["engine/ PixiJS 渲染"]
+        CO["core/ 本地模拟 · 预测"]
+        NE["net/ 协议 · WS · P2P"]
+    end
+    subgraph S["服务端 · server/src/"]
+        GW["gateway 网关"]
+        MM["matchmaking 匹配"]
+        RM["room 房间"]
+        SI["sim 权威模拟"]
+        AU["auth 账号 · scrypt"]
+        DB[("db · SQLite v14")]
+        SEA["season 赛季结算"]
+    end
+    NE -->|"协议 v2 · permessage-deflate"| GW
+    GW --> MM --> RM --> SI
+    RM --> DB
+    SI --> SEA --> DB
+    CO -.->|"快照插值 / 客户端预测"| EN
+```
+
+| 层 | 技术 | 说明 |
+|---|---|---|
+| 渲染 | PixiJS 8 | WebGL2 管线，分块打包，移动端首屏体积敏感 |
+| 客户端 | TypeScript + Vite 6 | `src/{core,engine,net,ui,config}` 五域分离 |
+| 服务端 | Node + tsx + `ws` | 权威模拟、房间、匹配、网关一体 |
+| 存储 | better-sqlite3 | 账号 / 好友 / 战绩 / 资产 / 评分，schema 已到 v14 |
+| 账号 | scrypt + token | 零明文口令，30 天 TTL 滑动续期，限流与会话踢出 |
+| 移动端 | Capacitor 8 | 可打包为 Android WebView 壳 |
+| 音效 | Tone.js + 素材 | 双风格引擎，12 技能专属音效 |
+
+## 目录结构
+
+```
+game-latest/
+├── src/                 客户端
+│   ├── core/            对局核心：英雄、匹配、拾取、TS 权威模拟镜像
+│   ├── engine/          渲染层：地图、英雄、特效、输入、音效、画质分档
+│   ├── net/             协议 v2、WS 客户端、P2P 主机/加入、断线补报
+│   ├── ui/              44 个界面模块：大厅、选人、HUD、结算、个人中心…
+│   └── config/          英雄数值、地图定义、版本更新日志
+├── server/src/          服务端：index / gateway / room / sim / matchmaking
+│   ├── db.ts            账号、资产、战绩、评分、赛季（迁移 v14）
+│   ├── season.ts        赛季周期、段位重置、奖励、结算计划
+│   └── admin/           管理后台（独立端口 5566）
+├── public/              静态资源：立绘、地图、段位徽章、音效
+├── tools/               构建版本号、素材处理、11 个端到端验证脚本
+└── docs/                交付工单与文档
+```
+
+## 本地跑起来
+
+```bash
+# 客户端（Vite，默认 5173）
+npm install
+npm run dev
+
+# 服务端（另一个终端）
+cd server
+npm install
+npm run dev          # tsx watch，游戏 5555 / 后台 5566
+```
+
+构建产物：
+
+```bash
+npm run build        # tsc + vite build + 写入 version.json
+```
+
+赛季结算单测（35 项）：
+
+```bash
+cd server
+npx tsx test-season.ts
+```
+
+## 部署
+
+线上为 Windows + schtasks 守护的 Node 进程，客户端走静态目录：
+
+1. `npm run build` 产出 `dist/`（含 `version.json`，客户端据此比对版本）
+2. 上传 `dist` → 游戏根目录，`server/src` → 服务端源码
+3. 重启正式服计划任务 `g60restart`，管理后台由 `admin5566` 拉起
+4. 启动时自动执行 DB 迁移（当前 `schema_version=39`）
+
+`tools/ssh-upload/` 提供带完整性校验的上传脚本，scp 失败即中止。
+
+## 版本
+
+当前 **1.3.38**。完整玩家向更新记录见 [`src/config/changelog.ts`](src/config/changelog.ts)（230+ 条，从 v0.1.0 起）。
+
+最近几次：
+
+| 版本 | 内容 |
+|---|---|
+| 1.3.38 | 赛季结算正式生效：段位重置、钻石奖励、个人中心上季结果 |
+| 1.3.37 | 登录令牌兼容修复 |
+| 1.3.36 | 商城界面风格统一 |
+| 1.3.10 | 音乐风格二档、五英雄阵列开场动画 |
+
+## 说明
+
+- 本项目为个人独立开发，英雄命名取自现实同侪，与商业产品无关
+- 仓库不含构建产物、依赖目录与线上数据库（`dist/`、`node_modules/`、`server/data/` 已忽略）
+- 历史开发线（v0.73.1 → v1.3.10，156 次提交）保留在 `legacy-1.3.10` 分支
