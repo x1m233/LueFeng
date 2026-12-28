@@ -36,10 +36,24 @@ export interface SeasonSettlement {
   rewardDiamond: number;
 }
 
-/** 建表语句 + 迁移钩子: 未来加表/加列在此追加 (按 schema_version 递增执行) */
-const MIGRATIONS: string[] = [
+/** 单条迁移: 纯注释条目只有 note; 要执行的条目带 sql; 建表/加列在条目上声明 tables / addsColumn
+ *  (迁移后断言 + ADD COLUMN 守卫都读这份声明, 不从 SQL 字符串里反解表名/列名) */
+export interface Migration {
+  /** 文档说明 (仅注释, 不执行) */
+  note?: string;
+  /** 要执行的 SQL (可含多条语句); 缺省 = 仅注释占位 */
+  sql?: string;
+  /** 本步新建的表 (CREATE TABLE IF NOT EXISTS, 供迁移后断言) */
+  tables?: string[];
+  /** 本步新增的列; SQLite 无 ADD COLUMN IF NOT EXISTS → 执行前用 pragma table_info 判重 */
+  addsColumn?: { table: string; column: string };
+}
+
+/** 建表语句 + 迁移钩子: 未来加表/加列在此追加 (按 schema_version 递增执行)
+ *  条目总数必须保持 39: 线上库 schema_version 已是 39, 改长度会让新旧库版本号不可比 */
+export const MIGRATIONS: Migration[] = [
   // v1: 初始账号系统
-  `CREATE TABLE IF NOT EXISTS users (
+  { sql: `CREATE TABLE IF NOT EXISTS users (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
     guest_id       TEXT UNIQUE,
     account        TEXT UNIQUE,
@@ -48,30 +62,30 @@ const MIGRATIONS: string[] = [
     nickname       TEXT NOT NULL DEFAULT '',
     created_at     INTEGER NOT NULL,
     last_login_at  INTEGER
-  )`,
-  `CREATE TABLE IF NOT EXISTS sessions (
+  )`, tables: ['users'] },
+  { sql: `CREATE TABLE IF NOT EXISTS sessions (
     token      TEXT PRIMARY KEY,
     user_id    INTEGER NOT NULL REFERENCES users(id),
     created_at INTEGER NOT NULL
-  )`,
-  `CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id)`,
-  `CREATE INDEX IF NOT EXISTS idx_users_account ON users(account)`,
-  `CREATE INDEX IF NOT EXISTS idx_users_guest ON users(guest_id)`,
-  '-- v2: uid 系统 (绑定后分配 5-16 位展示 ID) + 特权 uid 名单 + 封禁',
-  `ALTER TABLE users ADD COLUMN uid TEXT`,
-  `ALTER TABLE users ADD COLUMN banned INTEGER NOT NULL DEFAULT 0`,
-  `CREATE UNIQUE INDEX IF NOT EXISTS idx_users_uid ON users(uid)`,
-  `CREATE TABLE IF NOT EXISTS privileged_uids (
+  )`, tables: ['sessions'] },
+  { sql: `CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id)` },
+  { sql: `CREATE INDEX IF NOT EXISTS idx_users_account ON users(account)` },
+  { sql: `CREATE INDEX IF NOT EXISTS idx_users_guest ON users(guest_id)` },
+  { note: '-- v2: uid 系统 (绑定后分配 5-16 位展示 ID) + 特权 uid 名单 + 封禁' },
+  { sql: `ALTER TABLE users ADD COLUMN uid TEXT`, addsColumn: { table: 'users', column: 'uid' } },
+  { sql: `ALTER TABLE users ADD COLUMN banned INTEGER NOT NULL DEFAULT 0`, addsColumn: { table: 'users', column: 'banned' } },
+  { sql: `CREATE UNIQUE INDEX IF NOT EXISTS idx_users_uid ON users(uid)` },
+  { sql: `CREATE TABLE IF NOT EXISTS privileged_uids (
     uid        TEXT PRIMARY KEY,
     note       TEXT NOT NULL DEFAULT '',
     created_at INTEGER NOT NULL
-  )`,
-  '-- v3: 头像系统 (相对路径 avatars/{userId}.{ext})',
-  `ALTER TABLE users ADD COLUMN avatar TEXT`,
-  '-- v4: token 过期 (expires_at, 滑动续期)',
-  `ALTER TABLE sessions ADD COLUMN expires_at INTEGER`,
-  '-- v5: 战绩系统 (对局历史 + 成就解锁)',
-  `CREATE TABLE IF NOT EXISTS match_history (
+  )`, tables: ['privileged_uids'] },
+  { note: '-- v3: 头像系统 (相对路径 avatars/{userId}.{ext})' },
+  { sql: `ALTER TABLE users ADD COLUMN avatar TEXT`, addsColumn: { table: 'users', column: 'avatar' } },
+  { note: '-- v4: token 过期 (expires_at, 滑动续期)' },
+  { sql: `ALTER TABLE sessions ADD COLUMN expires_at INTEGER`, addsColumn: { table: 'sessions', column: 'expires_at' } },
+  { note: '-- v5: 战绩系统 (对局历史 + 成就解锁)' },
+  { sql: `CREATE TABLE IF NOT EXISTS match_history (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id    INTEGER NOT NULL REFERENCES users(id),
     mode       TEXT NOT NULL,
@@ -79,62 +93,62 @@ const MIGRATIONS: string[] = [
     result     TEXT NOT NULL,
     kills      INTEGER NOT NULL DEFAULT 0,
     created_at INTEGER NOT NULL
-  )`,
-  `CREATE INDEX IF NOT EXISTS idx_match_history_user ON match_history(user_id, created_at)`,
-  `CREATE TABLE IF NOT EXISTS user_achievements (
+  )`, tables: ['match_history'] },
+  { sql: `CREATE INDEX IF NOT EXISTS idx_match_history_user ON match_history(user_id, created_at)` },
+  { sql: `CREATE TABLE IF NOT EXISTS user_achievements (
     user_id     INTEGER NOT NULL REFERENCES users(id),
     ach_id      TEXT NOT NULL,
     unlocked_at INTEGER NOT NULL,
     PRIMARY KEY (user_id, ach_id)
-  )`,
-  '-- v6: 天梯 ELO (user_ratings 表, 默认 1000, K=32)',
-  `CREATE TABLE IF NOT EXISTS user_ratings (
+  )`, tables: ['user_achievements'] },
+  { note: '-- v6: 天梯 ELO (user_ratings 表, 默认 1000, K=32)' },
+  { sql: `CREATE TABLE IF NOT EXISTS user_ratings (
     user_id    INTEGER PRIMARY KEY REFERENCES users(id),
     rating     INTEGER NOT NULL DEFAULT 1000,
     updated_at INTEGER NOT NULL
-  )`,
-  '-- v7: 好友系统 (friends 表; pending=待对方接受, accepted=已成好友)',
-  `CREATE TABLE IF NOT EXISTS friends (
+  )`, tables: ['user_ratings'] },
+  { note: '-- v7: 好友系统 (friends 表; pending=待对方接受, accepted=已成好友)' },
+  { sql: `CREATE TABLE IF NOT EXISTS friends (
     user_id    INTEGER NOT NULL REFERENCES users(id),
     friend_id  INTEGER NOT NULL REFERENCES users(id),
     status     TEXT NOT NULL DEFAULT 'pending',
     created_at INTEGER NOT NULL,
     updated_at INTEGER,
     PRIMARY KEY (user_id, friend_id)
-  )`,
-  '-- v8: K·D 统计 (match_history 加 deaths 列, 默认 0)',
-  `ALTER TABLE match_history ADD COLUMN deaths INTEGER NOT NULL DEFAULT 0`,
-  '-- v9: 人机对局对手类型 (match_history 加 opponent 列: human=真人 / ai-casual=匹配人机 / ai-ranked=排位人机; 默认 human 保证老数据归真人)',
-  `ALTER TABLE match_history ADD COLUMN opponent TEXT NOT NULL DEFAULT 'human'`,
-  '-- v10: 管理员自定义成就 (user_achievements 加 custom 列存 JSON {title,icon,desc}; 预定义成就该列为 NULL)',
-  `ALTER TABLE user_achievements ADD COLUMN custom TEXT`,
-  '-- v11: S 段加星机制 (user_stars 表存独立星数; rating≥2400 时赢+1输-1, 掉星可降段)',
-  `CREATE TABLE IF NOT EXISTS user_stars (
+  )`, tables: ['friends'] },
+  { note: '-- v8: K·D 统计 (match_history 加 deaths 列, 默认 0)' },
+  { sql: `ALTER TABLE match_history ADD COLUMN deaths INTEGER NOT NULL DEFAULT 0`, addsColumn: { table: 'match_history', column: 'deaths' } },
+  { note: '-- v9: 人机对局对手类型 (match_history 加 opponent 列: human=真人 / ai-casual=匹配人机 / ai-ranked=排位人机; 默认 human 保证老数据归真人)' },
+  { sql: `ALTER TABLE match_history ADD COLUMN opponent TEXT NOT NULL DEFAULT 'human'`, addsColumn: { table: 'match_history', column: 'opponent' } },
+  { note: '-- v10: 管理员自定义成就 (user_achievements 加 custom 列存 JSON {title,icon,desc}; 预定义成就该列为 NULL)' },
+  { sql: `ALTER TABLE user_achievements ADD COLUMN custom TEXT`, addsColumn: { table: 'user_achievements', column: 'custom' } },
+  { note: '-- v11: S 段加星机制 (user_stars 表存独立星数; rating≥2400 时赢+1输-1, 掉星可降段)' },
+  { sql: `CREATE TABLE IF NOT EXISTS user_stars (
     user_id    INTEGER PRIMARY KEY REFERENCES users(id),
     stars      INTEGER NOT NULL DEFAULT 0,
     updated_at INTEGER NOT NULL
-  )`,
-  '-- v12: 玩家资产 (货币 + 拥有物; 资产/收集表, 金币常规/钻石荣誉)',
-  `CREATE TABLE IF NOT EXISTS user_assets (
+  )`, tables: ['user_stars'] },
+  { note: '-- v12: 玩家资产 (货币 + 拥有物; 资产/收集表, 金币常规/钻石荣誉)' },
+  { sql: `CREATE TABLE IF NOT EXISTS user_assets (
     user_id    INTEGER PRIMARY KEY REFERENCES users(id),
     gold       INTEGER NOT NULL DEFAULT 0,
     diamond    INTEGER NOT NULL DEFAULT 0,
     updated_at INTEGER NOT NULL
-  )`,
-  `CREATE TABLE IF NOT EXISTS user_owned (
+  )`, tables: ['user_assets'] },
+  { sql: `CREATE TABLE IF NOT EXISTS user_owned (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id     INTEGER NOT NULL REFERENCES users(id),
     item_type   TEXT NOT NULL,
     item_id     TEXT NOT NULL,
     acquired_at INTEGER NOT NULL,
     UNIQUE(user_id, item_type, item_id)
-  )`,
-  '-- v13: 对局记录详情 (match_history 加 duration/damage 列, 默认 0; 供个人中心点开详情)',
-  `ALTER TABLE match_history ADD COLUMN duration INTEGER NOT NULL DEFAULT 0`,
-  `ALTER TABLE match_history ADD COLUMN damage INTEGER NOT NULL DEFAULT 0`,
-  '-- v14: 赛季结算 (user_ratings.season_id 记录评分所属赛季; season_results 记录每季结算成绩与奖励)',
-  `ALTER TABLE user_ratings ADD COLUMN season_id TEXT`,
-  `CREATE TABLE IF NOT EXISTS season_results (
+  )`, tables: ['user_owned'] },
+  { note: '-- v13: 对局记录详情 (match_history 加 duration/damage 列, 默认 0; 供个人中心点开详情)' },
+  { sql: `ALTER TABLE match_history ADD COLUMN duration INTEGER NOT NULL DEFAULT 0`, addsColumn: { table: 'match_history', column: 'duration' } },
+  { sql: `ALTER TABLE match_history ADD COLUMN damage INTEGER NOT NULL DEFAULT 0`, addsColumn: { table: 'match_history', column: 'damage' } },
+  { note: '-- v14: 赛季结算 (user_ratings.season_id 记录评分所属赛季; season_results 记录每季结算成绩与奖励)' },
+  { sql: `ALTER TABLE user_ratings ADD COLUMN season_id TEXT`, addsColumn: { table: 'user_ratings', column: 'season_id' } },
+  { sql: `CREATE TABLE IF NOT EXISTS season_results (
     user_id        INTEGER NOT NULL REFERENCES users(id),
     season_id      TEXT NOT NULL,
     final_rating   INTEGER NOT NULL,
@@ -143,35 +157,75 @@ const MIGRATIONS: string[] = [
     reward_diamond INTEGER NOT NULL DEFAULT 0,
     settled_at     INTEGER NOT NULL,
     PRIMARY KEY (user_id, season_id)
-  )`,
+  )`, tables: ['season_results'] },
 ];
+
+export interface AuthDbOptions {
+  /** 仅测试用: 覆盖迁移清单 (注入失败 / 截断用例); 生产不传 = 用 MIGRATIONS */
+  migrations?: Migration[];
+}
 
 export class AuthDb {
   private db: Database.Database;
+  private readonly migrations: Migration[];
 
-  constructor(dbPath: string) {
+  constructor(dbPath: string, opts: AuthDbOptions = {}) {
     mkdirSync(dirname(dbPath), { recursive: true });
     this.db = new Database(dbPath);
-    this.db.pragma('journal_mode = WAL');
-    this.db.pragma('foreign_keys = ON');
-    this.db.exec(`CREATE TABLE IF NOT EXISTS schema_version (v INTEGER NOT NULL)`);
-    const done = (this.db.prepare('SELECT v FROM schema_version').get() as { v: number } | undefined)?.v ?? 0;
-    // 迁移包进事务: 中途异常回滚, 不再留下半迁移状态 (此前逐条 exec, 失败会停在中间)
-    // v13 加列曾在服务器因锁失败卡住 schema_version → 逐条 try, 单条失败跳过不中断后续 (幂等容错)
-    const migrate = this.db.transaction(() => {
-      for (let i = done; i < MIGRATIONS.length; i++) {
-        try {
-          this.db.exec(MIGRATIONS[i]);
-          this.db.prepare('UPDATE schema_version SET v = ?').run(i + 1);
-        } catch (e) {
-          console.warn(`[migrate] 第 ${i} 条跳过: ${typeof e === 'string' ? e : (e as Error)?.message ?? String(e)}`);
-          // 失败仍推进版本号, 避免后续迁移永不执行
-          this.db.prepare('UPDATE schema_version SET v = ?').run(i + 1);
+    this.migrations = opts.migrations ?? MIGRATIONS;
+    try {
+      this.db.pragma('journal_mode = WAL');
+      this.db.pragma('foreign_keys = ON');
+      this.db.exec(`CREATE TABLE IF NOT EXISTS schema_version (v INTEGER NOT NULL)`);
+      const done = (this.db.prepare('SELECT v FROM schema_version').get() as { v: number } | undefined)?.v ?? 0;
+      this.migrate(done);
+      this.assertSchema();
+    } catch (e) {
+      this.db.close(); // 先关句柄再抛: 不让半开连接占着库文件, 也保证调用方收到原始异常
+      throw e;
+    }
+  }
+
+  /** 逐条迁移 (整段一个事务): 任一步失败 → 整体回滚 + 原样抛出 → 进程启动失败
+   *  旧实现 catch 吞异常后仍 UPDATE schema_version, 失败被记成「已迁移」, 半迁移留给运行时炸 */
+  private migrate(done: number): void {
+    if (done > this.migrations.length) {
+      throw new Error(`[migrate] schema_version=${done} 大于迁移清单长度 ${this.migrations.length}: 代码比数据库旧, 拒绝启动`);
+    }
+    const run = this.db.transaction(() => {
+      for (let i = done; i < this.migrations.length; i++) {
+        const m = this.migrations[i];
+        if (m.sql) {
+          // ADD COLUMN 守卫: 列已存在 (版本号落后 / 手工补过列) → 跳过这条, 不重复 ALTER
+          const already = m.addsColumn ? this.hasColumn(m.addsColumn.table, m.addsColumn.column) : false;
+          if (!already) this.db.exec(m.sql);
         }
+        this.db.prepare('UPDATE schema_version SET v = ?').run(i + 1);
       }
-      if (done === 0) this.db.prepare('INSERT INTO schema_version (v) VALUES (?)').run(MIGRATIONS.length);
+      // 空库首迁: 循环里的 UPDATE 没有行可改 → 这里补一行最终版本号
+      const cur = this.db.prepare('SELECT v FROM schema_version').get() as { v: number } | undefined;
+      if (!cur) this.db.prepare('INSERT INTO schema_version (v) VALUES (?)').run(this.migrations.length);
     });
-    migrate();
+    run();
+  }
+
+  /** 迁移后逐表逐列断言: 迁移条目声明的表 / 列有一个不存在就抛错拒绝启动 (防「版本号到了但列没建」的半迁移) */
+  assertSchema(): void {
+    const missing: string[] = [];
+    for (const m of this.migrations) {
+      for (const t of m.tables ?? []) if (!this.hasTable(t)) missing.push(`表 ${t}`);
+      if (m.addsColumn && !this.hasColumn(m.addsColumn.table, m.addsColumn.column)) missing.push(`列 ${m.addsColumn.table}.${m.addsColumn.column}`);
+    }
+    if (missing.length > 0) throw new Error(`[migrate] schema 不完整, 拒绝启动, 缺失: ${missing.join(', ')}`);
+  }
+
+  private hasTable(table: string): boolean {
+    return !!this.db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(table);
+  }
+
+  private hasColumn(table: string, column: string): boolean {
+    const cols = this.db.prepare(`PRAGMA table_info("${table}")`).all() as { name: string }[];
+    return cols.some((c) => c.name === column);
   }
 
   /** 创建游客用户 (guestId 可为空 → 服务器签发随机 id) */
