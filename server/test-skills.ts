@@ -1,7 +1,7 @@
 // 内核特征测试 — 五英雄技能 (SkillExecutor) + 召唤物 (SummonManager)
 // 锁定: 伤害参数/射程阈值/冷却/减益与增益数值/魅惑/充能/召唤物生命周期
 // 运行: npx tsx test-skills.ts (cwd = server/)
-import { test, section, finish, approx, knownGap, assert } from './test-util';
+import { test, section, finish, approx, assert } from './test-util';
 import { Hero } from '../src/core/Hero';
 import type { HeroDef, Team } from '../src/core/types';
 import { HEROES } from '../src/config/heroes';
@@ -271,12 +271,20 @@ test('s2 破军斩: 无甲目标 <20% 直接斩杀', () => {
   assert.equal(t.state, 'dead');
   assert.equal(t.deaths, 1);
 });
-knownGap('s2 破军斩 "低于 20% 直接斩杀" 对带甲目标应击杀 (现走 takeDamage(hp) 被护甲减免后剩血)', () => {
+test('s2 破军斩 "低于 20% 直接斩杀": 带甲目标直接击杀 (真实伤害无视护甲); 带盾也斩杀', () => {
   const h = mk('wanghaozhe');
   const t = mk('zhangxuanhao', 'red', 550, 700); // 甲 0.22, 满 850
   t.hp = 850 * 0.15; // 127.5
   assert.equal(SkillExecutor.cast(1, probe(h, t).ctx), true);
-  assert.equal(t.state, 'dead'); // 现状: hp 剩 28.05 存活
+  assert.equal(t.state, 'dead');
+  assert.equal(t.hp, 0);
+  // 带盾: 同样直接斩杀 (takeTrueDamage 不走护盾/护甲)
+  const h2 = mk('wanghaozhe');
+  const t2 = mk('zhangxuanhao', 'red', 550, 700);
+  t2.hp = 850 * 0.15;
+  t2.shield = 500;
+  assert.equal(SkillExecutor.cast(1, probe(h2, t2).ctx), true);
+  assert.equal(t2.state, 'dead');
 });
 test('s2 破军斩: 200 外不打不耗冷却', () => {
   const h = mk('wanghaozhe');

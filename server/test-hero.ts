@@ -1,7 +1,7 @@
 // 内核特征测试 — Hero 实体 + 属性平衡表快照
 // 锁定: 五英雄基础属性/技能冷却表、移动/普攻/冷却/护盾/护甲/吸血/死亡复活/控制计时/被动
 // 运行: npx tsx test-hero.ts (cwd = server/)
-import { test, section, finish, approx, knownGap, assert } from './test-util';
+import { test, section, finish, approx, assert } from './test-util';
 import { Hero } from '../src/core/Hero';
 import type { HeroDef } from '../src/core/types';
 import { HEROES } from '../src/config/heroes';
@@ -368,18 +368,21 @@ test('武小钧被动·噬血 通过回血标记脏位生效 (普攻吸血 → �
   SkillExecutor.tickPassives(h, DT);
   assert.equal(h.stats.attackDamage, 98);
 });
-knownGap('武小钧被动·噬血 纯受伤(无回血)后应立即按新血线重算攻击', () => {
+test('武小钧被动·噬血 纯受伤(无回血)后应立即按新血线重算攻击', () => {
   const h = mk('wuxiaojun');
   SkillExecutor.tickPassives(h, DT); // 清脏位
   h.hp = 650 * 0.8;
   h.takeDamage(150); // hp 392.5 → 60.4%
   SkillExecutor.tickPassives(h, DT);
-  assert.equal(h.stats.attackDamage, 98); // 现状: 仍为 85, takeDamage 未置脏位
+  assert.equal(h.stats.attackDamage, 98); // 60.4% 血线 → 1.15x → round(85*1.15)=98
 });
-knownGap('张轩浩被动·不屈 受击应自动减全部冷却 0.5s (onTakeDamage 无调用点)', () => {
+test('张轩浩被动·不屈 受击自动减全部冷却 0.5s; dot/silent 不触发', () => {
   const h = mk('zhangxuanhao');
   h.skillCooldowns = [5, 9, 12];
   h.takeDamage(50, 'hit');
+  assert.deepEqual(h.skillCooldowns.map((x) => Math.round(x * 10) / 10), [4.5, 8.5, 11.5]);
+  h.takeDamage(5, 'dot');     // 灼烧不触发
+  h.takeDamage(5, 'silent');  // 静默不触发
   assert.deepEqual(h.skillCooldowns.map((x) => Math.round(x * 10) / 10), [4.5, 8.5, 11.5]);
 });
 test('张轩浩被动·不屈 算法本体: onTakeDamage 手动调用时各冷却 -0.5 且不为负', () => {
@@ -412,3 +415,4 @@ test('死亡时不能施放技能', () => {
 });
 
 finish('test-hero');
+

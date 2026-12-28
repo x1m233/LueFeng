@@ -8,7 +8,7 @@ import { Hero, type DamageKind } from '../../src/core/Hero';
 import { SkillExecutor } from '../../src/core/Skills';
 import type { SkillContext } from '../../src/core/Skills';
 import { Match } from '../../src/core/Match';
-import { createStandardMap, createRingArenaMap, createEpochRiftMap, clampRingPosition, clampObstacles, segmentBlockedByObstacle } from '../../src/core/MapDef';
+import { createMapById, clampRingPosition, clampObstacles, segmentBlockedByObstacle } from '../../src/core/MapDef';
 import type { MapId, MapDef } from '../../src/core/MapDef';
 import { PickupManager } from '../../src/core/Pickups';
 import { HEROES } from '../../src/config/heroes';
@@ -40,7 +40,8 @@ export class MatchSim {
   private readonly pickups: PickupManager;
 
   constructor(heroBlue: HeroId, heroRed: HeroId, mapId: MapId = 'standard') {
-    this.map = mapId === 'ring' ? createRingArenaMap() : mapId === 'epoch' ? createEpochRiftMap() : createStandardMap();
+    // 4 图统一走 createMapById (此前只认 ring/epoch, canyon 静默落回 standard → 出生点/掩体/尺寸全错)
+    this.map = createMapById(mapId);
     this.blue = new Hero(HEROES[heroBlue], 'blue', this.map.blueSpawn);
     this.red = new Hero(HEROES[heroRed], 'red', this.map.redSpawn);
 

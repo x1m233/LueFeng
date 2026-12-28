@@ -190,8 +190,9 @@ export class TSMatch {
     this.enemy.attackTarget = bestTarget
       ? { pos: bestTarget.pos, takeDamage: (dmg: number) => bestTarget.takeDamage(dmg) }
       : null;
-    // 被动幻心 (刘泽中): 召唤物在场本体伤害 +12%
+    // 被动幻心 (刘泽中): 召唤物在场本体伤害 +12% (双方同规则; 此前只给 player 算, 敌方刘泽中永远 0)
     this.player._summonBonus = this.summons.hasActive(this.player) ? 0.12 : 0;
+    this.enemy._summonBonus = this.summons.hasActive(this.enemy) ? 0.12 : 0;
     // 敌方 AI (可变目标: 玩家或召唤物最近者, 让假身能骗 AI 走位; 木桩无 AI 站桩空输入)
     let aiInput = { moveX: 0, moveY: 0, skill1: false, skill2: false, skillUlt: false, attack: false };
     if (!this.trainingDummy) {
@@ -333,3 +334,4 @@ export class TSMatch {
     return Math.max(0, this.trainingHits - this.trainingBasicHits);
   }
 }
+

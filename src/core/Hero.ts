@@ -4,6 +4,7 @@
 
 import type { Vec2, Team, HeroStats, HeroDef } from './types';
 import type { InputState } from '@engine/Input';
+import { SkillExecutor } from './Skills'; // 仅调用静态方法; Skills 只 type-import Hero → 无运行时循环依赖
 
 export type HeroState = 'alive' | 'dead';
 
@@ -289,6 +290,8 @@ export class Hero {
   takeDamage(amount: number, kind: DamageKind = 'hit'): void {
     // v0.72.8: 隐身期间完全无敌 (王浩哲绝影 1.5s)
     if (this.state === 'dead' || this.invincible || this.invisible) return;
+    let reported = 0;
+    let hasHit = false;
 
     // v0.51.0 护盾重做: 护盾存在时, 护盾掉 1.5x, 血量掉 0.5x (同步损耗)
     if (this.shield > 0) {
@@ -298,19 +301,36 @@ export class Hero {
       // 护盾未穿透时血量仍按 0.5x 掉 (与血条磨损同步)
       const actualHpDamage = hpDamage * (1 - this.stats.armor);
       this.hp -= actualHpDamage;
-      if (kind !== 'silent' && actualHpDamage > 0) this.onDamaged?.(Math.round(actualHpDamage), kind);
+      if (actualHpDamage > 0) { reported = Math.round(actualHpDamage); hasHit = true; }
     } else {
       // 无护盾: 正常护甲减免
       const actualDamage = amount * (1 - this.stats.armor);
       this.hp -= actualDamage;
-      if (kind !== 'silent' && actualDamage > 0) this.onDamaged?.(Math.round(actualDamage), kind);
+      if (actualDamage > 0) { reported = Math.round(actualDamage); hasHit = true; }
     }
+    if (hasHit && kind !== 'silent') this.onDamaged?.(reported, kind);
+    this.finishDamage(kind);
+  }
 
+  /** 真实伤害 / 处决 (无视护甲与护盾; 斩杀类技能用): 仍遵守 死亡 / 无敌 / 隐身 保护 */
+  takeTrueDamage(amount: number, kind: DamageKind = 'hit'): void {
+    if (this.state === 'dead' || this.invincible || this.invisible) return;
+    const actual = Math.max(0, amount);
+    this.hp -= actual;
+    if (actual > 0 && kind !== 'silent') this.onDamaged?.(Math.round(actual), kind);
+    this.finishDamage(kind);
+  }
+
+  /** 伤害结算收尾: 死亡判定 / 噬血脏位 / 张轩浩「不屈」受击减冷却 (所有伤害入口共用) */
+  private finishDamage(kind: DamageKind): void {
     if (this.hp <= 0) {
       this.hp = 0;
-      this.deaths++; // v1.2.7 K·D 统计: 记录死亡数 (takeDamage 已拦截 dead/invincible, 每次死亡仅计一次)
+      this.deaths++; // v1.2.7 K·D 统计: 记录死亡数 (每次致死仅计一次)
       this.die();
+      return;
     }
+    this._passiveDirty = true; // 血量变化影响武小钧噬血被动 (纯受伤同样要重算, 此前只在 heal 置位)
+    if (kind === 'hit') SkillExecutor.onTakeDamage(this); // 张轩浩被动「不屈」: 受击减全部冷却 0.5s (此前 onTakeDamage 无调用点)
   }
 
   /** v0.51.0 大招抵抗判定: 有护盾时 50% 概率完全抵抗敌方大招 */

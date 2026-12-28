@@ -250,7 +250,7 @@ export class SkillExecutor {
         if (dist > 200) return false;
         const ratio = target.hp / target.maxHp;
         if (ratio < 0.2) {
-          target.takeDamage(target.hp); // 直接斩杀
+          target.takeTrueDamage(target.hp); // 直接斩杀 (无视护甲/护盾; 此前 takeDamage(hp) 会被护甲减免导致带甲目标剩血不死)
         } else if (ratio < 0.3) {
           target.hp = target.maxHp * 0.1; // 削到 10% 血
           target.onDamaged?.(Math.round(target.hp), 'hit');

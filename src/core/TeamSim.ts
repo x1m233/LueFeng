@@ -6,7 +6,7 @@ import { Hero } from './Hero';
 import { SkillExecutor } from './Skills';
 import type { SkillContext, SkillEffectData } from './Skills';
 import { TIME_LIMIT } from './Match';
-import { createMapById, clampRingPosition, segmentBlockedByObstacle } from './MapDef';
+import { createMapById, clampRingPosition, clampObstacles, segmentBlockedByObstacle } from './MapDef';
 import type { MapId, MapDef } from './MapDef';
 import { PickupManager, HEAL_AMOUNT, SUPER_HEAL_AMOUNT } from './Pickups';
 import type { PickupEffectData } from './Pickups';
@@ -341,6 +341,7 @@ export class TeamSim {
     hero.pos.x = Math.max(20, Math.min(this.map.width - 20, hero.pos.x));
     hero.pos.y = Math.max(20, Math.min(this.map.height - 20, hero.pos.y));
     clampRingPosition(this.map, hero.pos);
+    clampObstacles(this.map, hero.pos); // 掩体碰撞 (此前 2v2 缺这步, 英雄/召唤物可站进 epoch/canyon 掩体)
   }
 }
 
@@ -366,3 +367,4 @@ export function heroSnapshot(h: Hero): NetHeroSnap {
     attackTarget: h.attackTarget ? { x: h.attackTarget.pos.x, y: h.attackTarget.pos.y } : null,
   };
 }
+

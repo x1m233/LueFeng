@@ -8,7 +8,7 @@
 //   已知缺陷用 knownGap 标出 (XPASS 即提示转正)。
 //
 // 运行: npx tsx test-parity.ts (cwd = server/)
-import { test, section, finish, approx, knownGap, assert } from './test-util';
+import { test, section, finish, approx, assert } from './test-util';
 import { MatchSim } from './src/sim';
 import { TSMatch } from '../src/core/TSMatch';
 import { Hero } from '../src/core/Hero';
@@ -31,10 +31,9 @@ export const DIFFS = [
   { id: 'enemy-ai', desc: 'TSMatch 敌方由 TeamAI 驱动(可被假身骗走位); MatchSim 红方输入完全来自网络, 无 AI' },
   { id: 'respawn-dummy', desc: 'TSMatch trainingDummy 木桩被击杀同帧原地复位(不等待复活计时); MatchSim 红方死亡后等待 respawnTimer 再回出生点' },
   { id: 'training-camp', desc: 'TSMatch trainingCamp: killToWin=MAX、超时不计负、可选无限冷却/木桩; MatchSim 无训练营语义' },
-  { id: 'summon-bonus-red', desc: 'TSMatch 只给玩家算幻心 +12%; MatchSim 双方都算 (敌方为刘泽中时两边不一致 — 见 KNOWN)' },
   { id: 'summon-target-same-frame', desc: '召唤物入场当帧: MatchSim 先选目标再施法, TSMatch 先施法再选目标 (新假身/分身下一帧才被锁定 vs 同帧)' },
-  { id: 'canyon-map', desc: 'TSMatch/TeamSim 用 createMapById 支持 4 图; MatchSim 只认 ring/epoch, canyon 落回 standard — 见 KNOWN' },
   { id: 'attack-event-empowered', desc: 'MatchSim 的 attack 事件总带 empowered 布尔; TSMatch 仅强化时带 empowered:true (语义一致, 归一化时抹平)' },
+  // 2026-12 修复后从清单移除: summon-bonus-red (TSMatch 敌方也吃幻心)、canyon-map (MatchSim 改用 createMapById 支持 4 图)
 ] as const;
 
 interface Pair {
@@ -383,24 +382,35 @@ test('DIFF #6 training-camp: TSMatch 训练营 killToWin=MAX / 木桩复位 / �
 });
 
 // ============================================================
-section('对照中暴露的已知缺陷 (KNOWN → XPASS 即转正)');
-knownGap('TSMatch 敌方为刘泽中时也应吃幻心 +12% (现只给 player 算 _summonBonus)', () => {
+section('修复登记 (原 knownGap: 敌方幻心 / MatchSim canyon)');
+test('幻心: TSMatch 敌方为刘泽中也吃 +12%; 无召唤物时清零 (双方同规则)', () => {
   const ts = new TSMatch({ playerId: 'wuxiaojun', mapId: 'standard', difficulty: 'normal', trainingDummy: true, enemyHeroId: 'liuzezhong' },
     new Hero(HEROES.wuxiaojun, 'blue', createMapById('standard').blueSpawn));
   // 让敌方刘泽中放出分身 (木桩无输入 → 直接走内核创建)
   ts.step(DT, EMPTY_INPUT, () => {});
+  assert.equal(ts.enemy._summonBonus, 0);
   (ts as unknown as { summons: { create: (o: Hero, c: { kind: string; pos: { x: number; y: number }; life: number; damageRatio: number }) => void } })
     .summons.create(ts.enemy, { kind: 'clone', pos: ts.enemy.pos, life: 5, damageRatio: 0.5 });
   ts.step(DT, EMPTY_INPUT, () => {});
-  assert.equal(ts.enemy._summonBonus, 0.12); // 现状: 0 (MatchSim/TeamSim 为 0.12)
+  assert.equal(ts.enemy._summonBonus, 0.12);
+  assert.equal(ts.player._summonBonus, 0, '玩家不是刘泽中且无召唤物 → 0');
 });
 
-knownGap('MatchSim 应支持 canyon (断崖峡谷): 现构造时静默落回 standard 地图', () => {
-  const ms = new MatchSim('wuxiaojun', 'zhangxuanhao', 'canyon');
-  const map = (ms as unknown as { map: { id: string } }).map;
-  assert.equal(map.id, 'canyon'); // 现状: 'standard' → 出生点/尺寸/掩体全错
+test('MatchSim 支持 canyon (断崖峡谷): 出生点/掩体/尺寸与 TSMatch 同图一致', () => {
+  const p = makePair('wuxiaojun', 'zhangxuanhao', 'canyon'); // makePair 内断言出生点一致
+  const map = (p.ms as unknown as { map: { id: string; width: number; height: number; obstacles: unknown[] } }).map;
+  assert.equal(map.id, 'canyon');
+  assert.equal(map.width, 2800);
+  assert.equal(map.height, 1500);
+  assert.equal(map.obstacles.length, 6);
+  // canyon 横墙 {800,380,260,100}: 蓝方站进去 → 两边都按最近边推出
+  place(p.ms.blue, 900, 420); place(p.ts.player, 900, 420);
+  syncSteps(p, 1, EMPTY_INPUT, true, 'canyon 推出');
+  assert.equal(p.ts.player.pos.y, 380); // 距上边 40 < 距下边 60 → 推上
+  assert.equal(p.ms.blue.pos.y, 380);
 });
 
 finish('test-parity');
+
 
 

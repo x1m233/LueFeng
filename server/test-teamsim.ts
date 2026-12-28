@@ -1,7 +1,7 @@
 // 内核特征测试 — TeamSim 2v2 共享核心 (服务器权威 / 客户端复用同一份)
 // 锁定: 入场冻结 / 目标选择与锁定切换 / 技能与召唤物事件 / 顿帧 / 击杀归属与计分 / 复活 / 超时判胜 / 血包 / 快照
 // 运行: npx tsx test-teamsim.ts (cwd = server/)
-import { test, section, finish, approx, knownGap, assert } from './test-util';
+import { test, section, finish, approx, assert } from './test-util';
 import { TeamSim, emptyInput, INTRO_END, heroSnapshot } from '../src/core/TeamSim';
 import type { NetInput } from '../src/core/TeamSim';
 import { createStandardMap, createRingArenaMap } from '../src/core/MapDef';
@@ -353,14 +353,24 @@ test('时光裂隙 2v2: 掩体仍挡普攻 LOS (隔墙对点不掉血, 冷却照
   assert.equal(blue0.attackCooldown > 0, true, '普攻被 LOS 截断仍进冷却');
   assert.equal(red0.hp, red0.maxHp, '隔墙不造成伤害');
 });
-knownGap('2v2 TeamSim 应做掩体碰撞 (clampObstacles): 现 epoch 图英雄能站进竖墙内部', () => {
+test('2v2 TeamSim 掩体碰撞 (clampObstacles): epoch 图站进竖墙内部 → 按最近边推出', () => {
   const sim = liveSim('epoch');
   const blue0 = sim.heroes[0];
-  blue0.pos.x = 200; blue0.pos.y = 600; // 掩体 {170,540,70,280} 严格内部 → 期望被推到 x=170
+  blue0.pos.x = 200; blue0.pos.y = 600; // 掩体 {170,540,70,280} 严格内部 → 推到 x=170
   sim.step(DT, allNone());
-  assert.equal(blue0.pos.x, 170); // 现状: 停在 200 (TeamSim.clampHero 只做矩形+环形, 没调 clampObstacles; 1v1 两边都会推)
+  assert.equal(blue0.pos.x, 170);
+  assert.equal(blue0.pos.y, 600);
+  // 召唤物同样被推 (clampHero 也作用于 summons)
+  const sum = (sim as unknown as { summons: { create: (o: unknown, c: { kind: string; pos: { x: number; y: number }; life: number; damageRatio: number; hitsLeft?: number }) => void } }).summons;
+  sum.create(sim.heroes[1], { kind: 'decoy', pos: { x: 1500, y: 700 }, life: 5, damageRatio: 0, hitsLeft: 3 }); // 掩体 {1180,540,70,280} 右侧外 → 不动
+  sum.create(sim.heroes[1], { kind: 'decoy', pos: { x: 1200, y: 700 }, life: 5, damageRatio: 0, hitsLeft: 3 }); // 内部 (离左边 20 < 离右边 50) → 按最近边推回 x=1180
+  sim.step(DT, allNone());
+  const list = (sim as unknown as { summons: { list: { hero: { pos: { x: number; y: number } } }[] } }).summons.list;
+  assert.deepEqual(list.map((s) => Math.round(s.hero.pos.x)), [1500, 1180]);
 });
 
 finish('test-teamsim');
+
+
 
 
