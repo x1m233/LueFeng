@@ -120,7 +120,7 @@ game-latest/
 │   ├── auth.ts / p2pRelay.ts
 │   └── admin/           管理后台（独立端口 5566）
 ├── public/              静态资源：立绘、地图、段位徽章、音效
-├── tools/               构建版本号、素材处理、11 个端到端验证脚本
+├── tools/               构建版本号、素材处理、schema 只读审计与确定性冒烟脚本
 └── docs/                交付工单与文档
 ```
 
@@ -148,9 +148,11 @@ npm run build        # tsc + vite build + 写入 version.json
 仓库根目录（或用 `cd server && npm test`）一条命令跑全部单元/特征测试：
 
 ```bash
-npm test          # 8 个套件：赛季结算 / 迁移 / Hero / 技能 / 地图 / TeamSim 2v2 / MatchSim↔TSMatch 对照 / HTTP 层
+npm test          # 9 个套件：赛季结算 / 迁移 / Hero / 技能 / 地图 / TeamSim 2v2 / MatchSim↔TSMatch 对照 / HTTP 层 / WS 鉴权端到端
 npm run test:all  # 再加上 tools 里 4 个确定性冒烟脚本
 ```
+
+CI：`.github/workflows/ci.yml` 在 push / PR 到 `main` 时用 Node 22 跑 `npm test` + `test:tools`（ubuntu-latest，依赖 `server/package-lock.json`）。
 
 | 套件 | 位置 | 覆盖 |
 |---|---|---|
@@ -162,13 +164,15 @@ npm run test:all  # 再加上 tools 里 4 个确定性冒烟脚本
 | test-teamsim | `server/test-teamsim.ts` | 2v2 槽位、入场冻结、切换、超时判胜、快照 |
 | test-parity | `server/test-parity.ts` | 1v1 编排对照：MatchSim(联机)/TSMatch(单机) 共用 `src/core/Match1v1`，逐帧对照 + 6 条策略差异清单 `DIFFS` + 统一回归 |
 | test-http | `server/test-http.ts` | 真实 http.Server+临时库：8 个 API handler 全链路 + 鉴权错误码 + 静态/gzip/穿越/503 |
+| test-ws-auth | `server/test-ws-auth.ts` | 进程内真实 WS 网关+临时库：注册校验/重名/token 重连/登录统一报错/踢旧会话(1001)/昵称截断与持久/join 改名/畸形消息/限流/密码零明文/重启后 token 有效 |
 
 约定：
 
 - `knownGap` 标记的用例是**已知缺陷**（断言按“正确行为”写，当前故意红并计入已知），修好后会变成 XPASS 提示转正。
 - `test-parity.ts` 里的 `DIFFS` 是 1v1 两端**全部允许的策略差异**（入场冻结、顿帧、血包事件风格、红方 AI、木桩复位、训练营语义共 6 条）。编排本身只有一份（`src/core/Match1v1.ts`）：`MatchSim` 与 `TSMatch` 只是注入策略的薄适配层；清单外任何一帧不一致都会红；若要新增差异必须同步写进 `DIFFS`。
 - `tools/verify-*.ts`（respawn / win / summon-hitstop / lzz-s2）是早期端到端冒烟，已挂到 `npm run test:tools`。
-- `tools/verify-auth.mjs`、`verify-admin.mjs`、`verify-profile-tab.mjs` 是 v1.0/v1.1 时代的遗留脚本，断言基于已取消的“游客自动建号”等旧语义，**不在测试入口内**。
+- `tools/audit-schema.mjs`（线上库只读审计）、素材处理脚本、CDP 对齐脚本（`verify-finisher-fly-align.mjs`）与旧 `verify-liuzezhong.ts` 属手动工具，不在 CI 入口内。
+- v1.0/v1.1 遗留的 `tools/verify-auth.mjs`、`verify-admin.mjs`、`verify-profile-tab.mjs` 已移除（断言基于已取消的游客自动建号语义，且强依赖本机 Chrome）；WS 鉴权链路由 `server/test-ws-auth.ts` 接替。
 
 ## 部署
 

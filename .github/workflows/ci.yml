@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      # 测试只依赖 server/ 的 node_modules (tsx / ws / better-sqlite3); 源码直接 import 仓库根的 src/core、src/config
+      - name: Install server deps
+        run: npm ci --prefix server --no-audit --no-fund
+
+      - name: Unit / feature / parity / HTTP / WS auth tests
+        run: npm test
+
+      - name: Deterministic smoke scripts
+        run: npm --prefix server run test:tools

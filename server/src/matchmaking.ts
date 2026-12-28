@@ -514,6 +514,12 @@ export class Matchmaking {
     if (!this.scanTimer) this.scanTimer = setInterval(() => this.scan(), SCAN_MS);
   }
 
+  /** 停止定时器 (服务器关闭 / 进程内测试收尾时调用, 避免定时器拖住事件循环) */
+  dispose(): void {
+    if (this.pingTimer) { clearInterval(this.pingTimer); this.pingTimer = null; }
+    if (this.scanTimer) { clearInterval(this.scanTimer); this.scanTimer = null; }
+  }
+
   /** 服务器协议层 ping (10s 保活) */
   private pingAll(): void {
     this.pingSeq++;
