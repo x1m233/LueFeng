@@ -148,7 +148,7 @@ npm run build        # tsc + vite build + 写入 version.json
 仓库根目录（或用 `cd server && npm test`）一条命令跑全部单元/特征测试：
 
 ```bash
-npm test          # 9 个套件：赛季结算 / 迁移 / Hero / 技能 / 地图 / TeamSim 2v2 / MatchSim↔TSMatch 对照 / HTTP 层 / WS 鉴权端到端
+npm test          # 10 个套件：赛季结算 / 迁移 / Hero / 技能 / 地图 / TeamSim 2v2 / MatchSim↔TSMatch 对照 / HTTP 层 / WS 鉴权 / WS 房间匹配对局
 npm run test:all  # 再加上 tools 里 4 个确定性冒烟脚本
 ```
 
@@ -165,6 +165,7 @@ CI：`.github/workflows/ci.yml` 在 push / PR 到 `main` 时用 Node 22 跑 `npm
 | test-parity | `server/test-parity.ts` | 1v1 编排对照：MatchSim(联机)/TSMatch(单机) 共用 `src/core/Match1v1`，逐帧对照 + 6 条策略差异清单 `DIFFS` + 统一回归 |
 | test-http | `server/test-http.ts` | 真实 http.Server+临时库：8 个 API handler 全链路 + 鉴权错误码 + 静态/gzip/穿越/503 |
 | test-ws-auth | `server/test-ws-auth.ts` | 进程内真实 WS 网关+临时库：注册校验/重名/token 重连/登录统一报错/踢旧会话(1001)/昵称截断与持久/join 改名/畸形消息/限流/密码零明文/重启后 token 有效 |
+| test-ws-room | `server/test-ws-room.ts` | 进程内真实 WS 网关+临时库（matchmaking/room，此前零覆盖）：1v1 建房→开局→state 快照视角、掉线判负→match_end→战绩/ELO/金币落库、2v2 等待/离开/空槽回填、快速匹配 1v1 与 2v2（取消队列/自动配对/me 视角/红队掉线）、错误码 |
 
 约定：
 
