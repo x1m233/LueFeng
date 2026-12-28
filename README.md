@@ -120,6 +120,7 @@ game-latest/
 │   ├── auth.ts / p2pRelay.ts
 │   └── admin/           管理后台（独立端口 5566）
 ├── public/              静态资源：立绘、地图、段位徽章、音效
+├── android-shell/       Android APK 轻量 WebView 壳（源码 + build.ps1 一键打包脚本）
 ├── tools/               构建版本号、素材处理、schema 只读审计与确定性冒烟脚本
 └── docs/                交付工单与文档
 ```
@@ -185,6 +186,20 @@ CI：`.github/workflows/ci.yml` 在 push / PR 到 `main` 时用 Node 22 跑 `npm
 4. 启动时自动执行 DB 迁移（当前 `schema_version=39`）
 
 `tools/ssh-upload/` 提供带完整性校验的上传脚本，scp 失败即中止。
+
+## Android APK
+
+仓库自带轻量 WebView 壳，不依赖 Capacitor CLI / Gradle。工具链与打包细节见 [`android-shell/README.md`](android-shell/README.md)。
+
+```powershell
+# 用现有 dist/ 打包 → apk/luefeng-v{版本}-{日期}.apk (+ .sha256)
+pwsh -File android-shell/build.ps1
+
+# 先重新构建 Web 再打包；同版本重打包需增大 versionCode 才能覆盖安装
+pwsh -File android-shell/build.ps1 -BuildWeb -VersionCode 10344 -OutFile apk/luefeng-v1.3.43-20261229-r2.apk
+```
+
+脚本自动完成 `aapt2 → javac → d8 → 打包 assets/classes.dex → zipalign → apksigner 签名 → 校验 → SHA-256`；APK 内页面通过 JS bridge 代理 `/api/*` 到正式服 `http://124.221.0.97:5555`。
 
 ## 版本
 

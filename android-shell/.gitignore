@@ -1,0 +1,5 @@
+build-tmp/
+out/
+assets/
+*.apk
+*.idsig
