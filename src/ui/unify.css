@@ -325,6 +325,47 @@
   #shop .shop-buy { padding: 5px 14px; font-size: 0.64rem; }
   #settings .set-label { font-size: 0.68rem; margin-bottom: 5px; }
   #settings .set-tag, #settings .set-btn { padding: 5px 10px; font-size: 0.68rem; }
+  /* 个人中心: 短高横屏紧凑化 (避免底部卡片被压扁重叠) */
+  #profile .pc-main { padding: 6px 12px; }
+  #profile .pc-page { gap: 5px; }
+  #profile .pc-ident { padding: 5px 10px; gap: 8px; }
+  #profile .pc-ident .pf-avatar { width: 34px; height: 34px; border-radius: 8px; }
+  #profile .pc-ident-info { gap: 1px; }
+  #profile .pc-ident-info .pf-name { font-size: 0.9rem; line-height: 1.15; }
+  #profile .pc-ident-info .pf-uid { font-size: 0.56rem; }
+  #profile .pc-tag { font-size: 0.52rem; padding: 1px 6px; }
+  #profile .pc-tier-row { gap: 5px; }
+  #profile .pc-tier-icon { width: 32px; height: 32px; }
+  #profile .pc-tier-name { font-size: 0.9rem; }
+  #profile .pc-tier-sub { font-size: 0.54rem; }
+  #profile .pc-hero-mini { gap: 6px; }
+  #profile .pc-hero-mini img, #profile .pf-hero-ph { width: 30px; height: 30px; border-radius: 6px; }
+  #profile .pc-hero-name { font-size: 0.68rem; }
+  #profile .pc-hero-sub { font-size: 0.52rem; }
+  #profile .pf-asset { padding: 2px 8px; font-size: 0.68rem; gap: 5px; }
+  #profile .pf-asset .lf-ic { width: 9px; height: 9px; }
+  #profile .pc-stat-tabs { gap: 6px; margin-bottom: 0; }
+  #profile .pc-stat-tab { padding: 3px 11px; font-size: 0.62rem; }
+  #profile .pc-cards { gap: 14px; }
+  #profile .pc-ring { gap: 2px; }
+  #profile .pc-ring-k { font-size: 0.58rem; }
+  #profile .pc-ring-dial { width: 58px; height: 58px; }
+  #profile .pc-ring-val { font-size: 0.95rem; }
+  #profile .pc-nums { gap: 4px 12px; }
+  #profile .pc-num { min-width: 48px; }
+  #profile .pc-num-v { font-size: 1rem; line-height: 1.15; }
+  #profile .pc-num-k { font-size: 0.54rem; }
+  #profile .pc-bottom { gap: 8px; min-height: 88px; }
+  #profile .pc-chart, #profile .pc-ach { padding: 7px 8px; gap: 4px; }
+  #profile .pc-sec-label { font-size: 0.64rem; }
+  #profile .pc-chart canvas { min-height: 44px; }
+  #profile .pc-badges { gap: 4px; }
+  #profile .pc-badge { padding: 3px 2px; font-size: 0.54rem; }
+  #profile .pc-herostat { min-height: 92px; padding: 7px 8px; gap: 5px; }
+  #profile .pc-hbar { grid-template-columns: 26px 1fr 58px; gap: 7px; }
+  #profile .pc-hbar-ic { width: 22px; height: 22px; }
+  #profile .pc-actions { gap: 6px; }
+  #profile .pf-btn { height: 30px; padding: 0 11px; font-size: 0.64rem; }
   #settings .set-hint { font-size: 0.56rem; }
 }
 @media (max-width: 760px) {

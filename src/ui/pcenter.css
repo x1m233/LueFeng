@@ -89,7 +89,7 @@
 #profile .pc-num-k { font-size: 0.6rem; color: var(--text-secondary); font-family: var(--font-data); }
 
 /* 走势 + 成就 */
-#profile .pc-bottom { flex: 1; display: flex; gap: 12px; min-height: 0; }
+#profile .pc-bottom { flex: 1 1 auto; display: flex; gap: 12px; min-height: 120px; }
 #profile .pc-chart, #profile .pc-ach { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; background: rgba(var(--text-muted-rgb), 0.04); border: 1px solid var(--border); padding: 10px; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%); }
 #profile .pc-sec-head { display: flex; align-items: center; justify-content: space-between; }
 #profile .pc-sec-label { font-family: var(--font-heading); font-weight: 800; font-size: 0.72rem; letter-spacing: 0.14em; color: var(--text-primary); }
@@ -106,7 +106,7 @@
 #profile .pc-stat-tabs { display: flex; gap: 8px; flex: none; margin-bottom: 2px; }
 #profile .pc-stat-tab { padding: 5px 14px; font-family: var(--font-heading); font-weight: 700; font-size: 0.7rem; letter-spacing: 0.1em; color: var(--text-muted); background: transparent; border: 1px solid var(--border); cursor: pointer; clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%); }
 #profile .pc-stat-tab.on { color: #fff; background: var(--primary); border-color: transparent; }
-#profile .pc-herostat { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; background: rgba(var(--text-muted-rgb), 0.04); border: 1px solid var(--border); padding: 10px; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%); }
+#profile .pc-herostat { flex: 1 1 auto; min-height: 120px; display: flex; flex-direction: column; gap: 8px; background: rgba(var(--text-muted-rgb), 0.04); border: 1px solid var(--border); padding: 10px; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%); }
 #profile .pc-hero-bars { flex: 1; display: flex; flex-direction: column; gap: 8px; }
 #profile .pc-hbar { display: grid; grid-template-columns: 30px 1fr 70px; gap: 10px; align-items: center; }
 #profile .pc-hbar-ic { width: 26px; height: 26px; border-radius: 6px; object-fit: cover; }

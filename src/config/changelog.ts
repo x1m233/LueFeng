@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '1.3.42';
+export const CURRENT_VERSION = '1.3.43';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,15 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '1.3.43',
+    title: '个人中心手机横屏适配',
+    items: [
+      '修复手机横屏打开个人中心时内容错位、底部「战绩走势 / 成就」被按钮行压住的问题',
+      '手机横屏下个人中心改为紧凑布局，身份卡、资产条、排位数据与操作按钮在一屏内完整显示',
+      '个人数据 / 比赛记录 / 排行榜在矮屏下保留正常滚动与最小高度，不再被压缩重叠',
+    ],
+  },
   {
     version: '1.3.42',
     title: '对局流畅度修复',
