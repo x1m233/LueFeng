@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <linearGradient id="s3Main" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFD54F"/> <stop offset="50%" stop-color="#FFB300"/> <stop offset="100%" stop-color="#F57F17"/>
+    </linearGradient>
+    <linearGradient id="s3Edge" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFF176"/> <stop offset="50%" stop-color="#FFCA28"/> <stop offset="100%" stop-color="#FFA000"/>
+    </linearGradient>
+    <filter id="s3Glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="6"/>
+    </filter>
+  </defs>
+  <!-- Golden rays -->
+  <g transform="translate(100,100)" opacity="0.45" filter="url(#s3Glow)">
+    <line x1="0" y1="-75" x2="0" y2="-55" stroke="#FFF176" stroke-width="3"/>
+    <line x1="0" y1="75" x2="0" y2="55" stroke="#FFF176" stroke-width="3"/>
+    <line x1="-75" y1="0" x2="-55" y2="0" stroke="#FFF176" stroke-width="3"/>
+    <line x1="75" y1="0" x2="55" y2="0" stroke="#FFF176" stroke-width="3"/>
+    <line x1="-53" y1="-53" x2="-39" y2="-39" stroke="#FFF176" stroke-width="2.5"/>
+    <line x1="53" y1="-53" x2="39" y2="-39" stroke="#FFF176" stroke-width="2.5"/>
+    <line x1="-53" y1="53" x2="-39" y2="39" stroke="#FFF176" stroke-width="2.5"/>
+    <line x1="53" y1="53" x2="39" y2="39" stroke="#FFF176" stroke-width="2.5"/>
+  </g>
+  <g transform="translate(100,100)">
+    <polygon points="0,-72 51,-51 72,0 51,51 0,72 -51,51 -72,0 -51,-51" fill="none" stroke="url(#s3Edge)" stroke-width="3.5"/>
+    <polygon points="0,-65 46,-46 65,0 46,46 0,65 -46,46 -65,0 -46,-46" fill="url(#s3Main)"/>
+    <polygon points="0,-55 39,-39 55,0 39,39 0,55 -39,39 -55,0 -39,-39" fill="none" stroke="#FFF176" stroke-width="1.5" opacity="0.65"/>
+  </g>
+  <text x="100" y="100" text-anchor="middle" dominant-baseline="central"
+        font-family="'MiSans','Noto Sans SC','Microsoft YaHei','PingFang SC',sans-serif"
+        font-size="90" font-weight="900" fill="#FFF8E1" letter-spacing="-2">S</text>
+</svg>

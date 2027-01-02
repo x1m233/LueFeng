@@ -1,0 +1,786 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>掠锋 1.4 UI Demo — 原版基底</title>
+<style>
+:root{--bg:#070d1a;--panel:#0d1628;--line:#1e2c48;--txt:#e8eefc;--mut:#8195b8;--blue:#3b82f6;--amber:#fbbf24}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:radial-gradient(120% 80% at 20% 0%,#0e1a33 0%,#070d1a 60%);color:var(--txt);font:13px/1.5 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;overflow:hidden}
+header{height:50px;display:flex;align-items:center;gap:14px;padding:0 18px;border-bottom:1px solid var(--line);background:rgba(8,14,28,.9);white-space:nowrap}
+.brand{font-weight:800;letter-spacing:.08em;line-height:1.15}
+.brand em{font-style:normal;color:var(--blue)}
+.brand small{display:block;font-size:10px;color:var(--mut);font-weight:600;letter-spacing:.14em}
+.tabs{display:flex;gap:4px;margin-left:8px}
+.tab{border:1px solid transparent;background:none;color:var(--mut);font:600 12.5px/1 inherit;padding:9px 11px;cursor:pointer;letter-spacing:.04em;border-radius:2px;font-family:inherit}
+.tab b{color:#5f7bb0;font-weight:700;margin-right:6px;font-size:11px}
+.tab:hover{color:#fff}
+.tab.on{color:#fff;background:rgba(59,130,246,.16);border-color:rgba(59,130,246,.55)}
+.tab.on b{color:var(--amber)}
+.spacer{flex:1}
+.switch{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mut);cursor:pointer;user-select:none}
+.switch input{display:none}
+.switch i{width:30px;height:16px;border-radius:9px;background:#24324e;position:relative;transition:.15s;flex:none}
+.switch i::after{content:"";position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;background:#8195b8;transition:.15s}
+.switch input:checked + i{background:rgba(59,130,246,.55)}
+.switch input:checked + i::after{left:16px;background:#fff}
+#wrap{display:flex;height:calc(100% - 50px)}
+main{flex:1;min-width:0;display:flex;flex-direction:column}
+.subbar{min-height:42px;display:flex;align-items:center;gap:8px;padding:4px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.subbar .lbl{font-size:11px;color:var(--mut);letter-spacing:.14em;margin-right:4px}
+.sbtn{border:1px solid var(--line);background:rgba(13,22,40,.8);color:var(--mut);font:600 12px/1 inherit;padding:7px 11px;cursor:pointer;border-radius:2px;font-family:inherit}
+.sbtn:hover{color:#fff;border-color:#33507f}
+.sbtn.on{color:#fff;border-color:var(--blue);background:rgba(59,130,246,.18)}
+#stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#fit{transform-origin:center center}
+#device{width:884px;height:430px;padding:20px;background:#0b1222;border:1px solid #22314f;box-shadow:0 30px 80px rgba(0,0,0,.6);position:relative}
+#screen{position:relative;width:844px;height:390px;background:#000;overflow:hidden}
+#frame{position:absolute;inset:0;width:844px;height:390px;border:0;display:block}
+.notch{position:absolute;left:0;top:50%;transform:translateY(-50%);width:20px;height:104px;background:#0b1222;border-radius:0 14px 14px 0;z-index:5;pointer-events:none}
+.home{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);width:118px;height:4px;border-radius:2px;background:rgba(255,255,255,.55);z-index:6;pointer-events:none}
+.safe{position:absolute;inset:0;z-index:7;pointer-events:none;display:none}
+body.showsafe .safe{display:block}
+.safe .l{position:absolute;top:0;bottom:0;width:0;border-left:1px dashed rgba(251,191,36,.9)}
+.safe .sl{left:44px}
+.safe .sr{right:44px}
+.safe .sb{position:absolute;left:0;right:0;bottom:21px;height:0;border-bottom:1px dashed rgba(251,191,36,.9)}
+.safe .shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(251,191,36,.10) 44px,transparent 44px,transparent calc(100% - 44px),rgba(251,191,36,.10) calc(100% - 44px)),linear-gradient(0deg,rgba(251,191,36,.10) 21px,transparent 21px)}
+.safe small{position:absolute;font-size:9px;color:#fbbf24;letter-spacing:.08em;background:rgba(7,13,26,.7);padding:0 3px}
+#notes{width:340px;flex:none;border-left:1px solid var(--line);background:rgba(10,18,34,.92);overflow-y:auto;padding:16px 16px 24px}
+#notes h2{margin:0 0 2px;font-size:15px;letter-spacing:.06em}
+#notes .ns{font-size:11px;color:var(--mut);letter-spacing:.12em;margin-bottom:10px}
+#notes h3{margin:14px 0 5px;font-size:11px;color:var(--amber);letter-spacing:.16em;font-weight:700}
+#notes p,#notes li{margin:0;font-size:12px;line-height:1.65;color:#c6d4ee}
+#notes ul{margin:0;padding-left:16px}
+#notes code{font:600 11.5px ui-monospace,Consolas,monospace;color:#9fc2ff}
+@media (max-width:1100px){#notes{width:280px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">掠<em>锋</em> 1.4 UI<small>原版基底 · v1.3 界面复用</small></div>
+  <nav class="tabs" id="tabs"></nav>
+  <div class="spacer"></div>
+  <label class="switch"><input type="checkbox" id="swSafe"><i></i>安全区</label>
+  <label class="switch"><input type="checkbox" id="swMotion" checked><i></i>动效</label>
+</header>
+<div id="wrap">
+  <main>
+    <div class="subbar" id="subbar"></div>
+    <div id="stage">
+      <div id="fit">
+        <div id="device">
+          <div id="screen">
+            <iframe id="frame" title="screen" scrolling="no"></iframe>
+            <div class="notch"></div>
+            <div class="home"></div>
+            <div class="safe">
+              <div class="shade"></div>
+              <div class="l sl"></div><div class="l sr"></div><div class="sb"></div>
+              <small style="left:47px;top:6px">安全区 44</small>
+              <small style="right:47px;top:6px">44</small>
+              <small style="left:50%;bottom:24px;transform:translateX(-50%)">底部 21</small>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+  <aside id="notes"></aside>
+</div>
+<script type="text/plain" id="legacy-css">/*__LEGACY_CSS__*/</script>
+<script>
+'use strict';
+var LEGACY_CSS = document.getElementById('legacy-css').textContent;
+var SKILL_ICONS = /*__SKILL_ICONS__*/ {};
+
+/* ===== 素材数据（与 src/config/heroes.ts 一致） ===== */
+var HERO_ORDER = ['wuxiaojun','zhangxuanhao','huyufan','wanghaozhe','liuzezhong'];
+var HEROES = {
+  wuxiaojun:{name:'武小钧',title:'嗜血狂戈',role:'爆发型',color:'#ff6a00',need:0,got:true,
+    stats:[['生命',650,1000],['攻击',85,100],['攻速',1.25,1.6],['移速',320,400]],
+    skills:[['wj-s1','掠影疾冲','1'],['wj-s2','瞬锋淬势','2'],['wj-ult','蚀骨羁敌','大招'],['wj-passive','噬血','被动']]},
+  zhangxuanhao:{name:'张轩浩',title:'磐石之盾',role:'持续型',color:'#60a060',need:0,got:true,
+    stats:[['生命',850,1000],['攻击',48,100],['攻速',0.9,1.6],['移速',280,400]],
+    skills:[['zx-s1','磐石重击','1'],['zx-s2','坚韧护盾','2'],['zx-ult','大地回春','大招'],['zx-passive','不屈','被动']]},
+  huyufan:{name:'胡宇帆',title:'追猎之瞳',role:'射手型',color:'#ffc84a',need:0,got:true,
+    stats:[['生命',400,1000],['攻击',60,100],['攻速',1.8,1.6],['移速',300,400]],
+    skills:[['hyf-s1','击退弹','1'],['hyf-s2','疾风骤雨','2'],['hyf-ult','致命狙击','大招'],['hyf-passive','猎手本能','被动']]},
+  wanghaozhe:{name:'王浩哲',title:'绝命猎手',role:'刺客型',color:'#9a4dff',need:1,got:false,
+    stats:[['生命',550,1000],['攻击',70,100],['攻速',1.4,1.6],['移速',340,400]],
+    skills:[['whz-s1','影袭','1'],['whz-s2','破军斩','2'],['whz-ult','绝影','大招'],['whz-passive','猎杀','被动']]},
+  liuzezhong:{name:'刘泽中',title:'魅影幻术',role:'魅惑型',color:'#55b8ff',need:2,got:false,
+    stats:[['生命',450,1000],['攻击',55,100],['攻速',1.3,1.6],['移速',310,400]],
+    skills:[['lzz-s1','幻影分身','1'],['lzz-s2','诱饵幻象','2'],['lzz-ult','魅影乱舞','大招'],['lzz-passive','幻心','被动']]}
+};
+
+/* ===== 1.4 增量样式：沿用原版 CSS 变量，只做追加，不改原版既有规则 ===== */
+var INCREMENT_CSS = [
+  '/* 原版 Palette D 无畏红：运行时由 applyThemeToDOM() 写入 documentElement，Demo 静态注入同一组值 */',
+  'html[data-palette="D"]{--ally:#ece8e1;--ally-rgb:236,232,225;--enemy:#ff4655;--enemy-rgb:255,70,85;--score:#ffd166;--score-rgb:255,209,102;--danger:#ff4655;--danger-rgb:255,70,85;--danger-bg:rgba(var(--danger-rgb),0.2);--success:#22c55e;--success-rgb:34,197,94;--hp-high:#22c55e;--hp-high-rgb:34,197,94;--hp-mid:#facc15;--hp-mid-rgb:250,204,21;--hp-low:#ef4444;--hp-low-rgb:239,68,68;--hp-bg:#0a0f14;--hp-bg-rgb:10,15,20;--bg-base:#0f1923;--bg-base-rgb:15,25,35;--bg-surface:#1c2733;--bg-surface-rgb:28,39,51;--bg-elevated:#26333f;--bg-elevated-rgb:38,51,63;--text-primary:#ece8e1;--text-primary-rgb:236,232,225;--text-secondary:#a8b3bd;--text-secondary-rgb:168,179,189;--text-muted:#6b7a86;--text-muted-rgb:107,122,134;--border:#2e3a45;--border-rgb:46,58,69;--border-hi:#3d4a56;--border-hi-rgb:61,74,86;--neutral:#2e3a45;--neutral-rgb:46,58,69;--neutral-hi:#3d4a56;--neutral-hi-rgb:61,74,86;--primary:#ff4655;--primary-rgb:255,70,85;--ally-tint:#2a3036;--ally-tint-rgb:42,48,54;--enemy-tint:#4a1a20;--enemy-tint-rgb:74,26,32;--btn-neutral:#2e3a45}',
+  '/* 大厅：段位/赛季/胜场解锁 追加 */',
+  '#lobby .lf-stats{gap:8px 20px;flex-wrap:wrap;width:112%}',
+  '#lobby .lf-stats .lb-st .v{font-size:15px}',
+  '#lobby .lf-stats .lb-st .k{font-size:9.5px;letter-spacing:.16em}',
+  '#lobby .lf-unlock{margin-top:12px;width:100%;max-width:250px}',
+  '.lf-unlock .u-top{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;letter-spacing:.2em;color:var(--text-secondary)}',
+  '.lf-unlock .u-top b{font-family:var(--font-data);font-weight:700;font-size:14px;color:var(--score);letter-spacing:.04em}',
+  '.lf-unlock .lf-pips{display:flex;gap:4px;margin:5px 0 4px}',
+  '.lf-unlock .lf-pips i{flex:1;height:4px;background:rgba(255,255,255,.09)}',
+  '.lf-unlock .lf-pips i.on{background:var(--score)}',
+  '.lf-unlock .u-tip{font-size:10px;letter-spacing:.08em;color:var(--text-muted)}',
+  '.lf-unlock .u-tip b{color:var(--text-secondary)}',
+  '/* 选人：横屏矮屏时让 5 名英雄一屏全显（原版 5 项在 390 高需滚动） */',
+  '@media (orientation: landscape) and (max-height: 400px){',
+  '  #hero-select .hs2-list{gap:4px;padding:6px}',
+  '  .hs2-item{padding:4px 3px}',
+  '  .hs2-item .hs2i-ava{height:30px}',
+  '  .hs2-item .hs2i-lock{padding:0 4px;margin-top:2px}',
+  '}',
+  '/* 选人：胜场解锁提示条（替换原版金币价格角标） */',
+  '#hero-select .lf-hs-prog{align-self:flex-end;display:flex;align-items:center;gap:8px;padding:5px 10px;background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.35);font-size:.72rem;letter-spacing:.08em;color:var(--text-secondary)}',
+  '#hero-select .lf-hs-prog b{font-family:var(--font-data);color:var(--score);font-weight:700}',
+  '#hero-select .lf-hs-prog .lf-pips{display:flex;gap:3px}',
+  '#hero-select .lf-hs-prog .lf-pips i{width:14px;height:4px;background:rgba(255,255,255,.12)}',
+  '#hero-select .lf-hs-prog .lf-pips i.on{background:var(--score)}',
+  '/* 结算：1.4 三项反馈（胜场 / ELO / 金币）— 单行 30px 小条，贴合 ≤520 压缩档不挤压原版排版 */',
+  '.lf-res-extra{display:flex;align-items:center;margin-top:8px;min-height:30px;padding:0 10px;background:rgba(10,14,20,.5);border:1px solid var(--border);border-left:3px solid var(--state-color,var(--primary));font-family:var(--font-data);white-space:nowrap}',
+  '.lf-res-extra .re-i{display:flex;align-items:baseline;gap:5px;padding:0 9px;font-size:11px;letter-spacing:.04em;color:var(--text-muted)}',
+  '.lf-res-extra .re-i:first-child{padding-left:2px}',
+  '.lf-res-extra .re-i + .re-i{border-left:1px solid var(--border)}',
+  '.lf-res-extra .re-i b{font-weight:700;font-size:13px;color:var(--text-primary)}',
+  '.lf-res-extra .re-i b em{font-style:normal;color:var(--success);margin-left:2px;font-size:11px}',
+  '.lf-res-extra .re-i b em.down{color:var(--enemy)}',
+  '.lf-res-extra .re-i b.gold{color:var(--score)}',
+  '.lf-res-extra.lose{border-left-color:var(--enemy)}',
+  '.lf-res-extra.lose .re-i{opacity:.86}',
+  '.lf-res-extra.lose .re-i b.gold{color:var(--text-secondary)}',
+  '/* 结算：≤520 压缩档窄列适配（原版 .mr-vs 两侧 52px 装饰线在 292px 列宽下挤换行，Demo 里隐藏） */',
+  '@media (max-height: 520px){',
+  '  #match-result .mr-vs::before, #match-result .mr-vs::after{display:none}',
+  '  #match-result .mr-vs{gap:8px}',
+  '  #match-result .mr-fighter{gap:6px}',
+  '  #match-result .mr-fighter .f-name{white-space:nowrap}',
+  '}'
+].join('\n');
+
+/* ===== HUD 复刻样式（几何数值逐条取自 src/engine/HudButtons.ts / heroStatus.ts / matchLoop.ts / Input.ts） ===== */
+var HUD_CSS = [
+  'html,body{margin:0;height:100%;overflow:hidden;background:#0b1324}',
+  '.hud-wrap{position:relative;width:844px;height:390px;overflow:hidden;font-family:var(--font-label)}',
+  '.hud-bg{position:absolute;inset:0;background:radial-gradient(120% 110% at 50% 42%,#223a63 0%,#16284a 42%,#0d1830 78%,#0a1224 100%)}',
+  '.hud-grid{position:absolute;inset:-40px;background-image:linear-gradient(rgba(120,165,255,.09) 1px,transparent 1px),linear-gradient(90deg,rgba(120,165,255,.09) 1px,transparent 1px);background-size:64px 64px;transform:perspective(900px) rotateX(38deg) scale(1.35);transform-origin:50% 62%;mask-image:radial-gradient(70% 72% at 50% 52%,#000 35%,transparent 100%);-webkit-mask-image:radial-gradient(70% 72% at 50% 52%,#000 35%,transparent 100%)}',
+  '.hud-vig{position:absolute;inset:0;background:radial-gradient(95% 95% at 50% 50%,transparent 55%,rgba(4,9,20,.72) 100%);pointer-events:none}',
+  '.hud-svg{position:absolute;inset:0;width:844px;height:390px}',
+  '.hud-svg text{font-family:var(--font-label);user-select:none}',
+  '.hud-svg .num{font-family:var(--font-data)}',
+  '.hud-token{position:absolute;border-radius:50%;overflow:hidden;border:2px solid #fff;box-shadow:0 8px 18px rgba(0,0,0,.55)}',
+  '.hud-token img{width:100%;height:100%;object-fit:cover;display:block}',
+  '.hud-token.blue{border-color:#3b82f6}',
+  '.hud-token.red{border-color:#ef4444}',
+  '.hud-note{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);font:500 9px/1 "Segoe UI",sans-serif;color:rgba(255,255,255,.28);letter-spacing:.14em;display:none}'
+].join('\n');
+
+/* ===== 竖屏引导 / 加载 ===== */
+var SYS_CSS = [
+  'html,body{margin:0;height:100%;overflow:hidden;background:#05070d}',
+  'body.sys-loading #loading{display:flex !important;position:fixed;inset:0}',
+  'body.sys-rotate{display:flex;align-items:center;gap:34px;padding-left:40px;background:radial-gradient(90% 90% at 50% 30%,#101d38 0%,#070d1a 70%)}',
+  '.sys-phone-wrap{position:relative;width:156px;height:338px;flex:none;margin-left:auto;margin-right:56px}',
+  '.sys-phone{position:absolute;left:0;top:0;width:390px;height:844px;transform:scale(.4);transform-origin:top left;background:linear-gradient(180deg,#0c1528 0%,#0a1020 60%,#10172b 100%);border:10px solid #1b2538;border-radius:46px;overflow:hidden;box-shadow:0 30px 70px rgba(0,0,0,.6),0 0 0 1px #2a3a58}',
+  '.sys-phone::before{content:"";position:absolute;left:50%;top:14px;transform:translateX(-50%);width:110px;height:26px;border-radius:14px;background:#05070d;z-index:3}',
+  '.sys-phone .legacy-home{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);width:120px;height:5px;border-radius:3px;background:rgba(255,255,255,.4)}',
+  '.sys-phone #rotate-tip{display:flex !important;top:64px;font-size:26px;padding:14px 10px;gap:2px;line-height:1.2}',
+  '.sys-phone #rotate-tip .phone{width:40px;height:26px;border-width:3.5px;border-radius:5px;margin-right:10px;top:4px;flex:none}',
+  '.sys-phone .pt-body{position:absolute;left:50%;top:56%;transform:translate(-50%,-50%);width:330px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:16px}',
+  '.sys-phone .pt-logo{font-family:var(--font-heading);font-weight:800;font-size:112px;letter-spacing:.08em;color:#fff;line-height:1;text-shadow:0 0 30px rgba(59,130,246,.55),0 0 90px rgba(59,130,246,.25)}',
+  '.sys-phone .pt-logo span{color:var(--primary)}',
+  '.sys-phone .pt-sub{font-size:23px;letter-spacing:.3em;color:var(--text-secondary)}',
+  '.sys-phone .pt-hint{font-size:24px;letter-spacing:.16em;color:var(--text-muted);margin-top:6px}',
+  '.sys-side{flex:none;width:392px;min-width:0}',
+  '.sys-side h4{margin:0 0 8px;font-size:11px;letter-spacing:.24em;color:#fbbf24;font-weight:700}',
+  '.sys-side p{margin:0 0 8px;font-size:12.5px;line-height:1.7;color:#c6d4ee}',
+  '.sys-side code{font:600 11.5px ui-monospace,Consolas,monospace;color:#9fc2ff}',
+  '.sys-metrics{position:absolute;left:24px;bottom:20px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}',
+  '.sys-metrics span{font:600 10px/1 var(--font-data);letter-spacing:.1em;color:var(--text-secondary);padding:5px 9px;border:1px solid var(--border);background:rgba(10,18,34,.65)}',
+  'body.sys-loading .sys-side{position:absolute;left:26px;top:22px;width:236px}',
+  'body.sys-loading .sys-side p{font-size:11.5px;line-height:1.6;margin-bottom:5px}'
+].join('\n');
+
+var BASE_INLINE = 'html.lf-demo body{margin:0}';
+
+function doc(body, extraCss, htmlAttrs){
+  var attrs = htmlAttrs || '';
+  var motionCss = ST.motion ? '' : '*{animation:none !important;transition:none !important}';
+  return '<!doctype html><html lang="zh-CN" class="lf-demo" data-palette="' + (ST.palette || 'A') + '" ' + attrs + '><head><meta charset="utf-8">' +
+    '<style>' + BASE_INLINE + '</style>' +
+    '<style>' + LEGACY_CSS + '</style>' +
+    '<style>' + INCREMENT_CSS + '</style>' +
+    '<style>' + HUD_CSS + '</style>' +
+    '<style>' + SYS_CSS + '</style>' +
+    '<style>' + (extraCss || '') + '</style>' +
+    '<style>' + motionCss + '</style>' +
+    '</head><body class="' + (doc.bodyClass || '') + '">' + body + '</body></html>';
+}
+doc.bodyClass = '';
+
+/* ===== 顶部导航（原版 #topbar 结构） ===== */
+function topbar(active){
+  function it(tab, label){ return '<button class="lb-nav-item' + (tab === active ? ' on' : '') + '" data-tab="' + tab + '">' + label + '</button>'; }
+  return '<div id="topbar" class="lb-top">' +
+    '<div class="lb-nav">' + it('lobby','游戏') + it('profile','个人中心') + it('shop','商城') + it('friends','好友') + it('settings','设置') + '</div>' +
+    '<div class="lb-user">' +
+      '<button class="lb-id-btn">游客</button>' +
+      '<button class="lb-id-btn">主题</button>' +
+      '<button class="lb-id-btn">更改名称</button>' +
+    '</div>' +
+  '</div>';
+}
+
+/* ================= 01 对局 HUD（按原版引擎绘制代码复刻） ================= */
+function hudSvg(st){
+  var s = 1.15, W = 844, H = 390;
+  var ax = W - 64 * s, ay = H - 60 * s, aR = 40 * s;
+  var cx = ax - 400, cy = ay - 600; // 占位，下方按偏移算
+  var k = 64 * s;
+  var s1 = { x: ax - 1.15 * k, y: ay - 0.62 * k, r: 29 * s };
+  var s2 = { x: ax - 0.85 * k, y: ay - 1.38 * k, r: 29 * s };
+  var su = { x: ax - 0.10 * k, y: ay - 1.95 * k, r: 34 * s };
+  var sw = { x: ax - 8 * s, y: ay - 80 * s, r: 28 * s };
+  function pie(x, y, r, ratio){
+    if (ratio <= 0) return '';
+    if (ratio >= 1) return '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="rgba(0,0,0,.62)"/>';
+    var a0 = -Math.PI / 2, a1 = a0 + Math.PI * 2 * ratio;
+    var x1 = x + Math.cos(a0) * r, y1 = y + Math.sin(a0) * r;
+    var x2 = x + Math.cos(a1) * r, y2 = y + Math.sin(a1) * r;
+    var large = ratio > 0.5 ? 1 : 0;
+    return '<path d="M' + x + ' ' + y + ' L' + x1.toFixed(1) + ' ' + y1.toFixed(1) + ' A' + r + ' ' + r + ' 0 ' + large + ' 1 ' + x2.toFixed(1) + ' ' + y2.toFixed(1) + ' Z" fill="rgba(0,0,0,.62)"/>';
+  }
+  function icon(id, x, y, r, color){
+    var size = 48 * s;
+    return '<svg x="' + (x - size / 2).toFixed(1) + '" y="' + (y - size / 2).toFixed(1) + '" width="' + size.toFixed(1) + '" height="' + size.toFixed(1) + '" viewBox="0 0 48 48">' +
+      (SKILL_ICONS[id] || '').replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '') + '</svg>';
+  }
+  function status(x, y, o){
+    var ratio = o.hp / o.max;
+    var col = ratio > 0.5 ? '#22c55e' : (ratio > 0.25 ? '#facc15' : '#ef4444');
+    var C = 2 * Math.PI * 17;
+    return '<g transform="translate(' + x + ' ' + y + ')">' +
+      '<circle cx="24" cy="20" r="21" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="2"/>' +
+      '<circle cx="24" cy="20" r="17" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="4.5"/>' +
+      '<circle cx="24" cy="20" r="13" fill="' + o.color + '" stroke="rgba(255,255,255,.35)" stroke-width="2"/>' +
+      '<circle cx="24" cy="20" r="17" fill="none" stroke="' + col + '" stroke-width="4.5" stroke-dasharray="' + (C * ratio).toFixed(1) + ' ' + (C + 2).toFixed(1) + '" transform="rotate(-90 24 20)"/>' +
+      '<text x="58" y="18" font-size="12" font-weight="700" fill="#ffffff" dominant-baseline="middle">' + o.name + '</text>' +
+      '<text class="num" x="58" y="39" font-size="20" font-weight="700" fill="' + col + '" dominant-baseline="middle">‖ ' + o.hp + '</text>' +
+    '</g>';
+  }
+  function funcBtn(x, y, label, fill){
+    var bw = 58 * s, bh = 26 * s, cut = 6 * s;
+    return '<g>' +
+      '<polygon points="' + (x + cut) + ',' + y + ' ' + (x + bw - cut) + ',' + y + ' ' + (x + bw) + ',' + (y + bh) + ' ' + x + ',' + (y + bh) + '" fill="' + fill + '" fill-opacity=".88"/>' +
+      '<text x="' + (x + bw / 2) + '" y="' + (y + bh / 2) + '" font-size="' + (13 * s) + '" font-weight="700" fill="#ffffff" text-anchor="middle" dominant-baseline="central" letter-spacing="2">' + label + '</text>' +
+    '</g>';
+  }
+  var g = '';
+  // 顶部信息
+  if (st === '2v2'){
+    g += status(8, 6, {color:'#ff6a00', hp:412, max:650, name:'武小钧'});
+    g += status(160, 6, {color:'#ffc84a', hp:300, max:400, name:'胡宇帆'});
+    g += status(676, 6, {color:'#60a060', hp:520, max:850, name:'张轩浩'});
+    g += status(524, 6, {color:'#9a4dff', hp:430, max:550, name:'王浩哲'});
+    g += '<text class="num" x="422" y="26" font-size="32" font-weight="800" fill="#ffffff" text-anchor="middle">7<tspan fill="#94a3b8"> : </tspan>5</text>';
+    g += '<text x="422" y="46" font-size="12" font-weight="700" fill="#fbbf24" text-anchor="middle">先得 10</text>';
+    g += '<text class="num" x="422" y="66" font-size="12" fill="#94a3b8" text-anchor="middle">03:27</text>';
+    g += '<g transform="translate(' + sw.x + ' ' + sw.y + ')">' +
+      '<circle r="' + sw.r + '" fill="#1e293b" fill-opacity=".85" stroke="rgba(255,255,255,.55)" stroke-width="2"/>' +
+      '<path d="M-9,-5 L7,-5 M3,-10 L8,-5 L3,0 M9,5 L-7,5 M-3,0 L-8,5 L-3,10" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="2.2" transform="rotate(0)"/></g>';
+  } else {
+    var php = st === 'low' ? 108 : 412;
+    g += status(10, 10, {color:'#ff6a00', hp:php, max:650, name:'武小钧'});
+    g += status(694, 10, {color:'#60a060', hp:323, max:850, name:'张轩浩'});
+    g += '<text class="num" x="422" y="16" font-size="12" fill="#94a3b8" text-anchor="middle">04:17</text>';
+    g += '<text class="num" x="422" y="50" font-size="32" font-weight="800" fill="#ffffff" text-anchor="middle">2<tspan fill="#94a3b8"> : </tspan>1</text>';
+    g += '<text x="422" y="70" font-size="12" font-weight="700" fill="#fbbf24" text-anchor="middle">先 3 杀</text>';
+  }
+  // 右上功能按钮（原始坐标：x = w - 58s - 8, y = 34 / 34 + 32s）
+  g += funcBtn(W - 58 * s - 8, 34, '设置', '#3b82f6');
+  g += funcBtn(W - 58 * s - 8, 34 + 32 * s, '退出', '#ef4444');
+  // 左下摇杆
+  g += '<g>' +
+    '<circle cx="100" cy="280" r="75" fill="none" stroke="rgba(255,255,255,.30)" stroke-width="2"/>' +
+    '<circle cx="100" cy="280" r="' + (75 * 0.62) + '" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="1"/>' +
+    '<circle cx="100" cy="280" r="' + (75 / 4.5).toFixed(2) + '" fill="rgba(255,255,255,.50)" stroke="rgba(255,255,255,.75)" stroke-width="2"/>' +
+    '<circle cx="100" cy="280" r="5.2" fill="rgba(255,255,255,.55)"/>' +
+  '</g>';
+  // 攻击键
+  g += '<g>' +
+    '<circle cx="' + ax + '" cy="' + ay + '" r="' + aR + '" fill="#1e293b" fill-opacity=".85" stroke="rgba(255,255,255,.55)" stroke-width="3"/>' +
+    '<polygon points="' + (ax - 10 * s) + ',' + (ay - 9 * s) + ' ' + (ax + 10 * s) + ',' + ay + ' ' + (ax - 10 * s) + ',' + (ay + 9 * s) + '" fill="rgba(255,255,255,.85)"/>' +
+  '</g>';
+  // 技能 1（冷却 3s / 6s）
+  g += '<circle cx="' + s1.x + '" cy="' + s1.y + '" r="' + s1.r + '" fill="#1e293b" fill-opacity=".85" stroke="rgba(255,255,255,.6)" stroke-width="2"/>';
+  g += icon('wj-s1', s1.x, s1.y, s1.r, '#ff6a00');
+  g += pie(s1.x, s1.y, s1.r, 3 / 6);
+  g += '<text class="num" x="' + s1.x + '" y="' + (s1.y + 1) + '" font-size="' + (15 * s) + '" font-weight="800" fill="#ffffff" text-anchor="middle" dominant-baseline="central">3</text>';
+  // 技能 2
+  g += '<circle cx="' + s2.x + '" cy="' + s2.y + '" r="' + s2.r + '" fill="#1e293b" fill-opacity=".85" stroke="rgba(255,255,255,.6)" stroke-width="2"/>';
+  g += icon('wj-s2', s2.x, s2.y, s2.r, '#ff6a00');
+  // 大招
+  g += '<circle cx="' + su.x + '" cy="' + su.y + '" r="' + su.r + '" fill="#1e293b" fill-opacity=".85" stroke="rgba(251,191,36,.6)" stroke-width="3"/>';
+  g += icon('wj-ult', su.x, su.y, su.r, '#ffb45c');
+  return g;
+}
+
+function buildHud(st){
+  doc.bodyClass = 'hud';
+  var me = st === '2v2'
+    ? [{x:340,y:210,cls:'blue',av:'wuxiaojun',hp:412,max:650},{x:392,y:182,cls:'blue',av:'huyufan',hp:300,max:400}]
+    : [{x:352,y:205,cls:'blue',av:'wuxiaojun',hp:(st === 'low' ? 108 : 412),max:650}];
+  var foe = st === '2v2'
+    ? [{x:508,y:168,cls:'red',av:'zhangxuanhao',hp:520,max:850},{x:548,y:198,cls:'red',av:'wanghaozhe',hp:430,max:550}]
+    : [{x:500,y:172,cls:'red',av:'zhangxuanhao',hp:323,max:850}];
+  function tok(t){
+    var ratio = t.hp / t.max;
+    var col = ratio > 0.5 ? '#22c55e' : (ratio > 0.25 ? '#facc15' : '#ef4444');
+    var size = 46;
+    return '<div class="hud-token ' + t.cls + '" style="left:' + (t.x - size / 2) + 'px;top:' + (t.y - size / 2) + 'px;width:' + size + 'px;height:' + size + 'px"><img src="assets/heroes/' + t.av + '-avatar.webp"></div>' +
+      '<svg class="hud-svg" style="pointer-events:none"><rect x="' + (t.x - 25) + '" y="' + (t.y - 40) + '" width="50" height="5" rx="1.5" fill="#1e293b" stroke="rgba(0,0,0,.5)" stroke-width="1"/>' +
+      '<rect x="' + (t.x - 24.5) + '" y="' + (t.y - 39.5) + '" width="' + (49 * ratio).toFixed(1) + '" height="4" rx="1" fill="' + col + '"/></svg>';
+  }
+  var tokens = me.concat(foe).map(tok).join('');
+  // 攻击范围提示（玩家周围淡圆）
+  var rangeSvg = '<svg class="hud-svg"><circle cx="352" cy="205" r="118" fill="rgba(59,130,246,.055)" stroke="rgba(85,182,255,.28)" stroke-width="1" stroke-dasharray="5 5"/></svg>';
+  var body = '<div class="hud-wrap">' +
+    '<div class="hud-bg"></div><div class="hud-grid"></div><div class="hud-vig"></div>' +
+    rangeSvg + tokens +
+    '<svg class="hud-svg" viewBox="0 0 844 390">' + hudSvg(st) + '</svg>' +
+    '<div class="hud-note">原版 HUD 为 Pixi 引擎绘制，此处按 HudButtons.ts / heroStatus.ts / matchLoop.ts / Input.ts 原始坐标与半径用 SVG 1:1 复刻（844×390，s = 1.15）</div>' +
+  '</div>';
+  return { body: body, css: 'html,body{background:#0b1324}', cls: 'hud' };
+}
+
+/* ================= 02 大厅 ================= */
+function buildLobby(st){
+  var red = st === 'red';
+  var multi = st === 'multi';
+  var ranked = st === 'ranked';
+  var layers = red
+    ? '<img class="bg-layer on" id="imgRedDark" src="assets/lobby/lobby-red-dark.webp"><img class="bg-layer on" id="imgRed" src="assets/lobby/lobby-red.webp" style="opacity:.55">'
+    : '<img class="bg-layer on" id="imgDark" src="assets/lobby/lobby-dark.webp"><img class="bg-layer on" id="imgBlue" src="assets/lobby/lobby-blue.webp" style="opacity:.55">';
+  var kindHidden = multi ? ' hidden' : '';
+  var diffHidden = (multi || ranked) ? ' hidden' : '';
+  var onlineHidden = multi ? '' : ' hidden';
+  var selectedMode = multi ? '02' : '01';
+  var sub = multi ? '真人对决 · 先得 10 分获胜' : '单人对决 · 先击杀 3 次获胜';
+  var playLabel = multi ? '取消匹配' : '开始对局';
+  var matchPanel = multi ? '' : ' hidden';
+  var matchRow = multi ? '' : ' hidden';
+  var kindRow = multi ? ' hidden' : '';
+  var modeSub = (st === 'casual' || red) ? '单人对决 · 先击杀 3 次获胜' : (multi ? '真人对决 · 先得 10 分获胜' : '排位 · ELO 对局');
+  var stats =
+    '<div class="lb-st"><div class="v">v1.4.0</div><div class="k">当前版本</div></div>' +
+    '<div class="lb-st"><div class="v">标准竞技场</div><div class="k">当前地图</div></div>' +
+    '<div class="lb-st"><div class="v">A 段 · 128</div><div class="k">当前段位</div></div>' +
+    '<div class="lb-st"><div class="v">剩 12 天</div><div class="k">S1 赛季</div></div>';
+  var pips = '<div class="lf-pips"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></div>';
+  var body =
+    '<div id="bg-shared"><div id="bg-stage" style="filter:brightness(.92)">' + layers + '<div id="red-glow" class="' + (red ? 'on' : '') + '"></div></div></div>' +
+    topbar('lobby') +
+    '<div id="lobby" class="overlay">' +
+      '<div class="lb-hero">' +
+        '<div class="lb-title">掠<em>锋</em></div>' +
+        '<div class="lb-h-name-row"><div class="lb-h-name" id="lb-player-name">X1m</div></div>' +
+        '<div class="lb-h-sub" id="lb-mode-sub">' + modeSub + '</div>' +
+        '<div class="lb-h-line"></div>' +
+        '<div class="lb-stats lf-stats">' + stats + '</div>' +
+        '<div class="lf-unlock"><div class="u-top"><span>胜场解锁</span><b>3 / 5</b></div>' + pips + '<div class="u-tip">再胜 1 场解锁 <b>王浩哲</b></div></div>' +
+      '</div>' +
+      '<div class="lb-play">' +
+        '<div class="lb-p-tag">SELECT MODE</div>' +
+        '<div class="lb-play-row"><button class="lb-play-btn" id="btn-play">' + playLabel + '</button></div>' +
+      '</div>' +
+      '<button class="lb-train-btn" id="btn-training">训练营</button>' +
+      '<div class="lb-modes">' +
+        '<div class="lb-diff' + kindHidden + '" id="lb-kind"><div class="lb-d-title">对局类型</div><div class="lb-diff-row">' +
+          '<button class="lb-diff-btn' + (ranked ? '' : ' selected') + '">匹配</button>' +
+          '<button class="lb-diff-btn' + (ranked ? ' selected' : '') + '">排位</button>' +
+        '</div></div>' +
+        '<div class="lb-diff' + diffHidden + '" id="lb-diff"><div class="lb-d-title">AI 难度</div><div class="lb-diff-row">' +
+          '<button class="lb-diff-btn">简单</button><button class="lb-diff-btn selected">普通</button><button class="lb-diff-btn">困难</button>' +
+        '</div></div>' +
+        '<div class="lb-online' + onlineHidden + '" id="lb-online">' +
+          '<div class="lb-online-row">' +
+            '<div class="ol2-size"><span class="os-label">人数</span><button class="os-tag active">1v1</button><button class="os-tag">2v2</button></div>' +
+            '<div class="lb-online-conn">已连接</div>' +
+          '</div>' +
+          '<div class="ol2-panel' + matchPanel + '">' +
+            '<div class="ol2-panel-head">快速匹配</div>' +
+            '<div class="ol2-match' + matchRow + '"><div class="mm-status">正在匹配中…</div><div class="mm-hint">正在寻找对手 · 预计 8 秒</div></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="lb-mode-row">' +
+          '<div class="lb-mode' + (selectedMode === '01' ? ' selected' : '') + '"><span class="m-num">01</span><div class="m-name">AI 对决</div><div class="m-desc">单人 · 随机地图</div></div>' +
+          '<div class="lb-mode' + (selectedMode === '02' ? ' selected' : '') + '"><span class="m-num">02</span><div class="m-name">真人在线</div><div class="m-desc">快速匹配 · 1v1 / 2v2</div></div>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  var css = (red ? 'html[data-palette="D"]{}' : '') + 'html,body{background:#05070d}';
+  return { body: body, css: css, cls: '', palette: red ? 'D' : 'A' };
+}
+
+/* ================= 03 选人 ================= */
+function buildHs(heroId){
+  var h = HEROES[heroId];
+  var locked = h.need > 0;
+  var list = HERO_ORDER.map(function(id){
+    var x = HEROES[id];
+    var lk = x.need > 0;
+    return '<button class="hs2-item' + (id === heroId ? ' active' : '') + (lk ? ' locked' : '') + '" data-id="' + id + '">' +
+      '<img class="hs2i-ava" src="assets/heroes/' + id + '-avatar.webp" alt="">' +
+      '<span><span class="hs2i-name">' + x.name + '</span><span class="hs2i-role">' + x.role + '</span>' +
+      (lk ? '<span class="hs2i-lock"><span class="hs2i-lock-ic">🔒</span><span class="hs2i-lock-price">再胜 ' + x.need + ' 场</span></span>' : '') +
+      '</span></button>';
+  }).join('');
+  var skills = h.skills.map(function(sk){
+    return '<button class="hs2-skill-btn"><span class="hs2s-icon">' + (SKILL_ICONS[sk[0]] || '') + '</span><span class="hs2s-key">' + sk[2] + '</span><span class="hs2s-name">' + sk[1] + '</span></button>';
+  }).join('');
+  var stats = h.stats.map(function(st){
+    var pct = Math.max(0, Math.min(100, st[1] / st[2] * 100));
+    return '<div class="hs2-stat"><div class="hs2st-k">' + st[0] + ' · ' + st[1] + '</div><div class="hs2st-bar"><i style="width:' + pct.toFixed(0) + '%"></i></div></div>';
+  }).join('');
+  var prog = '<div class="lf-hs-prog"><span>胜场解锁</span><b>3 / 5</b><span class="lf-pips"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span><span>' +
+    (locked ? '再胜 ' + h.need + ' 场解锁' : '再胜 1 场解锁 王浩哲') + '</span></div>';
+  var confirm = locked
+    ? '<button class="lb-play-btn" id="btn-hs2-confirm" disabled style="opacity:.45;filter:saturate(.25);cursor:not-allowed">未解锁 · 再胜 ' + h.need + ' 场</button>'
+    : '<button class="lb-play-btn" id="btn-hs2-confirm">确认出战</button>';
+  var body = topbar('lobby') +
+    '<div id="hero-select" class="overlay">' +
+      '<div class="hs2-main">' +
+        '<div class="hs2-list">' + list + '</div>' +
+        '<div class="hs2-stage">' +
+          '<div class="hs2-art"><img src="assets/heroes/' + heroId + '-portrait.webp" alt=""></div>' +
+          '<div class="hs2-info">' +
+            '<div class="hs2-sub">' + (locked ? '未解锁 · 再胜 ' + h.need + ' 场解锁' : '先击杀对方 3 次获胜') + '</div>' +
+            '<div class="hs2-name">' + h.name + '</div>' +
+            '<div class="hs2-title">' + h.title + '</div>' +
+            '<div class="hs2-role">' + h.role + '</div>' +
+            prog +
+            '<div class="hs2-skills">' + skills + '</div>' +
+            '<div class="hs2-stats">' + stats + '</div>' +
+            '<div class="hs2-actions">' + confirm + '</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  return { body: body, css: 'html,body{background:var(--bg-base)}', cls: '' };
+}
+
+/* ================= 04 结算 ================= */
+function buildResult(st){
+  var win = st !== 'lose';
+  var me = win ? 'wuxiaojun' : 'zhangxuanhao';
+  var foe = win ? 'zhangxuanhao' : 'wuxiaojun';
+  var m = HEROES[me], f = HEROES[foe];
+  var myK = win ? 3 : 1, foeK = win ? 1 : 3;
+  var extra = win
+    ? '<div class="lf-res-extra">' +
+        '<span class="re-i">胜场<b>4/5</b></span>' +
+        '<span class="re-i">ELO<b>146<em>+18</em></b></span>' +
+        '<span class="re-i">金币<b class="gold">+120</b></span>' +
+      '</div>'
+    : '<div class="lf-res-extra lose">' +
+        '<span class="re-i">胜场<b>3/5</b>未计入</span>' +
+        '<span class="re-i">ELO<b>121<em class="down">−7</em></b></span>' +
+        '<span class="re-i">金币<b class="gold">+30</b></span>' +
+      '</div>';
+  var body =
+    '<div id="match-result" class="overlay ' + (win ? 'win' : 'lose') + '">' +
+      '<div class="mr-frame"><i class="mr-corner tl"></i><i class="mr-corner tr"></i><i class="mr-corner bl"></i><i class="mr-corner br"></i></div>' +
+      '<div class="mr-band top"></div><div class="mr-band bottom"></div>' +
+      '<div class="mr-mode">1V1</div>' +
+      '<div class="mr-hero"><div class="mr-heroes">' +
+        '<div class="mr-hero-big"><img src="assets/heroes/' + me + '-portrait.webp" alt="">' +
+        '<div class="mr-hero-tag"><div class="ht-name">' + m.name + '</div><div class="ht-sub">' + m.title + ' · <b>' + m.role + '</b></div></div></div>' +
+      '</div></div>' +
+      '<div class="mr-info">' +
+        '<div class="mr-verdict">' + (win ? '// VICTORY' : '// DEFEAT') + '</div>' +
+        '<div class="mr-tag">' + (win ? '胜 利' : '失 败') + '</div>' +
+        '<div class="mr-tag-line"></div>' +
+        '<div class="mr-vs" id="mrVs">' +
+          '<div class="mr-fighter' + (win ? ' win-side' : '') + '"><div class="f-ava"><img src="assets/heroes/' + me + '-avatar.webp" alt=""></div><div class="f-meta"><span class="f-name">' + m.name + '</span><span class="f-kills">击杀 ' + myK + '</span></div></div>' +
+          '<div class="mr-vsmark">VS</div>' +
+          '<div class="mr-fighter' + (win ? '' : ' win-side') + '"><div class="f-ava"><img src="assets/heroes/' + foe + '-avatar.webp" alt=""></div><div class="f-meta"><span class="f-name">' + f.name + '</span><span class="f-kills">击杀 ' + foeK + '</span></div></div>' +
+        '</div>' +
+        '<div class="mr-score" id="result-score">' + myK + '<span class="colon"> : </span>' + foeK + '</div>' +
+        '<div class="mr-reason" id="result-reason">' + (win ? '先击杀 3 次获胜' : '被先击杀 3 次落败') + '</div>' +
+        extra +
+        '<div class="mr-actions"><button class="mr-btn primary">再来一局</button><button class="mr-btn ghost">返回大厅</button></div>' +
+      '</div>' +
+    '</div>';
+  return { body: body, css: 'html,body{background:#05070d}', cls: '' };
+}
+
+/* ================= 05 设置（原版 #settings 结构 + 1.4 帧率/动效两行） ================= */
+function buildSettings(st){
+  var tabs = [
+    ['quality','◈','画质', 'active'], ['theme','◐','主题', ''], ['audio','♪','声音', ''], ['hud','▣','按键与HUD', ''], ['game','✦','游戏', '']
+  ].map(function(t){
+    return '<button class="set-tab ' + t[3] + '" data-tab="' + t[0] + '"><span class="pc-sicon">' + t[1] + '</span>' + t[2] + '</button>';
+  }).join('');
+  var quality =
+    '<div class="set-page" data-page="quality">' +
+      '<div class="set-label">画质档位</div>' +
+      '<div class="set-row" id="quality-row"><button class="set-tag" data-tier="low">低</button><button class="set-tag" data-tier="medium">中</button><button class="set-tag active" data-tier="high">高</button></div>' +
+      '<div class="set-hint">实时生效，无需重进对局</div>' +
+      '<div class="set-label" style="margin-top:12px">帧率</div>' +
+      '<div class="set-row"><button class="set-tag active">60 帧</button><button class="set-tag" disabled style="opacity:.42;cursor:not-allowed">120 帧</button></div>' +
+      '<div class="set-hint">60 帧：基准机目标（iPhone 11 / 骁龙 778G）；120 帧：1.4 后置项，暂未开放</div>' +
+      '<div class="set-label" style="margin-top:12px">动效</div>' +
+      '<div class="set-row"><button class="set-tag active">完整</button><button class="set-tag">减弱</button></div>' +
+      '<div class="set-hint">减弱：关闭大厅背景呼吸与页面过渡（跟随系统 prefers-reduced-motion）</div>' +
+    '</div>';
+  var body = topbar('settings') +
+    '<div id="settings" class="overlay">' +
+      '<div class="set-layout">' +
+        '<div class="set-tabs"><div class="pc-side-head">设置</div>' + tabs + '</div>' +
+        '<div class="set-body">' + quality + '</div>' +
+      '</div>' +
+    '</div>';
+  return { body: body, css: 'html,body{background:#05070d}', cls: '' };
+}
+
+/* ================= 06 竖屏引导 / 首屏加载 ================= */
+function buildSys(st){
+  if (st === 'rotate'){
+    doc.bodyClass = 'sys-rotate';
+    var body =
+      '<div class="sys-side"><h4>竖屏兜底（原版行为）</h4>' +
+        '<p>v1.3 原版在竖屏只显示顶部横幅 <code>#rotate-tip</code>：22×14 手机图标 1.6s 内 0°→90° 摆动 + 「请横屏游玩，体验更佳」，不重排页面、不做全屏旋转引导页。</p>' +
+        '<p>1.4 沿用此行为：竖屏只引导，横屏是唯一游玩方向。</p>' +
+        '<p>右侧为 390×844 竖屏视口缩略（0.40×），横幅、图标、文案均为原版节点与原版动画；仅放大字号以便在缩略图中看清。</p>' +
+      '</div>' +
+      '<div class="sys-phone-wrap"><div class="sys-phone">' +
+        '<div id="rotate-tip"><span class="phone"></span><span>请横屏游玩，体验更佳</span></div>' +
+        '<div class="pt-body">' +
+          '<div class="pt-logo">掠<span>锋</span></div>' +
+          '<div class="pt-sub">双人对决 · 先击杀 3 次获胜</div>' +
+          '<div class="pt-hint">↻ 请将手机旋转至横屏</div>' +
+        '</div>' +
+        '<div class="legacy-home"></div>' +
+      '</div></div>';
+    return { body: body, css: 'html,body{overflow:hidden}', cls: 'sys-rotate' };
+  }
+  doc.bodyClass = 'sys-loading';
+  var lbody = '<div id="loading">' +
+    '<div class="ld-center">' +
+      '<div class="ld-logo">掠<span>锋</span></div>' +
+      '<div class="ld-sub">双人对决 · 先击杀 3 次获胜</div>' +
+      '<div class="ld-bar"><i id="ld-bar-fill" style="width:42%;animation:none"></i></div>' +
+      '<div class="ld-pct" id="ld-pct">42%</div>' +
+      '<div class="ld-status" id="load-status">加载资源中</div>' +
+    '</div>' +
+    '<div class="sys-side"><h4>1.4 首屏预算</h4>' +
+      '<p>首屏 JS+WASM gzip ≤ 3MB；4G 首屏 ≤ 5s。</p>' +
+      '<p>沿用原版 <code>#loading</code>，进度条由真实加载驱动（Demo 固定 42%）。</p>' +
+    '</div>' +
+    '<div class="sys-metrics"><span>JS + WASM gzip ≤ 3 MB</span><span>4G 首屏 ≤ 5 s</span><span>iPhone 11 / 骁龙 778G · 60 fps</span></div>' +
+  '</div>';
+  return { body: lbody, css: 'html,body{overflow:hidden}', cls: 'sys-loading' };
+}
+
+/* ================= 说明文案 ================= */
+function notesFor(screen, st){
+  if (screen === 'hud'){
+    var head = '01 对局 HUD · 原版引擎绘制复刻';
+    var base = '<h3>基线</h3><ul><li>完全按 <code>src/engine/HudButtons.ts</code>、<code>src/ui/heroStatus.ts</code>、<code>src/ui/matchLoop.ts</code>、<code>src/engine/Input.ts</code> 的原始坐标 / 半径 / 配色 / 字号复刻，不采用 1.4 提案里的斜切顶栏与击杀播报。</li><li>缩放系数 <code>s = max(0.75, min(1.15, w/420))</code>，844 宽下 s = 1.15。</li></ul>';
+    var det = '<h3>本状态数值</h3><ul>' +
+      '<li>我方状态 (10,10)：武小钧 <code>#ff6a00</code>，生命 ' + (st === 'low' ? '108/650（≤25% 转红 #ef4444）' : '412/650（>50% 绿 #22c55e）') + '。</li>' +
+      '<li>敌方状态 (694,10)：张轩浩 <code>#60a060</code>，323/850（25%~50% 黄 #facc15）。</li>' +
+      (st === '2v2'
+        ? '<li>2v2 四状态位 x = 8 / 160 / 676 / 524，中央比分 32px「7 : 5」+「先得 10」。原版 2v2 计时与「先得 10」同在 y≈40 重叠，Demo 把计时下移到 y=66 待定；切换目标键中心 (761,229) r=32.2，原版与其左下二技能圆交叠约 12px，原样保留。</li>'
+        : '<li>顶部中簇：计时 12px <code>#94a3b8</code>（y=16）、比分 32px 粗体（y=50）、目标「先 3 杀」12px <code>#fbbf24</code>（y=70）。</li>') +
+      '<li>右下：普攻键中心 (' + (844 - 64 * 1.15).toFixed(1) + ', ' + (390 - 60 * 1.15).toFixed(1) + ') r=' + (40 * 1.15) + '；一技能 (685.8, 275.4) r=33.4 冷却 3/6s 扇形遮罩 0.62 黑；二技能 (707.8, 219.4)；大招 (763.0, 177.5) r=39.1 金色描边 <code>#fbbf24</code>。</li>' +
+      '<li>右上「设置 / 退出」为 66.7×29.9 平行四边形（蓝 <code>#3b82f6</code> / 红 <code>#ef4444</code>）；左下摇杆中心 (100,280) 外圈 r=75。</li>' +
+      '</ul><h3>1.4 增量</h3><p>无。此屏只验证原版 HUD 原样可行；1.4 若需要 2v2 与赛季信息，再在原版基础上增量。</p><h3>原版遗留（未改）</h3><p>敌方位 (694,10) 的血量数字与右上「设置」钮 (769,34) 在 844 宽有约 20px 重叠，原版即如此；要不要在 1.4 顺手错开由你定。</p>';
+    return { title: '对局 HUD', sub: '原版基底 · 引擎原样复刻', html: base + det };
+  }
+  if (screen === 'lobby'){
+    return { title:'大厅', sub:'原版基底 · #lobby + #topbar + #bg-shared', html:
+      '<h3>基线</h3><ul><li>直接复用 <code>src/ui/lobby.css</code>、<code>lobbyBg.ts</code> 的原有结构：顶部 5 导航、左侧玩家卡 + 版本/地图、右下 SELECT MODE + 开始对局、模式区（对局类型 / AI 难度 / 01 AI 对决 / 02 真人在线）、右上训练营。</li><li>背景：蓝主题 <code>lobby-dark</code> 常驻 + <code>lobby-blue</code> 呼吸亮层（Demo 固定在 0.55 亮度）；无畏红主题为 <code>lobby-red-dark</code> + <code>lobby-red</code>。</li><li>Demo 适配：构建时去掉原版 CSS 的 <code>(pointer: coarse)</code> 条件（10 处），让桌面浏览器里的 844×390 视口直接命中手机横屏规则，预览即实机观感；原版 CSS 文件未改。</li>' +
+      (st === 'multi' ? '<li>真人在线：人数 1v1/2v2 胶囊 + 连接状态「已连接」+ 快速匹配面板（正在匹配中… / 寻找对手 8 秒），PLAY 大按钮变「取消匹配」。与 v1.3 一致，不再有独立联机大厅与本地 P2P。</li>'
+        : st === 'ranked' ? '<li>排位：对局类型选「排位」后隐藏 AI 难度（按原版逻辑 <code>#lb-diff.hidden</code>），副标题改「排位 · ELO 对局」。</li>'
+        : st === 'red' ? '<li>无畏红主题（Palette D）：米白 <code>#ece8e1</code> + 红 <code>#ff4655</code>，所有控件颜色由原版 <code>html[data-palette="D"]</code> 变量自动切换。</li>'
+        : '<li>待机态：AI 对决 · 匹配 · 普通难度。</li>') +
+      '</ul><h3>1.4 增量（只加，不改）</h3><ul><li>玩家卡 stats 增加两项原版同款数值：<b>当前段位</b>「A 段 · 128」、<b>S1 赛季</b>「剩 12 天」（30 天赛季）。</li><li>新增原版色条风格的<b>胜场解锁 3/5</b> 进度（5 格金黄条 + 「再胜 1 场解锁 王浩哲」）。</li><li>原版「AI 对决 / 真人在线 / 训练营」入口全部保留，未新增 1.4 提案里的三栏分段控件。</li></ul>'
+    };
+  }
+  if (screen === 'hs'){
+    var sel = HEROES[ST.hero];
+    var lk = sel.need > 0;
+    return { title:'选人', sub:'原版基底 · #hero-select + .hs2-*', html:
+      '<h3>基线</h3><ul><li>复用原版 <code>heroSelect.css</code> 与 <code>heroSelect.ts</code> 的 DOM：左列表（头像 + 名 + 定位）、中立绘卡、右信息（定位标签 / 技能 2×2 / 属性条 / 确认出战）。</li><li>技能图标直接使用原版内联 SVG（<code>SKILL_ICONS</code>，20 个），属性条按 <code>STAT_MAX</code> 归一化：生命 1000 / 攻击 100 / 攻速 1.6 / 移速 400。</li></ul>' +
+      '<h3>1.4 增量</h3><ul><li>未解锁角标从原版「1.2k 金」改为<b>「再胜 N 场」</b>：王浩哲 1 场、刘泽中 2 场，列表锁定态（saturate 0.55）沿用原版。</li><li>信息区新增一行原版金色提示条：<b>胜场解锁 3/5</b> + 5 格进度 + 再胜目标。</li><li>当前选中：<b>' + sel.name + ' · ' + sel.role + '</b>' + (lk ? '（未解锁：底部按钮禁用，文案「未解锁 · 再胜 ' + sel.need + ' 场」）' : '（已解锁，可确认出战）') + '。</li><li>390 高时原版矮屏规则会隐藏副标题与称号，保留未改；原版此宽度下 5 名英雄第 5 项需滚动，Demo 追加一条收紧列表间距的规则让 5 人一屏全显。</li></ul>'
+    };
+  }
+  if (screen === 'result'){
+    var win = st !== 'lose';
+    return { title:'结算', sub:'原版基底 · #match-result', html:
+      '<h3>基线</h3><ul><li>复用原版 <code>result.css</code> 与 <code>result.ts</code> 渲染函数：<code>.mr-frame</code> 斜切角框、上下 <code>.mr-band</code>、<code>.mr-mode</code>「1V1」、<code>.mr-heroes</code> 大立绘 + 铭牌、<code>.mr-info</code> 的 verdict / 胜 利 / 对阵 <code>.mr-vs</code> / 比分 <code>.mr-score</code> / 原因 / <code>.mr-actions</code>。</li><li>胜负两态只用原版 <code>win</code> / <code>lose</code> 类切换，胜负方 <code>win-side</code> 高亮沿用原版。</li></ul>' +
+      '<h3>1.4 增量</h3><ul><li>在原因条与按钮之间加一条 30px 单行信息条（左边框沿用原版 <code>--state-color</code>，数值用 <code>--font-data</code>）：</li>' +
+      '<li>' + (win ? '胜：<b>胜场 4/5</b>（再胜 1 场解锁 刘泽中）｜<b>ELO 146 +18</b>｜<b>金币 +120</b>。' : '负：<b>胜场 3/5 未计入</b>｜<b>ELO 121 −7</b>｜<b>金币 +30</b>；失败态边框换敌色 <code>--enemy</code>。') + '</li>' +
+      '<li>窄列适配：原版 <code>.mr-vs</code> 两侧 52px 装饰线在 292px 列宽下会挤到英雄名换行，Demo 在 ≤520 档隐藏这两条装饰线（原版规则本身未改）。</li></ul>'
+    };
+  }
+  if (screen === 'settings'){
+    return { title:'暂停 / 设置', sub:'原版基底 · #settings（对局中打开即暂停）', html:
+      '<h3>基线</h3><ul><li>复用原版 <code>settings.css</code> + <code>unify.css</code> 的空壳布局：顶部 #topbar 保留（「游戏」是唯一返回入口）、左侧二级菜单（设置 / 画质 / 主题 / 声音 / 按键与HUD / 游戏）、右侧内容。</li><li>对局中按右上「设置」进入本页时对局暂停，原版即此行为，不做独立抽屉。</li></ul>' +
+      '<h3>1.4 增量（在「画质」页追加两行）</h3><ul><li><b>帧率</b>：60 帧（选中）/ 120 帧（置灰禁用，hint 注明 1.4 后置项）。</li><li><b>动效</b>：完整（选中）/ 减弱（对应 prefers-reduced-motion）。</li><li>原版画质三档仍为 低 / 中 / 高，未改文案与样式。</li></ul>'
+    };
+  }
+  if (screen === 'sys'){
+    return { title:'竖屏 · 加载', sub:'原版基底 · #rotate-tip / #loading', html:
+      (st === 'rotate'
+        ? '<h3>竖屏引导</h3><ul><li>原版在竖屏只显示顶部横幅 <code>#rotate-tip</code>（22×14 手机图标 1.6s 摆动 + 「请横屏游玩」），不重排页面、不做全屏旋转引导页。</li><li>Demo 用 390×844 竖屏视口缩略（0.42×）展示，横幅、文案、图标全部为原版节点与动画。</li></ul>'
+        : '<h3>首屏加载</h3><ul><li>原版 <code>#loading</code>：<code>.ld-logo</code>「掠锋」（主色发光）、<code>.ld-sub</code>、<code>.ld-bar</code>（流光进度条，Demo 固定 42%）、<code>.ld-pct</code>、<code>.ld-status</code>。</li><li>1.4 预算标注：JS+WASM gzip ≤ 3MB、4G 首屏 ≤ 5s、基准机 iPhone 11 / 骁龙 778G 60fps。</li></ul>')
+    };
+  }
+  return { title:'', sub:'', html:'' };
+}
+
+/* ================= 状态与壳层 ================= */
+var ST = { screen:'lobby', state:'', hero:'wuxiaojun', safe:false, motion:true, palette:'A' };
+var SCREENS = [
+  { id:'hud', num:'01', label:'对局 HUD', states:[['normal','常态 2 : 1'],['low','低血 108/650'],['2v2','2v2']] },
+  { id:'lobby', num:'02', label:'大厅', states:[['casual','AI · 匹配'],['ranked','排位'],['multi','真人在线 · 匹配中'],['red','无畏红主题']] },
+  { id:'hs', num:'03', label:'选人', heroes:true },
+  { id:'result', num:'04', label:'结算', states:[['win','胜'],['lose','负']] },
+  { id:'settings', num:'05', label:'暂停 / 设置', states:[['quality','画质（默认）']] },
+  { id:'sys', num:'06', label:'竖屏 · 加载', states:[['rotate','竖屏引导'],['loading','首屏加载']] }
+];
+var frame = document.getElementById('frame');
+var tabsEl = document.getElementById('tabs');
+var subEl = document.getElementById('subbar');
+var notesEl = document.getElementById('notes');
+var fitEl = document.getElementById('fit');
+var stageEl = document.getElementById('stage');
+
+function screenDef(id){ for (var i = 0; i < SCREENS.length; i++) if (SCREENS[i].id === id) return SCREENS[i]; return SCREENS[0]; }
+
+function build(){
+  var s = screenDef(ST.screen);
+  if (s.id === 'hud') return buildHud(ST.state || 'normal');
+  if (s.id === 'lobby') return buildLobby(ST.state || 'casual');
+  if (s.id === 'hs') return buildHs(ST.hero);
+  if (s.id === 'result') return buildResult(ST.state || 'win');
+  if (s.id === 'settings') return buildSettings(ST.state || 'quality');
+  return buildSys(ST.state || 'rotate');
+}
+
+function render(){
+  var s = screenDef(ST.screen);
+  if (s.states && !ST.state) ST.state = s.states[0][0];
+  var out = build();
+  ST.palette = out.palette || 'A';
+  doc.bodyClass = out.cls || '';
+  var html = doc(out.body, out.css);
+  // 先重置 body class（doc() 用 doc.bodyClass 拼 class，这里补丁）
+  frame.srcdoc = html;
+  // iframe class 修复：doc() 里 bodyClass 在调用前设置
+  tabsEl.innerHTML = SCREENS.map(function(x){
+    return '<button class="tab' + (x.id === ST.screen ? ' on' : '') + '" data-scr="' + x.id + '"><b>' + x.num + '</b>' + x.label + '</button>';
+  }).join('');
+  var sub = '<span class="lbl">状态</span>';
+  if (s.states){
+    sub += s.states.map(function(st){
+      return '<button class="sbtn' + (st[0] === ST.state ? ' on' : '') + '" data-st="' + st[0] + '">' + st[1] + '</button>';
+    }).join('');
+  }
+  if (s.heroes){
+    sub += HERO_ORDER.map(function(id){
+      var h = HEROES[id];
+      return '<button class="sbtn' + (id === ST.hero ? ' on' : '') + '" data-hero="' + id + '">' + h.name + (h.need > 0 ? ' · 缺' + h.need + '胜' : '') + '</button>';
+    }).join('');
+  }
+  subEl.innerHTML = sub;
+  var n = notesFor(ST.screen, ST.state);
+  notesEl.innerHTML = '<h2>' + n.title + '</h2><div class="ns">' + n.sub + '</div>' + n.html;
+  frame.onload = function(){
+    try {
+      var d = frame.contentDocument;
+      if (!d) return;
+      d.querySelectorAll('.hs2-item').forEach(function(el){
+        el.addEventListener('click', function(){
+          window.postMessage({ lf: 'hero', id: el.getAttribute('data-id') }, '*');
+        });
+      });
+      d.querySelectorAll('#lb-kind .lb-diff-btn, .lb-diff-btn').forEach(function(el){
+        el.addEventListener('click', function(){
+          var txt = el.textContent.trim();
+          if (txt === '排位') window.postMessage({ lf: 'lobby', st: 'ranked' }, '*');
+          if (txt === '匹配') window.postMessage({ lf: 'lobby', st: 'casual' }, '*');
+          if (txt === '1v1' || txt === '2v2') window.postMessage({ lf: 'lobby', st: 'multi' }, '*');
+        });
+      });
+      d.querySelectorAll('.lb-mode').forEach(function(el){
+        el.addEventListener('click', function(){
+          var on = el.classList.contains('selected');
+          if (on) return;
+          var solo = el.textContent.indexOf('AI') >= 0;
+          window.postMessage({ lf: 'lobby', st: solo ? 'casual' : 'multi' }, '*');
+        });
+      });
+    } catch (e) {}
+  };
+}
+
+tabsEl.addEventListener('click', function(e){
+  var b = e.target.closest('[data-scr]');
+  if (!b) return;
+  ST.screen = b.getAttribute('data-scr');
+  var s = screenDef(ST.screen);
+  ST.state = s.states ? s.states[0][0] : '';
+  render();
+});
+subEl.addEventListener('click', function(e){
+  var b = e.target.closest('button');
+  if (!b) return;
+  if (b.hasAttribute('data-st')){ ST.state = b.getAttribute('data-st'); render(); }
+  if (b.hasAttribute('data-hero')){ ST.hero = b.getAttribute('data-hero'); render(); }
+});
+window.addEventListener('message', function(ev){
+  var d = ev.data || {};
+  if (d.lf === 'hero'){ ST.hero = d.id; render(); }
+  if (d.lf === 'lobby'){ ST.state = d.st; render(); }
+});
+document.getElementById('swSafe').addEventListener('change', function(e){
+  document.body.classList.toggle('showsafe', e.target.checked);
+});
+document.getElementById('swMotion').addEventListener('change', function(e){
+  ST.motion = e.target.checked;
+  render();
+});
+
+function fit(){
+  var w = stageEl.clientWidth, h = stageEl.clientHeight;
+  var k = Math.min(1, (w - 24) / 884, (h - 24) / 430);
+  fitEl.style.transform = 'scale(' + k.toFixed(4) + ')';
+  fitEl.style.margin = ((430 * k - 430) / 2) + 'px ' + ((884 * k - 884) / 2) + 'px';
+}
+window.addEventListener('resize', fit);
+(function(){
+  try {
+    var q = new URLSearchParams(location.search);
+    if (q.get('screen')) ST.screen = q.get('screen');
+    if (q.get('state')) ST.state = q.get('state');
+    if (q.get('hero') && HEROES[q.get('hero')]) ST.hero = q.get('hero');
+    if (q.get('safe') === '1'){ ST.safe = true; document.body.classList.add('showsafe'); document.getElementById('swSafe').checked = true; }
+    if (q.get('motion') === '0'){ ST.motion = false; document.getElementById('swMotion').checked = false; }
+  } catch (e) {}
+})();
+fit();
+render();
+</script>
+</body>
+</html>

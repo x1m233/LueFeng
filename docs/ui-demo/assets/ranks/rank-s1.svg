@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <linearGradient id="s1Main" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#B94A1D"/> <stop offset="50%" stop-color="#8A2F0D"/> <stop offset="100%" stop-color="#521808"/>
+    </linearGradient>
+    <linearGradient id="s1Edge" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF7043"/> <stop offset="50%" stop-color="#D84315"/> <stop offset="100%" stop-color="#BF360C"/>
+    </linearGradient>
+    <filter id="s1Glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="6"/>
+    </filter>
+  </defs>
+  <!-- Flame aura behind -->
+  <g transform="translate(100,100)" opacity="0.5" filter="url(#s1Glow)">
+    <path d="M 0,-55 C 15,-40 35,-25 35,0 C 35,25 20,45 0,55 C -20,45 -35,25 -35,0 C -35,-25 -15,-40 0,-55" fill="none" stroke="#D84315" stroke-width="3"/>
+    <path d="M 0,-40 C 10,-28 22,-18 22,2 C 22,22 10,38 0,45 C -10,38 -22,22 -22,2 C -22,-18 -10,-28 0,-40" fill="none" stroke="#FF7043" stroke-width="2"/>
+  </g>
+  <g transform="translate(100,100)">
+    <polygon points="0,-72 51,-51 72,0 51,51 0,72 -51,51 -72,0 -51,-51" fill="none" stroke="url(#s1Edge)" stroke-width="3.5"/>
+    <polygon points="0,-65 46,-46 65,0 46,46 0,65 -46,46 -65,0 -46,-46" fill="url(#s1Main)"/>
+    <polygon points="0,-55 39,-39 55,0 39,39 0,55 -39,39 -55,0 -39,-39" fill="none" stroke="#FF7043" stroke-width="1.5" opacity="0.6"/>
+  </g>
+  <text x="100" y="100" text-anchor="middle" dominant-baseline="central"
+        font-family="'MiSans','Noto Sans SC','Microsoft YaHei','PingFang SC',sans-serif"
+        font-size="90" font-weight="900" fill="#FF8A65" letter-spacing="-2">S</text>
+</svg>
