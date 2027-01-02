@@ -16,6 +16,7 @@ import './ui/profile.css'; // 个人中心 (旧个人主页样式, v1.2.8 由 pc
 import './ui/pcenter.css'; // 个人中心 (v1.2.8 重置): 左侧菜单 + 仪表盘
 import './ui/friends.css'; // 好友面板 (v1.2.5)
 import './ui/unify.css'; // UI 统一层 (v1.3.41): 页面外壳/侧栏/卡片/语义色 token + 商城重构
+import './ui/v14.css'; // 掠锋 1.4.0-beta 混搭版 UI 皮肤: 大厅/选人初版 1.4 设计, HUD/结算/设置沿用原版
 
 import { GameApp } from '@engine/GameApp';
 import { InputManager } from '@engine/Input';

@@ -2,7 +2,7 @@
 // 新的版本加在最前面，CURRENT_VERSION 同步更新
 // 展示方式: 左侧版本标签(标题带版本号) → 右侧该版本详细内容
 
-export const CURRENT_VERSION = '1.3.43';
+export const CURRENT_VERSION = '1.4.0-beta';
 
 export interface VersionEntry {
   version: string;
@@ -14,6 +14,17 @@ export interface VersionEntry {
 
 /** 版本历史 (倒序: 最新在前) */
 export const CHANGELOG: VersionEntry[] = [
+  {
+    version: '1.4.0-beta',
+    title: '混搭版界面上线（测试版）',
+    items: [
+      '大厅全面换新：深蓝科技底 + 红白斜切风格，顶栏品牌 / 玩家信息 / 对局设置卡与双行开始按钮一次排齐',
+      '选人界面换新：左侧英雄名册 + 中部属性与技能 + 右侧斜切立绘，底部新增「英雄解锁」进度卡，未解锁英雄带印章标识',
+      '加载页与竖屏引导换新：品牌加载卡、进度条与横屏提示卡片更清晰；手机横屏布局针对矮屏做了紧凑适配',
+      '对局内 HUD、结算、暂停设置保留 1.3 原版界面，手感和操作习惯不变；联机、排位、商城、好友等全部 1.3 功能保留',
+      '本版本为 1.4.0 测试版（beta），如遇界面显示问题欢迎反馈',
+    ],
+  },
   {
     version: '1.3.43',
     title: '个人中心手机横屏适配',

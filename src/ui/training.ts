@@ -92,8 +92,8 @@ export function setupTrainingCamp(): void {
   document.getElementById('btn-tc-start')?.addEventListener('click', () => {
     sound.init();
     pendingTraining = { dummy: cfg.dummy, killGoal: cfg.killGoal, difficulty: cfg.difficulty, enemyHeroId: cfg.enemyHeroId };
-    const sub = document.getElementById('select-sub');
-    if (sub) sub.textContent = `训练营 · 先击杀 ${cfg.killGoal} 次`;
+    const ctx = document.getElementById('hs-ctx');
+    if (ctx) ctx.textContent = `训练营 · 先击杀 ${cfg.killGoal} 次`;
     showOverlay('training-camp', false);
     showOverlay('hero-select', true);
   });

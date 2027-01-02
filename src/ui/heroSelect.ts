@@ -56,8 +56,9 @@ export async function initHeroSelect(cb: HeroSelectCallbacks): Promise<void> {
   const list = document.getElementById('hs2-list');
   if (!list || list.childElementCount > 0) return;
   bindSkillPopClose();
-  const assets = await loadAssets(); // v1.3.3 资产/解锁 (无 token→null→全解锁)
+  let assets = await loadAssets(); // v1.3.3 资产/解锁 (无 token→null→全解锁)
 
+  const rootEl = document.getElementById('hero-select');
   const heroes = Object.values(HEROES) as HeroDef[];
   const art = document.getElementById('hs2-art');
   const nameEl = document.getElementById('hs2-name');
@@ -65,14 +66,52 @@ export async function initHeroSelect(cb: HeroSelectCallbacks): Promise<void> {
   const roleEl = document.getElementById('hs2-role');
   const skillsEl = document.getElementById('hs2-skills');
   const statsEl = document.getElementById('hs2-stats');
+  const subEl = document.getElementById('select-sub');
+  const lockNoteEl = document.getElementById('hs-locknote');
+  const confirmBtnEl = document.getElementById('btn-hs2-confirm') as HTMLButtonElement | null;
+
+  /** 刷新左下「英雄解锁」进度卡 (已解锁数 + 斜切进度条) */
+  const refreshProgress = (): void => {
+    const unlockedCount = heroes.filter((h) => isHeroUnlocked(h.id as HeroId, assets)).length;
+    const cntEl = document.getElementById('hs-unlock-count');
+    if (cntEl) cntEl.textContent = `${unlockedCount}/${heroes.length}`;
+    const pipsEl = document.getElementById('hs-pips');
+    if (pipsEl) {
+      if (pipsEl.childElementCount !== heroes.length) {
+        pipsEl.innerHTML = heroes.map(() => '<i></i>').join('');
+      }
+      Array.from(pipsEl.children).forEach((el, i) => el.classList.toggle('on', i < unlockedCount));
+    }
+    const noteEl = document.getElementById('hs-progress-note');
+    if (noteEl) {
+      noteEl.textContent = unlockedCount >= heroes.length
+        ? '全部英雄已解锁 · 随时锁定出战'
+        : `还差 ${heroes.length - unlockedCount} 名英雄 · 未解锁可在商城用金币解锁`;
+    }
+  };
 
   /** 渲染右侧舞台: 大立绘 + 名称/称号/定位 + 技能按钮 + 属性 */
-  const render = (hero: HeroDef): void => {
+  const render = (hero: HeroDef, unlocked = true): void => {
     if (!art || !nameEl || !titleEl || !roleEl || !skillsEl || !statsEl) return;
-    art.innerHTML = `<img src="${hero.portrait.replace(/^\//, '')}" alt="${hero.name}" draggable="false" />`;
+    const hex = '#' + hero.color.toString(16).padStart(6, '0');
+    rootEl?.style.setProperty('--ha', hex);
+    rootEl?.classList.toggle('locked', !unlocked);
+    art.innerHTML = `<div class="hs-frame"><img src="${hero.portrait.replace(/^\//, '')}" alt="${hero.name}" draggable="false" /></div><div class="hs-lockstamp">未解锁</div>`;
     nameEl.textContent = hero.name;
     titleEl.textContent = hero.title;
     roleEl.textContent = ROLE_LABEL[hero.role] ?? '';
+    if (subEl) subEl.textContent = hero.counterText || '先击杀对方 3 次获胜';
+    if (lockNoteEl) {
+      lockNoteEl.textContent = unlocked
+        ? ''
+        : `未解锁 · 在左侧名册点击该英雄，可花 ${heroUnlockCost(hero.id as HeroId)} 金币购买`;
+    }
+    if (confirmBtnEl) {
+      confirmBtnEl.disabled = !unlocked;
+      confirmBtnEl.innerHTML = unlocked
+        ? '<span class="cta-main">锁定出战</span><span class="cta-side">进入对局 →</span>'
+        : '<span class="cta-main">未解锁</span><span class="cta-side">金币解锁</span>';
+    }
 
     skillsEl.innerHTML = '';
     let small = 0;
@@ -99,7 +138,7 @@ export async function initHeroSelect(cb: HeroSelectCallbacks): Promise<void> {
       const pct = Math.min(100, Math.round((v / max) * 100));
       const w = document.createElement('div');
       w.className = 'hs2-stat';
-      w.innerHTML = `<div class="hs2st-k">${label} · ${v}</div><div class="hs2st-bar"><i style="width:${pct}%"></i></div>`;
+      w.innerHTML = `<div class="hs2st-k"><span>${label}</span><b>${v}</b></div><div class="hs2st-bar"><i style="width:${pct}%"></i></div>`;
       statsEl.appendChild(w);
     }
 
@@ -116,7 +155,7 @@ export async function initHeroSelect(cb: HeroSelectCallbacks): Promise<void> {
     item.type = 'button';
     item.className = 'hs2-item' + (i === 0 ? ' active' : '') + (unlocked ? '' : ' locked');
     item.dataset.heroId = hero.id;
-    const lockBadge = unlocked ? '' : `<span class="hs2i-lock"><span class="hs2i-lock-ic">🔒</span><span class="hs2i-lock-price">${fmt(cost)}金</span></span>`;
+    const lockBadge = unlocked ? '' : `<span class="hs2i-lock"><span class="hs2i-lock-price">${fmt(cost)} 金</span></span>`;
     item.innerHTML =
       `<img class="hs2i-ava" src="${hero.avatar.replace(/^\//, '')}" alt="${hero.name}" draggable="false" />` +
       `<span><span class="hs2i-name">${hero.name}</span><span class="hs2i-role">${ROLE_LABEL[hero.role] ?? ''}</span>${lockBadge}</span>`;
@@ -124,8 +163,9 @@ export async function initHeroSelect(cb: HeroSelectCallbacks): Promise<void> {
       hideSkillPop();
       list.querySelectorAll('.hs2-item').forEach((e) => e.classList.remove('active'));
       item.classList.add('active');
-      render(hero);
-      if (!isHeroUnlocked(hero.id as HeroId, assets)) {
+      const unlockedNow = isHeroUnlocked(hero.id as HeroId, assets);
+      render(hero, unlockedNow);
+      if (!unlockedNow) {
         // 未解锁: 点击尝试购买 (金币足→确认; 不足→提示)
         void (async () => {
           const costNow = heroUnlockCost(hero.id as HeroId);
@@ -133,8 +173,14 @@ export async function initHeroSelect(cb: HeroSelectCallbacks): Promise<void> {
           if (a && a.gold >= costNow) {
             if (window.confirm(`解锁「${hero.name}」需 ${costNow} 金币（当前 ${a.gold}），确认购买？`)) {
               const res = await buyHero(hero.id as HeroId);
-              if (res === 'ok') { callbacks?.toast(`已解锁「${hero.name}」`); item.classList.remove('locked'); item.querySelector('.hs2i-lock')?.remove(); }
-              else if (res === 'insufficient') callbacks?.toast('金币不足');
+              if (res === 'ok') {
+                callbacks?.toast(`已解锁「${hero.name}」`);
+                assets = await loadAssets(true);
+                item.classList.remove('locked');
+                item.querySelector('.hs2i-lock')?.remove();
+                refreshProgress();
+                render(hero, isHeroUnlocked(hero.id as HeroId, assets));
+              } else if (res === 'insufficient') callbacks?.toast('金币不足');
               else callbacks?.toast('购买失败');
             }
           } else {
@@ -147,7 +193,8 @@ export async function initHeroSelect(cb: HeroSelectCallbacks): Promise<void> {
   });
 
   // 默认选中第一个英雄
-  render(heroes[0]);
+  render(heroes[0], isHeroUnlocked(heroes[0].id as HeroId, assets));
+  refreshProgress();
 
   // 确认出战 → 回调集成者 (main.ts 决定在线/离线 + 地图流程)
   const confirmBtn = document.getElementById('btn-hs2-confirm');

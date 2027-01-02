@@ -256,19 +256,34 @@
       <i style="left:70%;top:52%;animation-duration:6.8s;animation-delay:2s"></i>
     </div>
     <div class="ld-center">
-      <div class="ld-logo">掠<span>锋</span></div>
-      <div class="ld-sub">双人对决 · 先击杀 3 次获胜</div>
+      <div class="ld-logo">掠<span>锋</span><b class="ld-ver">1.4.0-beta</b></div>
+      <div class="ld-sub" id="ld-sub-text">正在载入战场资源</div>
       <div class="ld-bar"><i id="ld-bar-fill"></i></div>
       <div class="ld-pct" id="ld-pct">0%</div>
       <div class="ld-status" id="load-status">加载中</div>
+      <div class="ld-tags">
+        <span>2D 俯视竞技 · 1v1 先取三杀 / 2v2 先取 10 分</span>
+        <span>横屏体验 · 可添加到主屏（PWA）</span>
+        <span>联机只走线上服务器</span>
+      </div>
     </div>
   </div>
   <div id="rotate-tip" onclick="this.classList.add('hidden')">
-    <span class="phone"></span><span>请旋转手机至横屏获得最佳体验</span>
+    <div class="mp-card">
+      <div class="mp-notch"></div>
+      <div class="mp-content">
+        <div class="rot-mark">掠锋</div>
+        <div class="rot-phone"><i></i></div>
+        <b>请横屏游玩</b>
+        <span>掠锋 1.4.0-beta 仅支持横屏</span>
+        <em>旋转设备，或关闭系统竖屏锁定</em>
+      </div>
+    </div>
   </div>
   <canvas id="game"></canvas>
   <!-- 顶部固定状态栏 (v0.68): 大厅/主页/设置切换不随页面整体切换; 右侧内容随界面切换 (ID/主题/改名 ⇄ 更新日志) -->
   <div id="topbar" class="lb-top hidden">
+    <div class="lb-brand">掠锋<small>1.4.0-beta</small></div>
     <div class="lb-nav">
       <button class="lb-nav-item nav-tab on" data-tab="lobby" id="nav-lobby">游戏</button>
       <button class="lb-nav-item nav-tab" data-tab="profile" id="nav-profile">个人中心</button>
@@ -276,7 +291,12 @@
       <button class="lb-nav-item nav-tab" data-tab="friends" id="nav-friends">好友</button>
       <button class="lb-nav-item nav-tab" data-tab="settings" id="nav-settings">设置</button>
     </div>
-    <div class="lb-user" id="topbar-user">
+    <div class="lb-user lb-me" id="topbar-user">
+      <img class="lb-me-ava" src="assets/heroes/wuxiaojun-avatar.webp" alt="">
+      <div class="lb-me-txt">
+        <b id="topbar-name">新玩家</b>
+        <span id="topbar-state">X1M STUDIO</span>
+      </div>
       <button class="lb-id-btn" id="btn-account-badge" title="账号状态">游客</button>
       <button class="lb-id-btn" id="btn-lobby-theme">主题</button>
       <button class="lb-id-btn" id="btn-lobby-rename">更改名称</button>
@@ -296,68 +316,78 @@
     </div>
     <canvas id="bg-particles"></canvas>
   </div>
-  <!-- 游戏大厅 -->
+  <!-- 游戏大厅 (掠锋 1.4.0-beta · 混搭版 UI: 初版 1.4 大厅设计) -->
   <div id="lobby" class="overlay hidden">
     <div class="lb-hero">
+      <div class="lb-kicker">X1M STUDIO · 1.4 大版本更新</div>
       <div class="lb-title">掠<em>锋</em></div>
       <div class="lb-h-name-row">
         <img id="lb-avatar" class="lb-avatar hidden" alt="">
         <div class="lb-h-name" id="lb-player-name">新玩家</div>
       </div>
-      <div class="lb-h-sub" id="lb-mode-sub">单人对决 · 先击杀 3 次获胜</div>
-      <div class="lb-h-line"></div>
+      <div class="lb-h-sub" id="lb-mode-sub">AI 对决 · 先击杀 3 次获胜</div>
+      <div class="lb-rule"></div>
       <div class="lb-stats">
-        <div class="lb-st"><div class="v" id="lb-ver">v0.53.7</div><div class="k">当前版本</div></div>
-        <div class="lb-st"><div class="v" id="lb-map">标准竞技场</div><div class="k">当前地图</div></div>
+        <div class="lb-st lb-card season"><div class="k c-k">当前版本</div><div class="v c-v" id="lb-ver">v1.4.0-beta</div><div class="c-s">横屏体验 · 可添加到主屏（PWA）</div></div>
+        <div class="lb-st lb-card unlock"><div class="k c-k">当前地图</div><div class="v c-v" id="lb-map">标准竞技场</div><div class="c-s">2D 俯视竞技 · 1v1 三杀 / 2v2 10 分</div></div>
       </div>
     </div>
-    <div class="lb-play">
-      <div class="lb-p-tag">SELECT MODE</div>
-      <div class="lb-play-row">
-        <button class="lb-play-btn" id="btn-play">开始对局</button>
-      </div>
-    </div>
-    <button class="lb-train-btn" id="btn-training">训练营</button>
-    <div class="lb-modes">
-      <!-- 对局类型 (v1.3): 匹配=纯休闲(不计战绩统计/段位) / 排位=计统计+段位ELO(K=16) — 红圈位置, 与 AI 难度同槽位 -->
-      <div class="lb-diff" id="lb-kind">
-        <div class="lb-d-title">对局类型</div>
-        <div class="lb-diff-row">
-          <button class="lb-diff-btn selected" data-kind="casual">匹配</button>
-          <button class="lb-diff-btn" data-kind="ranked">排位</button>
-        </div>
-      </div>
-      <!-- AI 难度 (v0.60.0): 仅单人 AI 对决显示, localStorage 持久化; 排位时隐藏(随段位自动) -->
-      <div class="lb-diff hidden" id="lb-diff">
-        <div class="lb-d-title">AI 难度</div>
-        <div class="lb-diff-row">
-          <button class="lb-diff-btn" data-diff="rookie">简单</button>
-          <button class="lb-diff-btn selected" data-diff="normal">普通</button>
-          <button class="lb-diff-btn" data-diff="hard">困难</button>
-        </div>
-      </div>
-      <!-- 在线对战子面板 (v0.68): 与 AI 难度同槽位 (mode-row 上方), 模式切换原地替换不跳动 — 人数切换 + 连接状态 + 匹配中 (取消走 PLAY 大按钮) -->
-      <div class="lb-online hidden" id="lb-online">
-        <div class="lb-online-row">
-          <div class="ol2-size" id="ol2-size">
-            <span class="os-label">人数</span>
-            <button class="os-tag active" data-size="1v1" type="button">1v1</button>
-            <button class="os-tag" data-size="2v2" type="button">2v2</button>
-          </div>
-          <div class="lb-online-conn" id="ol2-status">未连接</div>
-        </div>
-        <!-- 工作面板: 匹配中 -->
-        <div class="ol2-panel hidden" id="ol2-panel">
-          <div class="ol2-panel-head">快速匹配</div>
-          <div class="ol2-match hidden" id="ol2-match">
-            <div class="mm-status" id="mm-status">正在匹配中…</div>
-            <div class="mm-hint" id="mm-hint"></div>
+    <div class="lb-right">
+      <div class="lb-modes">
+        <div class="play-head"><span>对局设置</span><em>联机只走线上服务器</em></div>
+        <!-- 对局类型 (v1.3): 匹配=纯休闲(不计战绩统计/段位) / 排位=计统计+段位ELO(K=16) — 仅 AI 对决显示 -->
+        <div class="lb-diff seg-row" id="lb-kind">
+          <div class="lb-d-title seg-label">类型</div>
+          <div class="lb-diff-row seg">
+            <button class="lb-diff-btn selected" data-kind="casual">匹配</button>
+            <button class="lb-diff-btn" data-kind="ranked">排位</button>
           </div>
         </div>
+        <!-- AI 难度 (v0.60.0): 仅单人 AI 对决显示, localStorage 持久化; 排位时隐藏(随段位自动) -->
+        <div class="lb-diff seg-row hidden" id="lb-diff">
+          <div class="lb-d-title seg-label">难度</div>
+          <div class="lb-diff-row seg">
+            <button class="lb-diff-btn" data-diff="rookie">简单</button>
+            <button class="lb-diff-btn selected" data-diff="normal">普通</button>
+            <button class="lb-diff-btn" data-diff="hard">困难</button>
+          </div>
+        </div>
+        <!-- 在线对战子面板 (v0.68): 人数切换 + 连接状态 + 匹配中 (取消走 PLAY 大按钮) -->
+        <div class="lb-online hidden" id="lb-online">
+          <div class="lb-online-row">
+            <div class="ol2-size seg-row" id="ol2-size">
+              <span class="os-label seg-label">人数</span>
+              <div class="seg">
+                <button class="os-tag active" data-size="1v1" type="button">1v1</button>
+                <button class="os-tag" data-size="2v2" type="button">2v2</button>
+              </div>
+            </div>
+            <div class="lb-online-conn" id="ol2-status">未连接</div>
+          </div>
+          <!-- 工作面板: 匹配中 -->
+          <div class="ol2-panel hidden" id="ol2-panel">
+            <div class="ol2-panel-head">快速匹配</div>
+            <div class="ol2-match hidden" id="ol2-match">
+              <div class="mm-status" id="mm-status">正在匹配中…</div>
+              <div class="mm-hint" id="mm-hint"></div>
+            </div>
+          </div>
+        </div>
+        <div class="lb-mode-row seg-row">
+          <div class="seg-label">模式</div>
+          <div class="seg lb-mode-seg">
+            <div class="lb-mode selected" data-mode="solo"><div class="m-name">AI 对决</div></div>
+            <div class="lb-mode" data-mode="multi"><div class="m-name">真人在线</div></div>
+          </div>
+        </div>
       </div>
-      <div class="lb-mode-row">
-        <div class="lb-mode selected" data-mode="solo"><span class="m-num">01</span><div class="m-name">AI 对决</div><div class="m-desc">单人 · 随机地图</div></div>
-        <div class="lb-mode" data-mode="multi"><span class="m-num">02</span><div class="m-name">真人在线</div><div class="m-desc">快速匹配 · 1v1 / 2v2</div></div>
+      <div class="play-hint" id="play-hint">AI 对决 · 匹配 · 不计段位与战绩</div>
+      <div class="lb-play">
+        <button class="lb-play-btn cta" id="btn-play"><span class="cta-main">开始对局</span><span class="cta-side">进入选人 →</span></button>
+      </div>
+      <div class="play-sec">
+        <button class="ghost-btn lb-train-btn" id="btn-training">训练营</button>
+        <button class="ghost-btn" id="btn-lobby-changelog">更新日志</button>
       </div>
     </div>
   </div>
@@ -795,30 +825,34 @@
   </div>
   <!-- 训练营 HUD 一键结束按钮 v0.88 (ADR-0008): 训练营对局常驻, 随时结束 -->
   <button id="btn-training-end" class="hidden">一键结束</button>
-  <!-- 选人界面 v0.55.9 (main.ts 动态填充): 原创竞技风 — 左侧英雄列表 + 右侧大立绘 -->
+  <!-- 选人界面 (掠锋 1.4.0-beta · 混搭版 UI: 初版 1.4 选人设计) -->
   <div id="hero-select" class="overlay hidden">
-    <div class="lb-top">
-      <div class="lb-nav">
-        <button class="lb-nav-item" id="btn-select-back">返回大厅</button>
-      </div>
-      <span class="lb-id">选择英雄</span>
+    <div class="hs-top">
+      <button class="hs-back" id="btn-select-back">← 返回大厅</button>
+      <div class="hs-title"><i></i>选择英雄</div>
+      <div class="hs-ctx" id="hs-ctx">AI 对决 · 1v1 · 先取三杀</div>
+      <div class="hs-timer"><b>01</b><span>选择阶段</span></div>
     </div>
-    <div class="hs2-main">
-      <div class="hs2-list" id="hs2-list"></div>
-      <div class="hs2-stage">
-        <div class="hs2-art" id="hs2-art"></div>
-        <div class="hs2-info">
-          <div class="hs2-sub" id="select-sub">先击杀对方 3 次获胜</div>
-          <div class="hs2-name" id="hs2-name"></div>
-          <div class="hs2-title" id="hs2-title"></div>
-          <div class="hs2-role" id="hs2-role"></div>
-          <div class="hs2-skills" id="hs2-skills"></div>
-          <div class="hs2-stats" id="hs2-stats"></div>
-          <div class="hs2-actions">
-            <button class="lb-play-btn" id="btn-hs2-confirm">确认出战</button>
-          </div>
+    <div class="hs-roster hs2-list" id="hs2-list"></div>
+    <div class="hs-progress">
+      <div class="hp-row1"><span class="c-k">英雄解锁</span><b id="hs-unlock-count">5/5</b></div>
+      <div class="hs-pips" id="hs-pips"></div>
+      <div class="c-s" id="hs-progress-note">未解锁英雄可在商城用金币解锁</div>
+    </div>
+    <div class="hs-stage hs2-stage">
+      <div class="hs-info hs2-info">
+        <div class="hs-role hs2-role" id="hs2-role"></div>
+        <div class="hs-name hs2-name" id="hs2-name"></div>
+        <div class="hs-subtitle hs2-title" id="hs2-title"></div>
+        <div class="hs-counter hs2-sub" id="select-sub">先击杀对方 3 次获胜</div>
+        <div class="hs-stats hs2-stats" id="hs2-stats"></div>
+        <div class="hs-skills hs2-skills" id="hs2-skills"></div>
+        <div class="hs-locknote" id="hs-locknote">未解锁 · 可使用金币购买</div>
+        <div class="hs-cta">
+          <button class="cta" id="btn-hs2-confirm"><span class="cta-main">锁定出战</span><span class="cta-side">进入对局 →</span></button>
         </div>
       </div>
+      <div class="hs-art hs2-art" id="hs2-art"></div>
     </div>
   </div>
   <!-- 技能详情弹窗 (v0.57.5): 小屏横屏技能按钮化后, 点击按钮弹出完整介绍 -->

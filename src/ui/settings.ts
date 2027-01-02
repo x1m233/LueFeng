@@ -33,22 +33,13 @@ function readUiVersion(): UiVersion {
   return localStorage.getItem(UI_VERSION_KEY) === 'old' ? 'old' : 'new';
 }
 
-/** 应用 UI 版本: 切 html.ui-old class + 标题 DOM 位置(新版→玩家卡上方, 旧版→PLAY 区) + 设置页选中态; 旧版强制回单人 (真人在线入口不可用) */
-function applyUiVersion(v: UiVersion): void {
-  localStorage.setItem(UI_VERSION_KEY, v);
-  document.documentElement.classList.toggle('ui-old', v === 'old');
-  // 标题 DOM 位置: 新版→hero 顶部; 旧版→PLAY 区 (SELECT MODE 之后, 与服务器 v0.60.2 一致)
-  const title = document.querySelector<HTMLElement>('.lb-hero .lb-title, .lb-play .lb-title');
-  const hero = document.querySelector<HTMLElement>('.lb-hero');
-  const playTag = document.querySelector<HTMLElement>('.lb-p-tag');
-  if (title) {
-    if (v === 'old' && playTag) playTag.after(title);
-    else if (v === 'new' && hero) hero.prepend(title);
-  }
+/** 应用 UI 版本 (掠锋 1.4.0-beta): 统一采用混搭版界面; 旧版开关保留但不再切回旧布局 */
+function applyUiVersion(_v: UiVersion): void {
+  localStorage.setItem(UI_VERSION_KEY, 'new');
+  document.documentElement.classList.remove('ui-old');
   document.querySelectorAll<HTMLElement>('.set-tag[data-ui]').forEach((el) => {
-    el.classList.toggle('active', el.dataset.ui === v);
+    el.classList.toggle('active', el.dataset.ui === 'new');
   });
-  // v0.69.8: 旧版匹配面板锚定到「取消匹配」按钮正下方 (标题 DOM 移动可能改变 PLAY 区高度)
   anchorOldMatchPanel();
 }
 
@@ -259,9 +250,9 @@ function setupSettings(): void {
   document.querySelectorAll<HTMLElement>('.set-tag[data-ui]').forEach((el) => {
     el.addEventListener('click', () => {
       const v = el.dataset.ui as UiVersion | undefined;
-      if (!v || v === readUiVersion()) return;
+      if (!v) return;
       applyUiVersion(v);
-      toast(v === 'new' ? '已切换新版 UI' : '已切换旧版 UI');
+      toast('掠锋 1.4.0-beta 已统一为新版界面');
     });
   });
 

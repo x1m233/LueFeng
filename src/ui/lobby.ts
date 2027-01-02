@@ -228,6 +228,8 @@ function refreshLobby(): void {
   const name = currentNetMatch?.accountNickname || playerName || '新玩家';
   const nameEl = document.getElementById('lb-player-name');
   if (nameEl) nameEl.textContent = name;
+  const topName = document.getElementById('topbar-name');
+  if (topName) topName.textContent = name;
   const verEl = document.getElementById('lb-ver');
   if (verEl) verEl.textContent = `v${CURRENT_VERSION}`;
   const mapEl = document.getElementById('lb-map');
@@ -240,17 +242,39 @@ export function readAIDifficulty(): AIDifficulty {
   return v === 'rookie' || v === 'normal' || v === 'hard' ? v : 'normal';
 }
 
-/** 统一 PLAY 大按钮文案 (v0.68.8): solo=开始对局 / multi 匹配中=取消匹配 / multi 空闲=开始匹配(2v2) */
+/** 大厅 PLAY 下方提示行 (1.4.0-beta 混搭版 UI) */
+export function updatePlayHint(): void {
+  const el = document.getElementById('play-hint');
+  if (!el) return;
+  if (lobbyMode === 'multi') {
+    el.textContent = onlineMatching
+      ? '匹配中 · 匹配成功后将自动进入对局'
+      : `真人在线 · ${onlineSize} · 排位计分（计入战绩与段位）`;
+  } else if (lobbyKind === 'ranked') {
+    el.textContent = '排位 · 计入 ELO 与 30 天赛季';
+  } else {
+    el.textContent = '匹配 · 不计段位与战绩';
+  }
+}
+
+/** 统一 PLAY 大按钮文案 (v0.68.8 / 1.4.0-beta 双行 CTA): solo=开始对局 / multi 匹配中=取消匹配 / multi 空闲=开始匹配(2v2) */
 export function updatePlayBtn(): void {
   const playBtn = document.getElementById('btn-play');
   if (!playBtn) return;
+  let main = '开始对局';
+  let side = '进入选人 →';
   if (lobbyMode === 'solo') {
-    playBtn.textContent = '开始对局';
+    main = lobbyKind === 'ranked' ? '开始排位' : '开始对局';
+    side = lobbyKind === 'ranked' ? '1v1 · 进入选人 →' : '进入选人 →';
   } else if (onlineMatching) {
-    playBtn.textContent = '取消匹配'; // 匹配中 PLAY 即取消按钮 (无独立取消钮, 面板只显示状态)
+    main = '取消匹配'; // 匹配中 PLAY 即取消按钮 (无独立取消钮, 面板只显示状态)
+    side = '匹配中 · 点击取消';
   } else {
-    playBtn.textContent = onlineSize === '2v2' ? '开始匹配 (2v2)' : '开始匹配';
+    main = onlineSize === '2v2' ? '开始匹配 · 2v2' : '开始匹配 · 1v1';
+    side = `${onlineSize} 快速匹配 →`;
   }
+  playBtn.innerHTML = `<span class="cta-main">${main}</span><span class="cta-side">${side}</span>`;
+  updatePlayHint();
 }
 
 /** 设置大厅模式 (v0.68): 模式卡选中态 / PLAY 文案 / AI 难度显隐 / 在线子面板显隐 统一联动 */
@@ -264,12 +288,13 @@ export function setLobbyMode(m: 'solo' | 'multi'): void {
   const kindEl = document.getElementById('lb-kind');
   const onlinePanel = document.getElementById('lb-online');
   updatePlayBtn();
-  if (subEl) subEl.textContent = m === 'solo' ? '单人对决 · 先击杀 3 次获胜' : '在线对战 · 默认排位（真人局全计入战绩与段位）';
+  if (subEl) subEl.textContent = m === 'solo' ? 'AI 对决 · 先击杀 3 次获胜' : '真人在线 · 快速匹配 1v1 / 2v2';
   // v1.3 对局类型(匹配/排位)仅 AI 对决显示; 排位时隐藏 AI 难度(随段位自动)
   kindEl?.classList.toggle('hidden', m !== 'solo');
   const ranked = lobbyKind === 'ranked';
   diffEl?.classList.toggle('hidden', m !== 'solo' || ranked);
   onlinePanel?.classList.toggle('hidden', m !== 'multi'); // 在线子面板仅在真人在线模式显示
+  updatePlayHint();
   // 匹配中切回单人 → 取消匹配 (防止匹配队列悬挂)
   if (m === 'solo' && onlineMatching) {
     currentNetMatch?.cancelQueue();
@@ -287,6 +312,7 @@ export function setLobbyKind(k: LobbyKind): void {
   document.querySelectorAll<HTMLElement>('.lb-diff-btn[data-kind]').forEach((el) => el.classList.toggle('selected', el.dataset.kind === k));
   const diffEl = document.getElementById('lb-diff');
   diffEl?.classList.toggle('hidden', k === 'ranked'); // 排位难度随段位, 隐藏自选
+  updatePlayBtn();
 }
 
 /** 读取当前对局类型 (v1.3), 供 solo 结算上报使用 */
@@ -323,8 +349,8 @@ function setupLobby(): void {
     sound.init();
     if (lobbyMode === 'solo') {
       clearPendingTraining(); // AI 对决: 训练营配置不残留 (训练营走左侧小按钮)
-      const sub = document.getElementById('select-sub');
-      if (sub) sub.textContent = '先击杀对方 3 次获胜';
+      const ctx = document.getElementById('hs-ctx');
+      if (ctx) ctx.textContent = lobbyKind === 'ranked' ? '排位 · 1v1 · 先取三杀' : 'AI 对决 · 1v1 · 先取三杀';
       showOverlay('lobby', false);
       showOverlay('hero-select', true);
       return;
@@ -346,9 +372,15 @@ function setupLobby(): void {
       void connectOnline();
       return;
     }
-    const sub = document.getElementById('select-sub');
-    if (sub) sub.textContent = onlineSize === '2v2' ? '2V2 快速匹配 · 选择你的英雄' : '快速匹配 · 选择你的英雄';
+    const ctx = document.getElementById('hs-ctx');
+    if (ctx) ctx.textContent = onlineSize === '2v2' ? '2v2 快速匹配 · 选择你的英雄' : '1v1 快速匹配 · 选择你的英雄';
     enterOnlineSelect();
+  });
+
+  // 大厅「更新日志」: 直接打开版本更新日志页 (1.4.0-beta 混搭版 UI 入口)
+  document.getElementById('btn-lobby-changelog')?.addEventListener('click', () => {
+    sound.init();
+    document.getElementById('btn-changelog')?.click();
   });
 
   document.getElementById('nav-settings')?.addEventListener('click', () => {
@@ -615,27 +647,15 @@ export function setupOnlinePanel(): void {
       updatePlayBtn();
     }
     refreshSizeTexts(sz);
+    updatePlayHint();
   }));
 }
 
 /** v0.69.8: 旧版 UI 匹配面板锚定到「取消匹配」(PLAY 大按钮) 正下方 (右下角) — 不占模式区, 不遮挡真人在线按钮 */
 export function anchorOldMatchPanel(): void {
+  // 1.4.0-beta 混搭版 UI: 匹配面板已内嵌于右侧对局设置卡内, 不再做 fixed 锚定
   const panel = document.getElementById('ol2-panel');
-  const play = document.querySelector<HTMLElement>('.lb-play');
-  if (!panel || !play) return;
-  // 新版 UI 或竖屏兜底 (纵向堆叠): 保持面板在模式区内文档流, 清除浮动定位
-  if (!document.documentElement.classList.contains('ui-old')
-    || window.matchMedia('(orientation: portrait) and (pointer: coarse)').matches) {
-    panel.style.top = '';
-    panel.style.right = '';
-    panel.style.width = '';
-    return;
-  }
-  // position:fixed 相对视口 (= #lobby inset 0), 面板右缘/宽度与 PLAY 大按钮精确对齐
-  const pr = play.getBoundingClientRect();
-  panel.style.top = `${Math.round(pr.bottom + 8)}px`;
-  panel.style.right = `${Math.round(window.innerWidth - pr.right)}px`;
-  panel.style.width = `${Math.round(pr.width)}px`;
+  if (panel) { panel.style.top = ''; panel.style.right = ''; panel.style.width = ''; }
 }
 
 /** 监听 PLAY 区尺寸变化 (切版本/窗口缩放/标题字号) 自动重锚匹配面板 */
